@@ -26,8 +26,8 @@ import json
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Union
 
 from ..contract import (
@@ -50,6 +50,7 @@ from ..oauth2 import (
     OAuth2RateLimitError,
     refresh_oauth2_token,
 )
+from ._http import urllib_transport
 
 API_VERSION = "v2"
 DEFAULT_API_BASE = "https://api.prod.whoop.com/developer"
@@ -127,28 +128,7 @@ TransportResponse = Union[
 HttpTransport = Callable[..., TransportResponse]
 
 
-def _default_urllib_transport(
-    method: str,
-    url: str,
-    headers: Dict[str, str],
-    timeout: float,
-    body: Optional[bytes] = None,
-) -> Tuple[int, Dict[str, str], bytes]:
-    req_headers = {"User-Agent": USER_AGENT, "Accept": "application/json", **headers}
-    req = urllib.request.Request(url, headers=req_headers, method=method, data=body)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            status = getattr(resp, "status", None) or 200
-            raw = resp.read()
-            resp_headers = dict(resp.headers.items()) if resp.headers else {}
-            return int(status), resp_headers, raw
-    except urllib.error.HTTPError as exc:
-        try:
-            body = exc.read()
-        except Exception:  # noqa: BLE001
-            body = b""
-        resp_headers = dict(exc.headers.items()) if exc.headers else {}
-        return int(exc.code), resp_headers, body
+_default_urllib_transport = partial(urllib_transport, USER_AGENT)
 
 
 def _num(value: Any) -> Optional[float]:

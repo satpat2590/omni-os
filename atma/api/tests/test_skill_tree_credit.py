@@ -471,3 +471,38 @@ def test_zero_point_completions_are_excluded_from_counters(clean_db, owner_app):
     assert (maintenance_verified["counts"]["completed_tasks"], maintenance_verified["counts"]["verified_completions"]) == (4, 1)
     assert maintenance_verified["points_by_category"]["physical"] == 2
     assert maintenance_verified["points_by_category"]["mental"] == 0
+
+
+def test_repeated_completions_are_each_counted_in_the_tree_and_node_detail(clean_db, owner_app):
+    """Totals are summed per task and credit state, so every row in a group must still count."""
+    db = clean_db
+    lift_id, form_id = (
+        db.query("INSERT INTO public.tags (name, category) VALUES (%s, 'physical') RETURNING id", (name,))[0]["id"]
+        for name in ("Lifting", "Form")
+    )
+    task_id = db.query(
+        "INSERT INTO public.tasks (title, category, is_active, assigned_to) VALUES ('Lift', 'physical', true, 1)"
+        " RETURNING id"
+    )[0]["id"]
+    db.query("INSERT INTO public.task_tags (task_id, tag_id) VALUES (%s, %s), (%s, %s)",
+             (task_id, lift_id, task_id, form_id))
+    for day, points, state in ((1, 10, "verified"), (2, 10, "verified"), (3, 5, "verified"),
+                               (4, 3, "unverified"), (5, -4, "verified"), (6, 0, "verified")):
+        db.query(
+            "INSERT INTO public.task_completions (task_id, points, credit_state, completed_at, source)"
+            " VALUES (%s, %s, %s, make_timestamptz(2026, 1, %s, 12, 0, 0, 'UTC'), 'mcp')",
+            (task_id, points, state, day),
+        )
+
+    root = owner_app.get("/api/skill-tree").json()
+    physical = _find_child(root, "Physical")
+    lifting = _find_child(physical, "Lifting")
+    detail = owner_app.get(f"/api/skill-tree/nodes/{lift_id}").json()
+
+    for node, share in ((root, 1), (physical, 1), (lifting, 0.5), (detail, 0.5)):
+        assert node["points"] == 24 * share
+        assert node["verified_points"] == 21 * share
+        assert node["unverified_points"] == 3 * share
+        assert (node["completed_tasks"], node["verified_completions"]) == (4, 3)
+        # Neither the later penalty nor the later zero-point check-in moves recency.
+        assert node["last_completed_at"].startswith("2026-01-04")

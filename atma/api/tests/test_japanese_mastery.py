@@ -1,7 +1,11 @@
 """Japanese evidence, local quizzes, placement and agent-asked fallback."""
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import psycopg2
 import pytest
+from psycopg2.extras import RealDictCursor
 
 from utils import agent_quiz, exams, japanese_evidence, mastery, mastery_quiz, placement
 from utils.dharma import complete_task_record
@@ -28,6 +32,40 @@ def test_spotify_immersion_is_participation_not_mastery(clean_db):
             "external_id": "play-2", "tag": "music", "name": "Jazz", "listened_ms": 1000,
         }, observed_at=NOW)
         assert skipped["accepted"] is False
+
+
+def test_two_simultaneous_writes_of_one_session_converge(clean_db, atma_db):
+    """Two devices submit one session at once: the second sees a duplicate, not a unique violation."""
+    payload = {"session_id": "s-1", "pack_id": "ja", "item_count": 1, "correct_count": 1}
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+
+    def write(connection, session_id):
+        with connection.cursor() as cur:
+            return japanese_evidence.ingest_bhasa(cur, 1, {**payload, "session_id": session_id}, observed_at=NOW)
+
+    try:
+        # Store the provider's config row first, so the second write is not held up by it.
+        write(first, "s-0")
+        first.commit()
+        assert write(first, "s-1")["duplicate"] is False  # not committed yet
+        with ThreadPoolExecutor(1) as pool:
+            pending = pool.submit(write, second, "s-1")
+            try:
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while True:
+                        cur.execute("select cardinality(pg_blocking_pids(%s)) as n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert not pending.done() and time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                first.commit()
+            assert pending.result(timeout=10)["duplicate"] is True
+    finally:
+        for connection in (first, second, watch):
+            connection.close()
 
 
 def test_overview_keeps_listening_practice_count(clean_db):

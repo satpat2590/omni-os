@@ -84,6 +84,7 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
     seen_session_item: set[Tuple[str, str, str]] = set()
     used_ids: List[Any] = []
     assessed = False
+    mastered = peak = 0
 
     ordered = sorted(
         attempts,
@@ -123,14 +124,15 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
             used_ids.append(row["id"])
         event_at = _aware(row["event_at"])
         current = state[pair]
-        if not correct:
-            current["stage"] = 1 if current["stage"] >= 1 else 0
-            current["stage_at"] = event_at
-            current["due_at"] = None
-            continue
         stage = int(current["stage"])
         stage_at = current["stage_at"]
-        if stage <= 0:
+        if not correct:
+            if stage == 3:
+                mastered -= 1
+            current["stage"] = 1 if stage >= 1 else 0
+            current["stage_at"] = event_at
+            current["due_at"] = None
+        elif stage <= 0:
             current["stage"] = 1
             current["stage_at"] = event_at
         elif stage == 1 and stage_at is not None and event_at - _aware(stage_at) >= stage2:
@@ -140,14 +142,17 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
             current["stage"] = 3
             current["stage_at"] = event_at
             current["due_at"] = event_at + timedelta(days=review_days)
+            mastered += 1
+            peak = max(peak, mastered)
         elif stage == 3:
             current["due_at"] = event_at + timedelta(days=review_days)
             current["stage_at"] = event_at
 
     n = len(pairs) or 1
-    mastered = sum(1 for pair in pairs if state[pair]["stage"] == 3)
-    observed = sum(1 for pair in pairs if state[pair]["stage"] > 0)
+    observed = sum(1 for pair in pairs if state[pair]["stage_at"] is not None)
     demonstrated = round(100.0 * mastered / n, 2) if pairs else 0.0
+    # High-water mark over this replay, so revoked proof lowers it on the next one.
+    learned = round(100.0 * peak / n, 2) if pairs else 0.0
     coverage = round(observed / n, 4) if pairs else 0.0
     last_at = None
     for pair in pairs:
@@ -160,7 +165,7 @@ def reduce_attempts(attempts: Sequence[Mapping[str, Any]], *, item_ids: Sequence
         current_score = 0.0
     return {
         "demonstrated_score": demonstrated,
-        "learned_score": demonstrated,
+        "learned_score": learned,
         "current_score": current_score,
         "coverage": coverage,
         "rank": rank_for(demonstrated, coverage, assessed),
@@ -215,8 +220,11 @@ def _reduce_objective_attempts(attempts: Sequence[Mapping[str, Any]], obj: Mappi
 
 
 def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: str = "ja",
-                     now: Optional[datetime] = None) -> Dict[str, Any]:
-    """Rebuild one objective's projection from its valid event stream."""
+                     now: Optional[datetime] = None, refresh_node: bool = True) -> Dict[str, Any]:
+    """Rebuild one objective's projection from its valid event stream.
+
+    A caller replaying several objectives passes ``refresh_node=False`` and refreshes each node once.
+    """
     now = now or utcnow()
     pack, obj = load_objective(objective_id, curriculum_id)
     policy = curricula.policy(pack)
@@ -225,7 +233,8 @@ def replay_objective(cur, owner_id: int, objective_id: str, *, curriculum_id: st
     reduced = _reduce_objective_attempts(attempts, obj, now=now, policy=policy)
     mode = governance.progress_mode(node_id)
     _write_objective_projection(cur, owner_id, objective_id, node_id, reduced, now)
-    refresh_node_projection(cur, owner_id, node_id, now=now, curriculum_id=curriculum_id)
+    if refresh_node:
+        refresh_node_projection(cur, owner_id, node_id, now=now, curriculum_id=curriculum_id)
     for key, st in reduced["item_state"].items():
         item_id, modality = key.split("|", 1)
         cur.execute(
@@ -282,6 +291,7 @@ def reduce_placement(attempts: Sequence[Mapping[str, Any]], *, now: Optional[dat
 
 def combine_placement(curriculum: Mapping[str, Any], placed: Mapping[str, Any]) -> Dict[str, Any]:
     """Placement can satisfy an objective; it never lowers a stronger curriculum result."""
+    learned = max(float(curriculum["learned_score"]), float(placed["learned_score"]))
     if not curriculum.get("assessed"):
         merged = dict(placed)
         merged["item_state"] = dict(curriculum.get("item_state") or {})
@@ -292,13 +302,14 @@ def combine_placement(curriculum: Mapping[str, Any], placed: Mapping[str, Any]) 
     ):
         merged = dict(curriculum)
         merged.update({k: placed[k] for k in (
-            "demonstrated_score", "learned_score", "current_score", "coverage", "rank",
+            "demonstrated_score", "current_score", "coverage", "rank",
             "freshness", "assessed", "last_assessed_at",
         )})
+        merged["learned_score"] = learned
         merged["source_attempt_ids"] = list(curriculum.get("source_attempt_ids") or []) + list(
             placed.get("source_attempt_ids") or [])
         return merged
-    return dict(curriculum)
+    return {**curriculum, "learned_score": learned}
 
 
 def _write_objective_projection(cur, owner_id, objective_id, node_id, reduced, now):
@@ -380,7 +391,8 @@ def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[d
     now = now or utcnow()
     cur.execute(
         """SELECT * FROM public.mastery_objective_projections
-            WHERE owner_id = %s AND node_id = %s""",
+            WHERE owner_id = %s AND node_id = %s
+            ORDER BY objective_id""",
         (int(owner_id), node_id),
     )
     rows = [dict(r) for r in cur.fetchall()]
@@ -397,25 +409,39 @@ def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[d
         for modality in obj.get("modalities") or []:
             if modality not in modalities:
                 modalities.append(str(modality))
+    attempts = {str(obj["id"]): _load_attempts(cur, owner_id, str(obj["id"])) for obj in objectives}
     for modality in modalities:
         modality_rows = []
         for obj in objectives:
-            attempts = _load_attempts(cur, owner_id, str(obj["id"]))
-            part = _reduce_objective_attempts(attempts, obj, now=now, policy=policy, modality=str(modality))
+            part = _reduce_objective_attempts(attempts[str(obj["id"])], obj, now=now, policy=policy,
+                                              modality=str(modality))
             modality_rows.append({**part, "objective_id": str(obj["id"])})
         part, part_id = _choose_assessed(modality_rows, node_id)
         _write_projection(cur, owner_id, node_id, str(modality), mode, part, practice_n, now, part_id)
     return projection(cur, owner_id, node_id)
 
 
-def _write_projection(cur, owner_id, node_id, modality, mode, reduced, practice, now, objective_id):
+def _assessment_id(cur, owner_id, node_id, modality, reduced, objective_id) -> int:
+    """The latest assessment if it records this result, else a new one superseding it.
+
+    ``current_score`` is not compared: it only moves with the clock once the other fields are fixed,
+    and a read must not add history for that.
+    """
+    result = (objective_id, POLICY_VERSION, float(reduced["demonstrated_score"]), float(reduced["learned_score"]),
+              float(reduced["coverage"]), reduced["rank"], reduced["freshness"], list(reduced["source_attempt_ids"]))
     cur.execute(
-        """SELECT id FROM public.mastery_assessments
+        """SELECT id, objective_id, policy_version, demonstrated_score, learned_score, coverage, rank,
+                  freshness, source_attempt_ids
+             FROM public.mastery_assessments
             WHERE owner_id = %s AND node_id = %s AND modality = %s
             ORDER BY created_at DESC, id DESC LIMIT 1""",
         (int(owner_id), node_id, modality),
     )
     prev = cur.fetchone()
+    if prev and result == (prev["objective_id"], prev["policy_version"], float(prev["demonstrated_score"]),
+                           float(prev["learned_score"]), float(prev["coverage"]), prev["rank"],
+                           prev["freshness"], list(prev["source_attempt_ids"])):
+        return int(prev["id"])
     cur.execute(
         """INSERT INTO public.mastery_assessments
                (owner_id, node_id, objective_id, modality, policy_version, demonstrated_score,
@@ -429,7 +455,11 @@ def _write_projection(cur, owner_id, node_id, modality, mode, reduced, practice,
          reduced["rank"], "replay", reduced["source_attempt_ids"],
          int(prev["id"]) if prev else None),
     )
-    assessment_id = int(cur.fetchone()["id"])
+    return int(cur.fetchone()["id"])
+
+
+def _write_projection(cur, owner_id, node_id, modality, mode, reduced, practice, now, objective_id):
+    assessment_id = _assessment_id(cur, owner_id, node_id, modality, reduced, objective_id)
     accumulating = practice if governance.is_accumulating_node(node_id) else 0
     demonstrated = reduced["demonstrated_score"] if governance.is_mastery_node(node_id) else 0
     cur.execute(
@@ -494,32 +524,15 @@ def projection(cur, owner_id: int, node_id: str, modality: str = "") -> Optional
     return dict(row) if row else None
 
 
-def list_projections(cur, owner_id: int, subtree: Optional[str] = None) -> List[Dict[str, Any]]:
-    if subtree:
-        ids = governance.subtree_ids(subtree)
-        if not ids:
-            return []
-        cur.execute(
-            """SELECT * FROM public.mastery_projections
-                WHERE owner_id = %s AND node_id = ANY(%s)
-                ORDER BY node_id, modality""",
-            (int(owner_id), ids),
-        )
-    else:
-        cur.execute(
-            """SELECT * FROM public.mastery_projections WHERE owner_id = %s ORDER BY node_id, modality""",
-            (int(owner_id),),
-        )
-    return [dict(r) for r in cur.fetchall()]
-
-
 def objective_unlocked(cur, owner_id: int, objective_id: str, *, curriculum_id: str = "ja",
-                       now: Optional[datetime] = None, for_milestone: bool = False) -> Dict[str, Any]:
+                       now: Optional[datetime] = None, for_milestone: bool = False,
+                       replayed: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     pack, obj = load_objective(objective_id, curriculum_id)
     missing = []
     for prereq in obj.get("prerequisites") or []:
         target = prereq["objective"]
-        replay_objective(cur, owner_id, target, curriculum_id=curriculum_id, now=now)
+        if target not in (replayed or {}):
+            replay_objective(cur, owner_id, target, curriculum_id=curriculum_id, now=now)
         proj = objective_projection(cur, owner_id, target)
         score = float(proj["demonstrated_score"]) if proj else 0.0
         coverage = float(proj["coverage"]) if proj else 0.0
@@ -549,17 +562,27 @@ def node_unlocks(cur, owner_id: int, node_id: str, *, now: Optional[datetime] = 
             "progress_mode": governance.progress_mode(node_id)}
 
 
-def subtree_rollup(cur, owner_id: int, root_id: str, *, curriculum_id: str = "ja",
-                   now: Optional[datetime] = None) -> Dict[str, Any]:
+def _required_objectives(pack: Mapping[str, Any]) -> List[str]:
+    return list((pack.get("rank_policy") or {}).get("curriculum_required") or [])
+
+
+def _milestone_objective(pack: Mapping[str, Any]) -> Optional[Mapping[str, Any]]:
+    return next((obj for obj in pack.get("objectives") or [] if obj.get("milestone")), None)
+
+
+def subtree_rollup(cur, owner_id: int, root_id: str, *, curriculum_id: Optional[str] = "ja",
+                   now: Optional[datetime] = None,
+                   replayed: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """Curriculum rank from declared required objectives. Never sums parent + children."""
     now = now or utcnow()
-    pack = curricula.load(curriculum_id)
-    required = list((pack.get("rank_policy") or {}).get("curriculum_required") or [])
+    pack = curricula.load(curriculum_id) if curriculum_id else {}
+    required = _required_objectives(pack)
     rows = []
     scores = []
     all_mastered = True
     for oid in required:
-        reduced = replay_objective(cur, owner_id, oid, curriculum_id=curriculum_id, now=now)
+        reduced = (replayed or {}).get(oid) or replay_objective(cur, owner_id, oid, curriculum_id=curriculum_id,
+                                                                now=now)
         rows.append({"objective_id": oid, "node_id": reduced["node_id"], "rank": reduced["rank"],
                      "demonstrated_score": reduced["demonstrated_score"], "coverage": reduced["coverage"],
                      "freshness": reduced["freshness"]})
@@ -580,49 +603,44 @@ def subtree_rollup(cur, owner_id: int, root_id: str, *, curriculum_id: str = "ja
     }
 
 
-def milestone_ready(cur, owner_id: int, *, curriculum_id: str = "ja",
-                    now: Optional[datetime] = None) -> Dict[str, Any]:
-    return objective_unlocked(cur, owner_id, "ja.milestone.n5-practice",
-                              curriculum_id=curriculum_id, now=now, for_milestone=True)
-
-
-def write_snapshot(cur, owner_id: int, node_id: str, *, score: float, coverage: float,
-                   marking_tier: str, now: Optional[datetime] = None, modality: str = "") -> Dict[str, Any]:
-    """Write a bounded mastery snapshot from a graded assessment (placement or pack exam)."""
-    now = now or utcnow()
-    score = max(0.0, min(100.0, float(score)))
-    coverage = max(0.0, min(1.0, float(coverage)))
-    assessed = coverage > 0
-    rank = rank_for(score, coverage, assessed)
-    current, freshness = decay_score(score, now if assessed else None, now)
-    reduced = {
-        "demonstrated_score": score, "learned_score": score, "current_score": current,
-        "coverage": coverage, "rank": rank, "freshness": freshness, "assessed": assessed,
-        "source_attempt_ids": [], "last_assessed_at": now if assessed else None,
-    }
-    _write_projection(cur, owner_id, node_id, modality, governance.progress_mode(node_id),
-                      reduced, 0, now, marking_tier)
-    return projection(cur, owner_id, node_id, modality) or reduced
+def milestone_ready(cur, owner_id: int, *, curriculum_id: str = "ja", now: Optional[datetime] = None,
+                    replayed: Optional[Mapping[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """Unlock state of the curriculum's milestone objective, or None if it declares none."""
+    obj = _milestone_objective(curricula.load(curriculum_id))
+    if obj is None:
+        return None
+    return objective_unlocked(cur, owner_id, str(obj["id"]), curriculum_id=curriculum_id, now=now,
+                              for_milestone=True, replayed=replayed)
 
 
 def overview(cur, owner_id: int, subtree: str = "mental/languages/japanese") -> Dict[str, Any]:
     # Replay first so the response and the persisted node rows describe the same state.
-    rollup = subtree_rollup(cur, owner_id, subtree)
-    milestone = milestone_ready(cur, owner_id)
-    nodes = []
-    for nid in governance.subtree_ids(subtree):
-        refresh_node_projection(cur, owner_id, nid)
-        proj = projection(cur, owner_id, nid)
-        nodes.append({
+    now = utcnow()
+    curriculum_id = curricula.for_subtree(subtree)
+    pack = curricula.load(curriculum_id) if curriculum_id else {}
+    milestone_obj = _milestone_objective(pack) or {}
+    wanted = _required_objectives(pack) + [p["objective"] for p in milestone_obj.get("prerequisites") or []]
+    replayed = {oid: replay_objective(cur, owner_id, oid, curriculum_id=curriculum_id, now=now,
+                                      refresh_node=False)
+                for oid in dict.fromkeys(wanted)}
+    node_ids = governance.subtree_ids(subtree)
+    # Replayed objectives can sit outside the subtree, and unlocks read their nodes.
+    projections = {
+        nid: refresh_node_projection(cur, owner_id, nid, now=now, curriculum_id=curriculum_id or "ja")
+        for nid in dict.fromkeys(node_ids + [r["node_id"] for r in replayed.values()])
+    }
+    rollup = subtree_rollup(cur, owner_id, subtree, curriculum_id=curriculum_id, now=now, replayed=replayed)
+    milestone = (milestone_ready(cur, owner_id, curriculum_id=curriculum_id, now=now, replayed=replayed)
+                 if curriculum_id else None)
+    return {
+        "subtree": subtree,
+        "nodes": [{
             "node_id": nid,
             "progress_mode": governance.progress_mode(nid),
             "mastery_requires_assessment": governance.mastery_requires_assessment(nid),
-            "projection": proj,
+            "projection": projections[nid],
             "unlocks": node_unlocks(cur, owner_id, nid),
-        })
-    return {
-        "subtree": subtree,
-        "nodes": nodes,
+        } for nid in node_ids],
         "rollup": rollup,
         "milestone": milestone,
     }
