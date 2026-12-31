@@ -43,8 +43,9 @@ class FakeRequests:
     def __init__(self, script):
         self.script, self.calls = script, []
 
-    def post(self, url, headers=None, json=None, timeout=None):
-        self.calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+    def post(self, url, headers=None, json=None, timeout=None, allow_redirects=True):
+        self.calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout,
+                           "allow_redirects": allow_redirects})
         r = self.script[url]
         if isinstance(r, Exception):
             raise r
@@ -330,9 +331,19 @@ def test_urllib_http_error_falls_through(monkeypatch):
     assert c.decide("s", {}) == ANSWERS and c.last_provider == "openrouter"
 
 
-@pytest.mark.parametrize("status", [301, 302, 303])
-def test_urllib_redirect_never_carries_the_key_elsewhere(status):
-    seen = []
+def test_requests_transport_turns_redirects_off(monkeypatch):
+    keys(monkeypatch, orr=None)
+    fake = FakeRequests({jev.NATIVE_BASE_URL: Resp(data={"answers": ANSWERS})})
+    assert JevClient(cfg(fake)).decide("s", {}) == ANSWERS
+    assert fake.calls[0]["allow_redirects"] is False
+
+
+@pytest.mark.parametrize("transport", ["requests", "urllib"])
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_redirects_are_not_followed(transport, status):
+    if transport == "requests":
+        pytest.importorskip("requests")
+    posted, seen = [], []
 
     class Elsewhere(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -341,12 +352,17 @@ def test_urllib_redirect_never_carries_the_key_elsewhere(status):
             self.end_headers()
             self.wfile.write(json.dumps({"answers": ANSWERS}).encode())
 
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.do_GET()
+
         def log_message(self, *args):
             pass
 
     class Redirect(BaseHTTPRequestHandler):
         def do_POST(self):
             self.rfile.read(int(self.headers["Content-Length"]))
+            posted.append(self.path)
             self.send_response(status)
             self.send_header("Location", f"http://localhost:{elsewhere.server_port}/")
             self.end_headers()
@@ -359,9 +375,10 @@ def test_urllib_redirect_never_carries_the_key_elsewhere(status):
         threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         provider = Provider("loop", "m", f"http://127.0.0.1:{redirect.server_port}/", static_key="secret")
-        client = JevClient(JevConfig(providers=(provider,), default_order="loop", transport="urllib"), timeout=5)
+        client = JevClient(JevConfig(providers=(provider,), default_order="loop", transport=transport), timeout=5)
         assert client.decide("s", {}) is None
-        assert seen == []
+        assert posted == ["/"]  # the request was sent
+        assert seen == []  # and went no further
     finally:
         for server in (elsewhere, redirect):
             server.shutdown()
