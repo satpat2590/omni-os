@@ -27,7 +27,7 @@ def _launcher_env(**extra):
     database_url = extra.pop("ATMA_DATABASE_URL", None) or os.environ.get("ATMA_DATABASE_URL")
     if database_url:
         env["ATMA_DATABASE_URL"] = database_url
-    for key in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "LANG", "LC_ALL"):
+    for key in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "LANG", "LC_ALL", "PYTHONPATH"):
         if key in os.environ:
             env[key] = os.environ[key]
     env.update(extra)
