@@ -63,26 +63,28 @@ def _register(cur, owner_id: int, provider_id: str, signal: str) -> None:
 def _upsert_record(cur, owner_id: int, provider_id: str, external_id: str, signal: str,
                    observed_at: datetime, metrics: Mapping[str, Any]) -> Dict[str, Any]:
     digest = _hash(metrics)
-    cur.execute(
-        """SELECT content_hash, normalized FROM public.plugin_records
-            WHERE owner_id = %s AND plugin_id = %s AND external_id = %s""",
-        (int(owner_id), provider_id, external_id),
-    )
-    existing = cur.fetchone()
-    if existing is not None:
-        if existing["content_hash"] != digest:
-            raise EvidenceConflict(
-                f"{provider_id}:{external_id} already stored with a different payload; correct it explicitly"
-            )
-        return {"duplicate": True, "external_id": external_id, "provider_id": provider_id}
+    # Insert first: a concurrent write of the same record makes this wait, then do nothing.
     cur.execute(
         """INSERT INTO public.plugin_records
                (owner_id, plugin_id, stream, external_id, record_type, observed_at, ended_at, normalized,
                 content_hash)
-           VALUES (%s,%s,'evidence',%s,%s,%s,%s,%s,%s)""",
+           VALUES (%s,%s,'evidence',%s,%s,%s,%s,%s,%s)
+           ON CONFLICT (owner_id, plugin_id, external_id) DO NOTHING
+           RETURNING id""",
         (int(owner_id), provider_id, external_id, signal, observed_at, observed_at, Json(dict(metrics)), digest),
     )
-    return {"duplicate": False, "external_id": external_id, "provider_id": provider_id}
+    if cur.fetchone() is not None:
+        return {"duplicate": False, "external_id": external_id, "provider_id": provider_id}
+    cur.execute(
+        """SELECT content_hash FROM public.plugin_records
+            WHERE owner_id = %s AND plugin_id = %s AND external_id = %s""",
+        (int(owner_id), provider_id, external_id),
+    )
+    if cur.fetchone()["content_hash"] != digest:
+        raise EvidenceConflict(
+            f"{provider_id}:{external_id} already stored with a different payload; correct it explicitly"
+        )
+    return {"duplicate": True, "external_id": external_id, "provider_id": provider_id}
 
 
 def _is_japanese_immersion(payload: Mapping[str, Any]) -> bool:
