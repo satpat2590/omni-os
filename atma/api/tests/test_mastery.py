@@ -10,7 +10,7 @@ import pytest
 from psycopg2.extras import RealDictCursor
 
 from utils import curriculum, dokim_runner, dokim_signals, soul_governance as governance, mastery, mastery_quiz
-from utils import session_claims
+from utils import exams, session_claims
 from utils.dharma import complete_task_record
 from utils.data import CompletionData
 from utils.trusted_grade import apply_trusted_metrics, derive_from_graded
@@ -418,11 +418,28 @@ def test_untrusted_plugin_score_does_not_match_passed_rule(clean_db):
     assert study[0].metrics["untrusted_score"] is True
 
 
-def test_overview_and_quiz_start_cannot_deadlock(clean_db, atma_db, monkeypatch):
-    """Both replay the reading prerequisites, grammar and vocabulary, in one transaction each.
+def _quiz_start(clean_db):
+    """Replays the reading prerequisites, grammar and vocabulary."""
+    return lambda cur: mastery_quiz.start(cur, 1, "ja.reading.beginner-1")
 
-    The quiz start is held after its first replay until the overview is waiting on it.
+
+def _level_exam_close(clean_db):
+    """Closing the top level replays grammar, kanji, listening, reading and vocabulary."""
+    from utils.db import db
+    with db.cursor() as cur:
+        session = exams.start(cur, 1, "japanese", "level", level=exams.packs()["japanese"].levels[-1].id)
+        cur.execute("""UPDATE public.exam_answers SET response = 'x', correct = TRUE, answered_at = now()
+                        WHERE session_id = %s""", (session["id"],))
+    return lambda cur: exams.stop(cur, 1, session["id"])
+
+
+@pytest.mark.parametrize("writer", [_quiz_start, _level_exam_close])
+def test_overview_cannot_deadlock_with_another_replay(clean_db, atma_db, monkeypatch, writer):
+    """Each side replays several shared objectives in one transaction.
+
+    The writer is held after its first replay until the overview is waiting on it.
     """
+    write = writer(clean_db)
     first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
     watch.autocommit = True
     replay, holding, waiting = mastery.replay_objective, threading.Event(), threading.Event()
@@ -441,8 +458,7 @@ def test_overview_and_quiz_start_cannot_deadlock(clean_db, atma_db, monkeypatch)
     monkeypatch.setattr(mastery, "replay_objective", replay_then_hold)
     try:
         with ThreadPoolExecutor(2) as pool:
-            quiz = pool.submit(in_one_transaction, first,
-                               lambda cur: mastery_quiz.start(cur, 1, "ja.reading.beginner-1"))
+            writing = pool.submit(in_one_transaction, first, write)
             try:
                 assert holding.wait(10)
                 shown = pool.submit(in_one_transaction, second, lambda cur: mastery.overview(cur, 1))
@@ -456,8 +472,12 @@ def test_overview_and_quiz_start_cannot_deadlock(clean_db, atma_db, monkeypatch)
                         time.sleep(0.01)
             finally:
                 waiting.set()
-            assert quiz.result(timeout=10)["objective_id"] == "ja.reading.beginner-1"
+            writing.result(timeout=10)
             assert shown.result(timeout=10)["nodes"]
+        with watch.cursor() as cur:  # An exam close logs and drops its errors, so check what it wrote.
+            cur.execute("SELECT count(*) AS n FROM public.mastery_objective_projections WHERE objective_id = %s",
+                        ("ja.vocabulary.beginner-1",))
+            assert cur.fetchone()["n"] == 1
     finally:
         for connection in (first, second, watch):
             connection.close()

@@ -610,9 +610,11 @@ def subtree_rollup(cur, owner_id: int, root_id: str, *, curriculum_id: Optional[
     rows = []
     scores = []
     all_mastered = True
+    replayed = dict(replayed or {})
+    replayed.update(replay_objectives(cur, owner_id, [oid for oid in required if oid not in replayed],
+                                      curriculum_id=curriculum_id, now=now))
     for oid in required:
-        reduced = (replayed or {}).get(oid) or replay_objective(cur, owner_id, oid, curriculum_id=curriculum_id,
-                                                                now=now)
+        reduced = replayed[oid]
         rows.append({"objective_id": oid, "node_id": reduced["node_id"], "rank": reduced["rank"],
                      "demonstrated_score": reduced["demonstrated_score"], "coverage": reduced["coverage"],
                      "freshness": reduced["freshness"]})
