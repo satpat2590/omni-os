@@ -13,7 +13,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from utils.dharma import complete_task_record
-from utils import connections, dokim, dokim_groups, dokim_signals, exams, plugins, taxonomy
+from utils import connections, dokim, dokim_groups, dokim_signals, exams, mastery, plugins, taxonomy
 from utils.data import CompletionData
 
 PACK_FILES = sorted(exams.EXAMS_DIR.glob("*.yaml"))
@@ -510,3 +510,18 @@ async def test_the_owner_sits_an_exam_over_rest_and_an_agent_cannot(clean_db, mo
         assert "accepted" not in json.dumps(listed.json())
         assert (await call("GET", "/api/exams/sessions/nope")).status_code == 404
         assert (await call("POST", f"{url}/stop")).json()["status"] == "finished"
+
+
+def test_a_mastery_database_error_cannot_abort_the_exam_close(clean_db, monkeypatch):
+    """The close and its evidence stand; only the mastery writes are undone."""
+    def fail_in_the_database(cur, *args, **kwargs):
+        cur.execute("SELECT 1/0")
+
+    monkeypatch.setattr(mastery, "replay_objectives", fail_in_the_database)
+    level = exams.packs()["japanese"].levels[0].id
+    closed = _sit(clean_db, _act(clean_db, exams.start, "japanese", "level", level=level))
+    assert closed["status"] == "finished"
+    counts = clean_db.query("""SELECT (SELECT count(*) FROM public.exam_sessions WHERE status = 'finished') AS closed,
+                                      (SELECT count(*) FROM public.plugin_records) AS evidence,
+                                      (SELECT count(*) FROM public.mastery_attempts) AS attempts""")[0]
+    assert counts == {"closed": 1, "evidence": 1, "attempts": 0}
