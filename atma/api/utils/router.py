@@ -23,7 +23,7 @@ Configuration (environment, neutral defaults):
     ATMA_CLASSIFIER_BACKEND         ``flat_fusion`` (default),
                                     or explicit ``local``, ``onnx_flat``, ``decision``, ``llm``, ``hosted``, ``module:Class``
     ATMA_CLASSIFIER_NLP_DIR         ONNX encoder/verifier directory (``""`` disables auto-discovery)
-    ATMA_CLASSIFIER_INDEX_CACHE_DIR disk cache directory for the node vectors
+    ATMA_CLASSIFIER_INDEX_CACHE_DIR disk cache directory for the node and errand vectors
     ATMA_AUTOTAG_MIN_CONFIDENCE     link tags at or above this confidence (default 0.65)
     ATMA_CLASSIFIER_MULTI_ROOT      ``1`` (default) lets a task carry tags in two roots
     ATMA_DECIDER_URL, ATMA_DECIDER_MODEL  optional local model asked only about close calls
@@ -108,7 +108,7 @@ def nlp_dir() -> str:
 
 
 def index_cache_dir() -> str:
-    """Disk cache directory for the node vectors, or '' when disabled."""
+    """Disk cache directory for the node and errand vectors, or '' when disabled."""
     raw = os.environ.get("ATMA_CLASSIFIER_INDEX_CACHE_DIR")
     if raw is not None:
         return raw.strip()
@@ -403,7 +403,7 @@ def errand_detector() -> Any:
         from .classifiers.memory import HashingTextEncoder
 
         encoder = HashingTextEncoder()
-    detector = ErrandDetector(encoder, growth=growth_anchors(tree))
+    detector = ErrandDetector(encoder, growth=growth_anchors(tree), cache_dir=index_cache_dir() or None)
     detector.add_prototypes(_owner_errands())
     with _lock:
         _errand_cache.clear()

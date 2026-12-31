@@ -238,24 +238,6 @@ def compute_affinity(
     }
 
 
-def rank_matches(
-    tree: SoulTree,
-    target: PersonSoulProfile,
-    candidates: Sequence[PersonSoulProfile],
-    *,
-    embeddings: Optional[Mapping[str, Sequence[float]]] = None,
-    top_k: int = 10,
-) -> list[dict[str, Any]]:
-    """Rank candidate profiles by descending affinity score against ``target``."""
-    scored = [
-        compute_affinity(tree, target, cand, embeddings=embeddings)
-        for cand in candidates
-        if cand.person_id != target.person_id
-    ]
-    scored.sort(key=lambda item: (-item["score"], item["person_b"]))
-    return scored[:top_k]
-
-
 def evaluate_affinity_benchmark(
     tree: SoulTree,
     benchmark_data: Mapping[str, Any],

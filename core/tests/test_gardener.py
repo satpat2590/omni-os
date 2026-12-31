@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -48,7 +49,7 @@ registerHooks({{
 const mod = await import({json.dumps(str(GARDENER_EXT))});
 {js_body}
 """
-    env = dict(os.environ)
+    env = dict(os.environ, OMNI_GARDENER_PYTHON=sys.executable, OMNI_GARDENER_HOME=str(REPO_ROOT))
     if env_overrides:
         env.update(env_overrides)
     proc = subprocess.run([node, "--input-type=module", "-e", wrapper], env=env, capture_output=True, text=True, check=False)
@@ -819,6 +820,78 @@ def test_gardener_launcher_no_menu_and_headless_env_flag(tmp_path):
     assert "NO_MENU=1" in headless.stdout.splitlines()
 
 
+def _inspect_tree(root, mode, query):
+    return _run_gardener_node_ts(
+        f"""
+let inspect;
+mod.default({{
+  on() {{}},
+  registerTool(tool) {{ if (tool.name === "soul_tree_inspect") inspect = tool; }},
+}});
+const result = await inspect.execute("test", {json.dumps(dict(mode=mode, query=query))},
+  undefined, undefined, {{ cwd: {json.dumps(str(root))} }});
+console.log(result.content[0].text);
+""",
+        {"OMNI_GARDENER": "1", "OMNI_SCOPE": "gardener", "OMNI_GARDENER_SUBAGENT": "0"},
+    )
+
+
+def test_gardener_inspect_reads_multiline_yaml(tmp_path):
+    tree = tmp_path / "atma/soul_tree"
+    tree.mkdir(parents=True)
+    (tree / "omni_soul_tree.yaml").write_text("""shards: [branch.yaml]
+nodes:
+  - id: mental/art
+    description: Plain text
+      across lines
+""")
+    (tree / "branch.yaml").write_text("""nodes:
+  - id: mental/art/paint
+    name: Painting
+    category: mental
+    parent: mental/art
+    description: 'An artist''s study:
+      ultramarine and ochre.'
+    examples: [mix, paint]
+    tag_dependencies: [mental/art]
+  - id: mental/art/draw
+    description: >-
+      Pencil
+      shading
+  - id: mental/art/print
+    description: |-
+      First
+      second
+""")
+    nodes = _inspect_tree(tmp_path, "branch", "mental/art")["nodes"]
+    assert [n["description"] for n in nodes] == [
+        "Plain text across lines", "An artist's study: ultramarine and ochre.",
+        "Pencil shading", "First\nsecond",
+    ]
+    paint = nodes[1]
+    assert (paint["name"], paint["category"], paint["parent"]) == ("Painting", "mental", "mental/art")
+    assert paint["exampleCount"] == 2 and paint["hasDependencies"]
+    assert _inspect_tree(tmp_path, "search", "ULTRAMARINE")["nodes"] == [paint]
+
+
+def test_gardener_context_survives_unfinished_yaml(tmp_path):
+    tree = tmp_path / "atma/soul_tree"
+    tree.mkdir(parents=True)
+    (tree / "omni_soul_tree.yaml").write_text("nodes: [")
+    result = _run_gardener_node_ts(
+        f'console.log(JSON.stringify({{prompt: mod.formatGardenerContext({json.dumps(str(tmp_path))}, "Unaudited")}}));'
+    )
+    assert "Live Tree unavailable" in result["prompt"]
+
+
+def test_gardener_inspect_matches_current_shard():
+    shard = REPO_ROOT / "atma/soul_tree/tree/mental/arts-and-visual-craft.yaml"
+    node = yaml.safe_load(shard.read_text(encoding="utf-8"))["nodes"][0]
+    actual = _inspect_tree(REPO_ROOT, "node", node["id"])
+    assert actual["description"] == node["description"]
+    assert actual["exampleCount"] == len(node["examples"])
+
+
 def test_gardener_shows_the_proof_dokim_would_use():
     groups = yaml.safe_load((REPO_ROOT / "atma/soul_tree/dokim_groups.yaml").read_text(encoding="utf-8"))["groups"]
     tree_dir = REPO_ROOT / "atma/soul_tree"
@@ -842,3 +915,166 @@ def test_gardener_shows_the_proof_dokim_would_use():
         f"console.log(JSON.stringify(Object.fromEntries({json.dumps(nodes)}.map((id) => [id, proof(id)]))));"
     )
     assert shown == {node: expected(node) for node in nodes}
+
+
+@pytest.fixture
+def gardener_review(tmp_path):
+    """Exercise the registered tools with local evidence and a stand-in Pi process."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "commit", "-q", "--allow-empty", "-m", "baseline"], cwd=tmp_path, check=True,
+    )
+    (tmp_path / "scripts").mkdir()
+    for check in ("hygiene.py", "check_trailers.py"):
+        (tmp_path / "scripts" / check).touch()
+    (tmp_path / "scripts/gardener_sync.py").write_text(
+        "from pathlib import Path\nimport sys\n"
+        "if len(sys.argv) > 1: Path('sync-args').write_text(' '.join(sys.argv[1:]))\n"
+        "print(Path('fingerprint').read_text())\n"
+    )
+    (tmp_path / "fingerprint").write_text("initial")
+    atma = tmp_path / "atma/bin/atma"
+    atma.parent.mkdir(parents=True)
+    atma.write_text("""#!/bin/sh
+case "$2" in
+  validate) echo '{"node_count":1}' ;;
+  audit) echo '{"strict_passed":true,"diagnostics":{"semantic_audit":{"enabled":true,"available":true,"nodes_embedded":1}}}' ;;
+  drift) echo '{"action":"none"}' ;;
+  expand-check) echo '{"passed":true}' ;;
+  *) exit 1 ;;
+esac
+""")
+    atma.chmod(0o755)
+    pi = tmp_path / "pi"
+    pi.write_text("""#!/bin/sh
+cat >/dev/null
+env | cut -d= -f1 > reviewer-keys
+printf '%s\\n' "$OPENROUTER_API_KEY" "$OMNI_SCOPE" "$OMNI_GARDENER_SUBAGENT" > reviewer-markers
+if test -f change-during-review; then echo changed > fingerprint; fi
+cat verdict
+""")
+    pi.chmod(0o755)
+    (tmp_path / "verdict").write_text("VERDICT: PASS\n")
+
+    def run(body, **env):
+        return _run_gardener_node_ts("""
+const tools = new Map(), handlers = new Map();
+mod.default({
+  on(name, fn) { handlers.set(name, fn); },
+  registerTool(tool) { tools.set(tool.name, tool); },
+});
+const ctx = { cwd: process.env.OMNI_GARDENER_HOME };
+const turn = (prompt, messageType = "user") =>
+  handlers.get("before_agent_start")({ prompt, messageType, systemPrompt: "" }, ctx);
+const execute = (name, args = {}) => tools.get(name).execute("test", args, undefined, undefined, ctx);
+""" + body, {
+            "OMNI_GARDENER": "1", "OMNI_SCOPE": "gardener", "OMNI_GARDENER_SUBAGENT": "0",
+            "OMNI_GARDENER_HOME": str(tmp_path), "OMNI_GARDENER_PYTHON": sys.executable,
+            "OMNI_GARDENER_TELEMETRY_DIR": str(tmp_path / "traces"), "PI_BIN": str(pi),
+            "OPENROUTER_API_KEY": "test-provider", **env,
+        })
+
+    return run
+
+
+def test_gardener_reviewer_receives_only_required_environment(gardener_review, tmp_path):
+    private = {key: "sentinel" for key in (
+        "ATMA_DATABASE_URL", "OMNI_DATABASE_URL", "GH_TOKEN", "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY", "OMNI_BOARD_URL", "UNRELATED_PRIVATE_VALUE",
+    )}
+    result = gardener_review(
+        'console.log(JSON.stringify((await execute("soul_tree_audit_subagent")).details));',
+        **private,
+    )
+    assert result["passed"]
+    keys = set((tmp_path / "reviewer-keys").read_text().splitlines())
+    assert {"HOME", "PATH"} <= keys
+    assert keys.isdisjoint(private)
+    assert (tmp_path / "reviewer-markers").read_text().splitlines() == ["test-provider", "gardener", "1"]
+
+
+def test_gardener_blocks_publication_and_protected_writes(gardener_review, tmp_path):
+    tree = tmp_path / "atma/soul_tree"
+    tree.mkdir()
+    (tree / "branch.yaml").touch()
+    (tree / "link.yaml").symlink_to(tree / "branch.yaml")
+    (tree / "alias").symlink_to(tree, target_is_directory=True)
+    result = gardener_review("""
+const blocked = async (toolName, input) =>
+  (await handlers.get("tool_call")({ toolName, input }, ctx))?.block === true;
+const denied = {};
+for (const command of ["git push origin HEAD", "gh pr create", "gh pr merge 1"]) {
+  denied[command] = await blocked("bash", { command });
+}
+for (const file of ["snapshots/latest.json", "soul-tree-pack.json", "link.yaml", "alias/new.yaml"]) {
+  for (const tool of ["edit", "write"]) {
+    denied[tool + " " + file] = await blocked(tool, { path: "atma/soul_tree/" + file });
+  }
+}
+const ordinary = await blocked("edit", { path: "atma/soul_tree/branch.yaml" });
+console.log(JSON.stringify({ denied, ordinary }));
+""")
+    assert all(result["denied"].values()), result["denied"]
+    assert not result["ordinary"]
+
+
+def test_gardener_sync_needs_current_explicit_user_turn(gardener_review, tmp_path):
+    result = gardener_review("""
+const sync = () => execute("gardener_sync_odin", { card: 7, notes: "fixture" })
+  .then(result => result.details.reviewed, error => error.message);
+const initial = await sync();
+await turn("sync Odin", "custom");
+const custom = await sync();
+await turn("sync Odin");
+await turn("explain how to sync Odin");
+const expired = await sync();
+await turn("please sync Odin now");
+const requested = await sync();
+const reused = await sync();
+console.log(JSON.stringify({ initial, custom, expired, requested, reused }));
+""")
+    for key in ("initial", "custom", "expired", "reused"):
+        assert "explicit sync Odin request" in result[key]
+    assert result["requested"] == "initial"
+    assert (tmp_path / "sync-args").read_text() == "--card 7 --reviewed initial"
+
+
+@pytest.mark.parametrize("verdict", [
+    "VERDICT: FAIL", "No findings", "VERDICT: PASS\nVERDICT: PASS",
+    "VERDICT: FAIL\nVERDICT: PASS", "VERDICT: PASS\nVERDICT: FAIL", "VERDICT: PASS\nMore text",
+])
+def test_gardener_rejects_invalid_review_verdict(gardener_review, tmp_path, verdict):
+    (tmp_path / "verdict").write_text(verdict)
+    result = gardener_review("""
+const error = await execute("soul_tree_audit_subagent").then(() => "", e => e.message);
+console.log(JSON.stringify({ error }));
+""")
+    assert "Independent review failed or missing final verdict" in result["error"]
+
+
+def test_gardener_invalidates_pass_after_edit(gardener_review, tmp_path):
+    (tmp_path / "verdict").write_text("No findings.\nVERDICT: PASS\n")
+    result = gardener_review("""
+const fs = await import("node:fs");
+await execute("soul_tree_audit_subagent");
+const before = (await turn("status")).systemPrompt;
+fs.writeFileSync(ctx.cwd + "/fingerprint", "edited");
+const after = (await turn("status")).systemPrompt;
+console.log(JSON.stringify({ before, after }));
+""")
+    assert "audit=Audited: PASS" in result["before"]
+    assert "audit=Unaudited" in result["after"]
+
+
+@pytest.mark.parametrize("sync", [False, True])
+def test_gardener_rejects_changes_during_review(gardener_review, tmp_path, sync):
+    (tmp_path / "change-during-review").touch()
+    result = gardener_review("""
+await turn("sync Odin");
+const error = await execute(process.env.TEST_TOOL, { card: 7, notes: "fixture" })
+  .then(() => "", e => e.message);
+console.log(JSON.stringify({ error }));
+""", TEST_TOOL="gardener_sync_odin" if sync else "soul_tree_audit_subagent")
+    assert ("Review failed or stale" if sync else "Files changed during audit") in result["error"]
+    assert not (tmp_path / "sync-args").exists()

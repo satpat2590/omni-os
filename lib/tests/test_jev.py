@@ -3,8 +3,10 @@
 import io
 import json
 import sys
+import threading
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -41,8 +43,9 @@ class FakeRequests:
     def __init__(self, script):
         self.script, self.calls = script, []
 
-    def post(self, url, headers=None, json=None, timeout=None):
-        self.calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+    def post(self, url, headers=None, json=None, timeout=None, allow_redirects=True):
+        self.calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout,
+                           "allow_redirects": allow_redirects})
         r = self.script[url]
         if isinstance(r, Exception):
             raise r
@@ -290,6 +293,12 @@ class UrlResp(io.BytesIO):
         return False
 
 
+def patch_open(monkeypatch, fake):
+    """Answer the stdlib transport's requests with ``fake(req, timeout=...)``."""
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open",
+                        lambda self, req, data=None, timeout=0: fake(req, timeout=timeout))
+
+
 def test_urllib_transport_sends_browser_user_agent(monkeypatch):
     keys(monkeypatch, orr=None)
     seen = {}
@@ -301,7 +310,7 @@ def test_urllib_transport_sends_browser_user_agent(monkeypatch):
         seen["timeout"] = timeout
         return UrlResp(json.dumps({"answers": ANSWERS}).encode())
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    patch_open(monkeypatch, fake_urlopen)
     assert JevClient(cfg(transport="urllib"), timeout=2).decide({"a": 1}, {"q": {}}) == ANSWERS
     assert seen["ua"] == jev.DEFAULT_URLLIB_USER_AGENT and "urllib" not in seen["ua"].lower()
     assert seen["auth"] == "Bearer ts-key" and seen["body"]["state"] == {"a": 1} and seen["timeout"] == 2.0
@@ -317,14 +326,68 @@ def test_urllib_http_error_falls_through(monkeypatch):
             raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b"error code: 1010"))
         return UrlResp(json.dumps({"answers": ANSWERS}).encode())
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    patch_open(monkeypatch, fake_urlopen)
     c = JevClient(cfg(transport="urllib"))
     assert c.decide("s", {}) == ANSWERS and c.last_provider == "openrouter"
 
 
+def test_requests_transport_turns_redirects_off(monkeypatch):
+    keys(monkeypatch, orr=None)
+    fake = FakeRequests({jev.NATIVE_BASE_URL: Resp(data={"answers": ANSWERS})})
+    assert JevClient(cfg(fake)).decide("s", {}) == ANSWERS
+    assert fake.calls[0]["allow_redirects"] is False
+
+
+@pytest.mark.parametrize("transport", ["requests", "urllib"])
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_redirects_are_not_followed(transport, status):
+    if transport == "requests":
+        pytest.importorskip("requests")
+    posted, seen = [], []
+
+    class Elsewhere(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.headers.get("Authorization"))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps({"answers": ANSWERS}).encode())
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.do_GET()
+
+        def log_message(self, *args):
+            pass
+
+    class Redirect(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            posted.append(self.path)
+            self.send_response(status)
+            self.send_header("Location", f"http://localhost:{elsewhere.server_port}/")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    elsewhere, redirect = (HTTPServer(("127.0.0.1", 0), handler) for handler in (Elsewhere, Redirect))
+    for server in (elsewhere, redirect):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        provider = Provider("loop", "m", f"http://127.0.0.1:{redirect.server_port}/", static_key="secret")
+        client = JevClient(JevConfig(providers=(provider,), default_order="loop", transport=transport), timeout=5)
+        assert client.decide("s", {}) is None
+        assert posted == ["/"]  # the request was sent
+        assert seen == []  # and went no further
+    finally:
+        for server in (elsewhere, redirect):
+            server.shutdown()
+            server.server_close()
+
+
 def test_urllib_non_json_returns_none(monkeypatch):
     keys(monkeypatch, orr=None)
-    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: UrlResp(b"<html>"))
+    patch_open(monkeypatch, lambda req, timeout=0: UrlResp(b"<html>"))
     assert JevClient(cfg(transport="urllib")).decide("s", {}) is None
 
 
@@ -333,13 +396,13 @@ def test_auto_prefers_requests_and_falls_back_to_urllib(monkeypatch):
     fake = FakeRequests({jev.NATIVE_BASE_URL: Resp(200, {"answers": ANSWERS})})
     assert JevClient(cfg(fake, transport="auto")).decide("s", {}) == ANSWERS and len(fake.calls) == 1
     assert "User-Agent" not in fake.calls[0]["headers"]  # requests path keeps its own UA unless configured
-    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: UrlResp(json.dumps({"answers": ANSWERS}).encode()))
+    patch_open(monkeypatch, lambda req, timeout=0: UrlResp(json.dumps({"answers": ANSWERS}).encode()))
     assert JevClient(cfg(transport="auto", requests_module=lambda: None)).decide("s", {}) == ANSWERS
 
 
 def test_never_raises_on_unserialisable_state(monkeypatch):
     keys(monkeypatch, orr=None)
-    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: UrlResp(b"{}"))
+    patch_open(monkeypatch, lambda req, timeout=0: UrlResp(b"{}"))
     assert JevClient(cfg(transport="urllib")).decide(object(), {}) is None
 
 

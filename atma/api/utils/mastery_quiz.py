@@ -37,6 +37,8 @@ def start(cur, owner_id: int, objective_id: str, *, curriculum_id: str = "ja",
     chosen_mod = modality or mods[0]
     if chosen_mod not in mods:
         raise ValueError(f"{objective_id} has no modality {chosen_mod!r}")
+    # Two starts at once would both find no open session. The second waits here, then joins the first.
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"quiz:{int(owner_id)}:{objective_id}",))
     cur.execute(
         """SELECT * FROM public.mastery_quiz_sessions
             WHERE owner_id = %s AND objective_id = %s AND status = 'open'""",

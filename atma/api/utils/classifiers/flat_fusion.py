@@ -22,10 +22,11 @@ import math
 import os
 import re
 import tempfile
+import zipfile
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 
@@ -56,6 +57,7 @@ def compute_encoder_id(encoder: Any) -> str:
                 if st.st_size > 65536:
                     fh.seek(max(0, st.st_size - 65536))
                     h.update(fh.read(65536))
+            h.update((encoder.nlp_dir / "tokenizer.json").read_bytes())  # it changes the vectors too
             return f"onnx:{h.hexdigest()[:16]}"
         except OSError:
             return f"onnx:{encoder.nlp_dir}"
@@ -64,6 +66,37 @@ def compute_encoder_id(encoder: Any) -> str:
     mod = getattr(type(encoder), "__module__", "")
     qual = getattr(type(encoder), "__qualname__", type(encoder).__name__)
     return f"custom:{mod}.{qual}"
+
+
+def cached_vectors(name: str, texts: Sequence[str], encoder: Any, cache_dir: str | Path | None,
+                   normalize: Callable[[Any], np.ndarray]) -> np.ndarray:
+    """``normalize(encoder.encode(texts))``, kept in ``cache_dir`` for the next process.
+
+    The file is keyed by the encoder and the exact texts, so a changed tree or model is encoded again.
+    """
+    path = None
+    if cache_dir:
+        digest = hashlib.sha256("\x00".join([str(INDEX_VERSION), compute_encoder_id(encoder), *texts]).encode())
+        path = Path(cache_dir) / f"{name}-{digest.hexdigest()[:24]}.npy"
+        try:
+            cached = np.load(path, allow_pickle=False)
+            if cached.shape[0] == len(texts):
+                return cached
+        except (OSError, ValueError, EOFError, zipfile.BadZipFile):  # missing or damaged: encode again and replace it
+            pass
+    vectors = normalize(encoder.encode(list(texts)))
+    if path is not None:
+        tmp = None
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+            with os.fdopen(fd, "wb") as handle:
+                np.save(handle, vectors)
+            os.replace(tmp, path)
+        except OSError:  # a read-only or full cache only costs time
+            if tmp:
+                Path(tmp).unlink(missing_ok=True)
+    return vectors
 
 
 @dataclass(frozen=True)
@@ -130,7 +163,7 @@ class FlatIndex:
         docs = [f"{' > '.join(n.path)}: {n.description} {n.outcome}" for n in self.nodes]
         lines = [(i, text) for i, n in enumerate(self.nodes) for text in (*n.examples, *n.includes)]
         texts = docs + [text for _, text in lines]
-        vectors = self._vectors(texts, encoder, cache_dir)
+        vectors = cached_vectors("flat", texts, encoder, cache_dir, _unit)
         self.docs, self.lines = vectors[: len(docs)], vectors[len(docs):]
         # Lines are grouped by node, so each node's lines are one slice.
         counts = Counter(i for i, _ in lines)
@@ -147,30 +180,6 @@ class FlatIndex:
             self.leaf_phrase[node.id] = " ".join(_words(node.name))
             if node.parent:
                 self.children.setdefault(node.parent, []).append(node)
-
-    @staticmethod
-    def _vectors(texts: Sequence[str], encoder: Any, cache_dir: str | Path | None) -> np.ndarray:
-        path = None
-        if cache_dir:
-            digest = hashlib.sha256("\x00".join([str(INDEX_VERSION), compute_encoder_id(encoder), *texts]).encode())
-            path = Path(cache_dir) / f"flat-{digest.hexdigest()[:24]}.npy"
-            try:
-                cached = np.load(path, allow_pickle=False)
-                if cached.shape[0] == len(texts):
-                    return cached
-            except (OSError, ValueError):
-                pass
-        vectors = _unit(encoder.encode(list(texts)))
-        if path is not None:
-            try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-                with os.fdopen(fd, "wb") as handle:
-                    np.save(handle, vectors)
-                os.replace(tmp, path)
-            except OSError:
-                pass  # a read-only cache only costs time
-        return vectors
 
     def _keywords(self) -> None:
         bags = [Counter(_words(" ".join((*n.path, n.description, *n.includes, *n.examples)))) for n in self.nodes]

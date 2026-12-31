@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener
 
 from .base import (
     ClassificationResult,
@@ -593,9 +593,12 @@ def _default_http_post_json(
     headers: dict[str, str],
     timeout: float,
 ) -> dict[str, Any]:
+    from omnikit.providers import NoRedirect
+
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = Request(url, data=body, headers=headers, method="POST")
-    with urlopen(req, timeout=timeout) as resp:
+    # No redirects: urllib would carry the Authorization header to the new host.
+    with build_opener(NoRedirect).open(req, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8")
     parsed = json.loads(raw)
     if not isinstance(parsed, dict):

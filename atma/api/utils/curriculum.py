@@ -96,6 +96,18 @@ def _validate(data: Mapping[str, Any]) -> None:
             dfs(oid, [])
 
 
+def for_subtree(subtree: str) -> Optional[str]:
+    """The first curriculum (by file name) with an objective in, or containing, ``subtree``."""
+    for path in sorted(curricula_dir().glob("*.yaml")):
+        curriculum_id = "ja" if path.stem == "japanese" else path.stem
+        for obj in load(curriculum_id).get("objectives") or []:
+            node = str(obj.get("node") or "")
+            below, above = f"{node}/".startswith(f"{subtree}/"), f"{subtree}/".startswith(f"{node}/")
+            if node and (below or above):
+                return curriculum_id
+    return None
+
+
 def content_hash(data: Mapping[str, Any]) -> str:
     blob = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str).encode()
     return hashlib.sha256(blob).hexdigest()
@@ -110,10 +122,6 @@ def objective(curriculum: Mapping[str, Any], objective_id: str) -> Dict[str, Any
 
 def objectives_for_node(curriculum: Mapping[str, Any], node_id: str) -> List[Dict[str, Any]]:
     return [dict(o) for o in curriculum.get("objectives") or [] if o.get("node") == node_id]
-
-
-def item_map(obj: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
-    return {str(item["id"]): dict(item) for item in obj.get("items") or [] if item.get("id")}
 
 
 def policy(curriculum: Mapping[str, Any]) -> Dict[str, Any]:

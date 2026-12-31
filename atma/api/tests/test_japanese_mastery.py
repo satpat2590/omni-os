@@ -1,11 +1,17 @@
 """Japanese evidence, local quizzes, placement and agent-asked fallback."""
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import psycopg2
 import pytest
+import yaml
+from psycopg2.extras import RealDictCursor
 
-from utils import agent_quiz, exams, japanese_evidence, mastery, mastery_quiz, placement
+from utils import agent_quiz, curriculum, exams, japanese_evidence, mastery, mastery_quiz, placement
 from utils.dharma import complete_task_record
 from utils.data import CompletionData
+from utils.trusted_grade import grade_response
 
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -28,6 +34,40 @@ def test_spotify_immersion_is_participation_not_mastery(clean_db):
             "external_id": "play-2", "tag": "music", "name": "Jazz", "listened_ms": 1000,
         }, observed_at=NOW)
         assert skipped["accepted"] is False
+
+
+def test_two_simultaneous_writes_of_one_session_converge(clean_db, atma_db):
+    """Two devices submit one session at once: the second sees a duplicate, not a unique violation."""
+    payload = {"session_id": "s-1", "pack_id": "ja", "item_count": 1, "correct_count": 1}
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+
+    def write(connection, session_id):
+        with connection.cursor() as cur:
+            return japanese_evidence.ingest_bhasa(cur, 1, {**payload, "session_id": session_id}, observed_at=NOW)
+
+    try:
+        # Store the provider's config row first, so the second write is not held up by it.
+        write(first, "s-0")
+        first.commit()
+        assert write(first, "s-1")["duplicate"] is False  # not committed yet
+        with ThreadPoolExecutor(1) as pool:
+            pending = pool.submit(write, second, "s-1")
+            try:
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while True:
+                        cur.execute("select cardinality(pg_blocking_pids(%s)) as n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert not pending.done() and time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                first.commit()
+            assert pending.result(timeout=10)["duplicate"] is True
+    finally:
+        for connection in (first, second, watch):
+            connection.close()
 
 
 def test_overview_keeps_listening_practice_count(clean_db):
@@ -83,6 +123,8 @@ def test_bunpro_graded_responses_can_update_attempts(clean_db):
             "responses": [{"item_id": "gram.wa", "response": "は", "accepted": ["は", "wa"]}],
         }, observed_at=NOW)
         assert again["duplicate"] is True
+        cur.execute("SELECT DISTINCT curriculum_version FROM public.mastery_attempts WHERE provider_id = 'bunpro'")
+        assert cur.fetchone()["curriculum_version"] == curriculum.load("ja")["version"]
 
 
 def test_local_quiz_grades_on_the_server_and_hides_the_key(clean_db):
@@ -176,3 +218,55 @@ def test_exam_close_still_records_trusted_study_session(clean_db):
     rec = clean_db.query("SELECT normalized FROM public.plugin_records WHERE plugin_id='atma_exams'")[0]
     assert rec["normalized"]["grading"] == "server"
     assert rec["normalized"]["passed"] is True
+
+
+def test_two_quiz_starts_at_once_share_the_open_session(clean_db, atma_db):
+    """The second start arrives before the first commits: it joins that session, not a unique violation."""
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+
+    def start(connection):
+        with connection, connection.cursor() as cur:
+            return mastery_quiz.start(cur, 1, "ja.hiragana.vowels")
+
+    try:
+        with first.cursor() as cur:
+            opened = mastery_quiz.start(cur, 1, "ja.hiragana.vowels")
+        with ThreadPoolExecutor(1) as pool:
+            joining = pool.submit(start, second)
+            try:
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while True:
+                        cur.execute("SELECT cardinality(pg_blocking_pids(%s)) AS n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert not joining.done() and time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                first.commit()
+            assert joining.result(timeout=10)["id"] == opened["id"]
+    finally:
+        for connection in (first, second, watch):
+            connection.close()
+
+
+def test_every_accepted_answer_in_a_shipped_curriculum_is_text():
+    """YAML reads an unquoted yes or no as true or false, and the typed word is then marked wrong."""
+    for path in sorted(curriculum.CURRICULA_DIR.glob("*.yaml")):
+        pack = yaml.load(path.read_text(encoding="utf-8"), Loader=curriculum.SAFE_LOADER)
+        for objective in pack["objectives"]:
+            for item in objective.get("items") or []:
+                assert all(isinstance(a, str) for a in item.get("accepted") or []), (path.name, item["id"])
+
+
+@pytest.mark.parametrize("objective_id, item_id, typed", [
+    ("ja.grammar.basic-1", "gram.no", "no"),
+    ("ja.listening.beginner-1", "listen.hai", "Yes"),
+    ("ja.listening.beginner-1", "listen.iie", "no"),
+])
+def test_a_typed_yes_or_no_is_marked_right(objective_id, item_id, typed):
+    items = curriculum.objective(curriculum.load("ja"), objective_id)["items"]
+    accepted = next(item["accepted"] for item in items if item["id"] == item_id)
+    assert grade_response(accepted, typed)
+    assert not grade_response(accepted, "true") and not grade_response(accepted, "false")

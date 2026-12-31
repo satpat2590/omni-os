@@ -1,10 +1,16 @@
 """Mastery reducer, replay, decay, prerequisites, claims and trusted grading (OMNI-176)."""
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import psycopg2
 import pytest
+from psycopg2.extras import RealDictCursor
 
-from utils import curriculum, dokim_runner, dokim_signals, soul_governance as governance, mastery, session_claims
+from utils import curriculum, dokim_runner, dokim_signals, soul_governance as governance, mastery, mastery_quiz
+from utils import exams, session_claims
 from utils.dharma import complete_task_record
 from utils.data import CompletionData
 from utils.trusted_grade import apply_trusted_metrics, derive_from_graded
@@ -102,6 +108,56 @@ def test_stale_mastery_keeps_history_and_decays_current_score():
     assert stale["freshness"] == "stale"
     assert stale["demonstrated_score"] == 100
     assert stale["current_score"] < 100
+
+
+def _mastering(item_id):
+    stamps = [NOW, NOW + timedelta(hours=25), NOW + timedelta(days=9)]
+    return [_attempt(item_id=item_id, event_at=stamp, session_id=f"{item_id}-{i}",
+                     attempt_id=f"{item_id}-{i}") for i, stamp in enumerate(stamps)]
+
+
+def test_learned_score_survives_a_later_miss_but_not_revoked_proof():
+    items = ["hira.a", "hira.i"]
+    proof = _mastering("hira.a") + _mastering("hira.i")
+    missed = _attempt(event_at=NOW + timedelta(days=10), session_id="miss", attempt_id="miss",
+                      response="x", correct=False)
+    after = mastery.reduce_attempts(proof + [missed], item_ids=items, modalities=["visual_reading"],
+                                    now=missed["event_at"])
+    assert after["demonstrated_score"] == 50 and after["learned_score"] == 100
+    revoked = mastery.reduce_attempts(_mastering("hira.a") + [missed], item_ids=items,
+                                      modalities=["visual_reading"], now=missed["event_at"])
+    assert revoked["demonstrated_score"] == 0 and revoked["learned_score"] == 50
+
+
+def test_placement_keeps_the_higher_learned_score():
+    items = ["hira.a"]
+    missed = _attempt(event_at=NOW + timedelta(days=10), session_id="miss", attempt_id="miss",
+                      response="x", correct=False)
+    learned = mastery.reduce_attempts(_mastering("hira.a") + [missed], item_ids=items,
+                                      modalities=["visual_reading"], now=missed["event_at"])
+    exam = [_attempt(item_id=f"exam.{i}", marking_tier="placement", correct=i == 0,
+                     attempt_id=f"p{i}", id=i) for i in range(2)]
+    merged = mastery.combine_placement(learned, mastery.reduce_placement(exam, now=NOW))
+    assert merged["demonstrated_score"] == 50 and merged["learned_score"] == 100
+
+
+def test_a_wrong_first_response_counts_toward_coverage():
+    missed = _attempt(response="x", correct=False)
+    reduced = mastery.reduce_attempts([missed], item_ids=["hira.a", "hira.i"],
+                                      modalities=["visual_reading"], now=NOW)
+    assert reduced["coverage"] == 0.5
+    assert reduced["demonstrated_score"] == 0
+
+
+def test_overview_uses_only_the_curriculum_that_covers_the_subtree(clean_db):
+    assert curriculum.for_subtree("mental/languages/japanese") == "ja"
+    assert curriculum.for_subtree("mental/languages/japanese/hiragana") == "ja"
+    assert curriculum.for_subtree("mental/languages") == "ja"
+    assert curriculum.for_subtree("mental/languages/japan") is None
+    with clean_db.cursor() as cur:
+        shown = mastery.overview(cur, 1, "physical")
+    assert shown["rollup"]["objectives"] == [] and shown["rollup"]["rank"] == "unassessed"
+    assert shown["milestone"] is None
 
 
 def test_client_supplied_score_is_not_trusted():
@@ -218,6 +274,110 @@ def test_overview_does_not_wipe_hiragana_progress_shared_by_objectives(clean_db)
         assert float(after["demonstrated_score"]) == float(hiragana["projection"]["demonstrated_score"]) == 100
 
 
+@pytest.mark.parametrize("correct", [True, False])
+def test_one_answer_on_a_sibling_objective_cannot_wipe_the_shared_node(clean_db, correct):
+    """A later objective on the node starts at 0; that must not replace what basic proved."""
+    node = "mental/languages/japanese/hiragana"
+    with clean_db.cursor() as cur:
+        at = _master_objective(cur, "ja.hiragana.basic")["last_assessed_at"] + timedelta(hours=1)
+        item = curriculum.objective(curriculum.load("ja"), "ja.hiragana.combinations")["items"][0]
+        mastery.record_attempt(cur, 1, {
+            "curriculum_id": "ja", "curriculum_version": "1.0.0",
+            "objective_id": "ja.hiragana.combinations", "node_id": node, "item_id": item["id"],
+            "modality": "visual_reading", "session_id": "next", "provider_id": "atma_quiz",
+            "external_id": "next", "attempt_id": "next",
+            "response": item["accepted"][0] if correct else "no", "accepted": item["accepted"],
+            "correct": correct, "hinted": False, "marking_tier": "pack", "event_at": at,
+        })
+        mastery.replay_objective(cur, 1, "ja.hiragana.combinations", now=at)
+        for modality in ("", "visual_reading"):
+            row = mastery.projection(cur, 1, node, modality)
+            assert (row["rank"], float(row["demonstrated_score"]), float(row["learned_score"])) == (
+                "mastered", 100, 100), modality
+        next_up = mastery.objective_projection(cur, 1, "ja.hiragana.combinations")
+        assert float(next_up["demonstrated_score"]) == 0  # the objective itself still reports it
+
+
+@pytest.mark.parametrize("history", [["ja.hiragana.vowels"], ["ja.hiragana.vowels", "ja.hiragana.basic"]])
+def test_an_old_result_reads_stale_even_for_objectives_the_overview_does_not_replay(clean_db, history):
+    """Vowels is on no required list, so its stored row still says fresh long after the fact."""
+    with clean_db.cursor() as cur:
+        for objective_id in history:
+            _master_objective(cur, objective_id, now=datetime.now(timezone.utc) - timedelta(days=200))
+        mastery.overview(cur, 1)
+        row = mastery.projection(cur, 1, "mental/languages/japanese/hiragana")
+        assert (row["freshness"], float(row["demonstrated_score"])) == ("stale", 100)
+        assert float(row["current_score"]) < 1
+
+
+def test_node_prefers_an_objective_that_meets_the_unlock_gate():
+    def row(objective_id, demonstrated, coverage):
+        return {"objective_id": objective_id, "rank": "developing", "freshness": "fresh", "coverage": coverage,
+                "demonstrated_score": demonstrated, "learned_score": demonstrated, "current_score": demonstrated}
+
+    rows = [row("ja.hiragana.basic", 80, 1.0), row("ja.hiragana.combinations", 86.67, 0.87)]
+    reduced, chosen = mastery._choose_assessed(rows, "mental/languages/japanese/hiragana")
+    assert (chosen, reduced["coverage"]) == ("ja.hiragana.basic", 1.0)
+
+
+def test_node_keeps_the_highest_learned_score_of_its_objectives():
+    def row(objective_id, demonstrated, learned):
+        return {"objective_id": objective_id, "rank": "developing", "freshness": "fresh", "coverage": 1,
+                "demonstrated_score": demonstrated, "learned_score": learned, "current_score": demonstrated}
+
+    rows = [row("ja.hiragana.basic", 40, 100), row("ja.hiragana.combinations", 60, 60)]
+    reduced, chosen = mastery._choose_assessed(rows, "mental/languages/japanese/hiragana")
+    assert chosen == "ja.hiragana.combinations"
+    assert (reduced["demonstrated_score"], reduced["learned_score"]) == (60, 100)
+
+
+def _assessment_count(cur):
+    cur.execute("SELECT count(*) AS n FROM public.mastery_assessments")
+    return cur.fetchone()["n"]
+
+
+@pytest.mark.parametrize("history", [None, "ja.hiragana.basic"])
+def test_repeated_overview_reads_add_no_assessment_history(clean_db, history):
+    with clean_db.cursor() as cur:
+        if history:
+            _master_objective(cur, history)
+        first = mastery.overview(cur, 1)
+        written = _assessment_count(cur)
+        for _ in range(4):
+            again = mastery.overview(cur, 1)
+        assert _assessment_count(cur) == written
+    assert [n["projection"]["assessment_id"] for n in again["nodes"]] == [
+        n["projection"]["assessment_id"] for n in first["nodes"]]
+
+
+def test_a_changed_result_appends_one_superseding_assessment(clean_db):
+    node = "mental/languages/japanese/hiragana"
+    with clean_db.cursor() as cur:
+        mastery.overview(cur, 1)
+        before = mastery.projection(cur, 1, node)["assessment_id"]
+        _master_objective(cur, "ja.hiragana.basic")
+        after = mastery.projection(cur, 1, node)["assessment_id"]
+        cur.execute("SELECT supersedes FROM public.mastery_assessments WHERE id = %s", (after,))
+        assert after != before and cur.fetchone()["supersedes"] == before
+
+
+def test_clock_decay_alone_adds_no_assessment_history(clean_db, monkeypatch):
+    with clean_db.cursor() as cur:
+        stale_at = _master_objective(cur, "ja.hiragana.basic")["last_assessed_at"] + timedelta(days=20)
+        monkeypatch.setattr(mastery, "utcnow", lambda: stale_at)
+        first = mastery.overview(cur, 1)
+        written = _assessment_count(cur)
+        monkeypatch.setattr(mastery, "utcnow", lambda: stale_at + timedelta(days=1))
+        later = mastery.overview(cur, 1)
+        assert _assessment_count(cur) == written
+
+    def score(body):
+        return next(n["projection"]["current_score"] for n in body["nodes"]
+                    if n["node_id"] == "mental/languages/japanese/hiragana")
+
+    assert score(later) < score(first)
+
+
 def test_forged_grading_server_cannot_complete_a_quiz_task(clean_db):
     clean_db.query("""INSERT INTO public.plugin_configs
         (owner_id, plugin_id, enabled, dokim_registered, managed_by)
@@ -256,3 +416,118 @@ def test_untrusted_plugin_score_does_not_match_passed_rule(clean_db):
     study = [s for s in signals if s.signal_type == "study_session"]
     assert study and study[0].metrics["passed"] is False
     assert study[0].metrics["untrusted_score"] is True
+
+
+def _quiz_start(clean_db):
+    """Replays the reading prerequisites, grammar and vocabulary."""
+    return lambda cur: mastery_quiz.start(cur, 1, "ja.reading.beginner-1")
+
+
+def _level_exam_close(clean_db):
+    """Closing the top level replays grammar, kanji, listening, reading and vocabulary."""
+    from utils.db import db
+    with db.cursor() as cur:
+        session = exams.start(cur, 1, "japanese", "level", level=exams.packs()["japanese"].levels[-1].id)
+        cur.execute("""UPDATE public.exam_answers SET response = 'x', correct = TRUE, answered_at = now()
+                        WHERE session_id = %s""", (session["id"],))
+    return lambda cur: exams.stop(cur, 1, session["id"])
+
+
+@pytest.mark.parametrize("writer", [_quiz_start, _level_exam_close])
+def test_overview_cannot_deadlock_with_another_replay(clean_db, atma_db, monkeypatch, writer):
+    """Each side replays several shared objectives in one transaction.
+
+    The writer is held after its first replay until the overview is waiting on it.
+    """
+    write = writer(clean_db)
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+    replay, holding, waiting = mastery.replay_objective, threading.Event(), threading.Event()
+
+    def replay_then_hold(cur, *args, **kwargs):
+        out = replay(cur, *args, **kwargs)
+        if cur.connection is first and not holding.is_set():
+            holding.set()
+            assert waiting.wait(10)
+        return out
+
+    def in_one_transaction(connection, call):
+        with connection, connection.cursor() as cur:
+            return call(cur)
+
+    monkeypatch.setattr(mastery, "replay_objective", replay_then_hold)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            writing = pool.submit(in_one_transaction, first, write)
+            try:
+                assert holding.wait(10)
+                shown = pool.submit(in_one_transaction, second, lambda cur: mastery.overview(cur, 1))
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while True:
+                        cur.execute("SELECT cardinality(pg_blocking_pids(%s)) AS n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert not shown.done() and time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                waiting.set()
+            writing.result(timeout=10)
+            assert shown.result(timeout=10)["nodes"]
+        with watch.cursor() as cur:  # An exam close logs and drops its errors, so check what it wrote.
+            cur.execute("SELECT count(*) AS n FROM public.mastery_objective_projections WHERE objective_id = %s",
+                        ("ja.vocabulary.beginner-1",))
+            assert cur.fetchone()["n"] == 1
+    finally:
+        for connection in (first, second, watch):
+            connection.close()
+
+
+@pytest.mark.parametrize("held, later, read", [
+    ("_write_objective_projection", "ja.hiragana.basic",
+     lambda cur: mastery.objective_projection(cur, 1, "ja.hiragana.basic")),
+    ("_write_projection", "ja.hiragana.vowels",
+     lambda cur: mastery.projection(cur, 1, "mental/languages/japanese/hiragana")),
+], ids=["same objective", "sibling on the same node"])
+def test_a_slower_replay_cannot_overwrite_a_newer_one(clean_db, atma_db, monkeypatch, held, later, read):
+    """The first replay has read no attempts and not yet written when newer ones are recorded."""
+    first, second, watch = (psycopg2.connect(atma_db, cursor_factory=RealDictCursor) for _ in range(3))
+    watch.autocommit = True
+    write, holding, release = getattr(mastery, held), threading.Event(), threading.Event()
+
+    def hold_then_write(cur, *args):
+        if cur.connection is first and not holding.is_set():
+            holding.set()
+            assert release.wait(10)
+        return write(cur, *args)
+
+    def in_one_transaction(connection, call):
+        with connection, connection.cursor() as cur:
+            return call(cur)
+
+    monkeypatch.setattr(mastery, held, hold_then_write)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            slower = pool.submit(in_one_transaction, first,
+                                 lambda cur: mastery.replay_objective(cur, 1, "ja.hiragana.basic"))
+            try:
+                assert holding.wait(10)
+                newer = pool.submit(in_one_transaction, second, lambda cur: _master_objective(cur, later))
+                deadline = time.monotonic() + 10
+                with watch.cursor() as cur:
+                    while not newer.done():  # Finished, or waiting for the slower replay to commit.
+                        cur.execute("SELECT cardinality(pg_blocking_pids(%s)) AS n", (second.get_backend_pid(),))
+                        if cur.fetchone()["n"]:
+                            break
+                        assert time.monotonic() < deadline
+                        time.sleep(0.01)
+            finally:
+                release.set()
+            slower.result(timeout=10)
+            newer.result(timeout=10)
+        with clean_db.cursor() as cur:
+            stored = read(cur)
+        assert stored["rank"] == "mastered" and float(stored["demonstrated_score"]) == 100
+    finally:
+        for connection in (first, second, watch):
+            connection.close()

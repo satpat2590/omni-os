@@ -6,8 +6,11 @@ import json
 import os
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
+from urllib.error import HTTPError
 
 import numpy as np
 import pytest
@@ -618,3 +621,44 @@ def test_select_oof_logit_shift_maximizes_min_safety_margin() -> None:
     picked4 = _select_oof_logit_shift(all_low)
     assert picked4 is not None
     assert picked4[0] == pytest.approx(1.00)
+
+
+@pytest.mark.parametrize("status", [301, 302, 303])
+def test_hosted_classifier_redirect_never_carries_the_key_elsewhere(status):
+    from utils.classifiers.runtime import _default_http_post_json
+
+    seen = []
+
+    class Elsewhere(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.headers.get("Authorization"))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *args):
+            pass
+
+    class Redirect(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(status)
+            self.send_header("Location", f"http://localhost:{elsewhere.server_port}/")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    elsewhere, redirect = (HTTPServer(("127.0.0.1", 0), handler) for handler in (Elsewhere, Redirect))
+    for server in (elsewhere, redirect):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(HTTPError) as refused:
+            _default_http_post_json(f"http://127.0.0.1:{redirect.server_port}/", {"task": "x"},
+                                    {"Authorization": "Bearer secret"}, 5)
+        assert refused.value.code == status
+        assert seen == []
+    finally:
+        for server in (elsewhere, redirect):
+            server.shutdown()
+            server.server_close()

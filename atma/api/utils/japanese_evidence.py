@@ -13,6 +13,7 @@ from typing import Any, Dict, Mapping, Optional
 
 from psycopg2.extras import Json
 
+from . import curriculum as curricula
 from . import soul_governance as governance
 from . import mastery
 from .trusted_grade import apply_trusted_metrics, derive_from_graded, grade_response
@@ -41,6 +42,10 @@ class EvidenceConflict(ValueError):
     """Same external id arrived with a different payload."""
 
 
+def _curriculum_version() -> str:
+    return str(curricula.load("ja")["version"])
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -63,26 +68,28 @@ def _register(cur, owner_id: int, provider_id: str, signal: str) -> None:
 def _upsert_record(cur, owner_id: int, provider_id: str, external_id: str, signal: str,
                    observed_at: datetime, metrics: Mapping[str, Any]) -> Dict[str, Any]:
     digest = _hash(metrics)
-    cur.execute(
-        """SELECT content_hash, normalized FROM public.plugin_records
-            WHERE owner_id = %s AND plugin_id = %s AND external_id = %s""",
-        (int(owner_id), provider_id, external_id),
-    )
-    existing = cur.fetchone()
-    if existing is not None:
-        if existing["content_hash"] != digest:
-            raise EvidenceConflict(
-                f"{provider_id}:{external_id} already stored with a different payload; correct it explicitly"
-            )
-        return {"duplicate": True, "external_id": external_id, "provider_id": provider_id}
+    # Insert first: a concurrent write of the same record makes this wait, then do nothing.
     cur.execute(
         """INSERT INTO public.plugin_records
                (owner_id, plugin_id, stream, external_id, record_type, observed_at, ended_at, normalized,
                 content_hash)
-           VALUES (%s,%s,'evidence',%s,%s,%s,%s,%s,%s)""",
+           VALUES (%s,%s,'evidence',%s,%s,%s,%s,%s,%s)
+           ON CONFLICT (owner_id, plugin_id, external_id) DO NOTHING
+           RETURNING id""",
         (int(owner_id), provider_id, external_id, signal, observed_at, observed_at, Json(dict(metrics)), digest),
     )
-    return {"duplicate": False, "external_id": external_id, "provider_id": provider_id}
+    if cur.fetchone() is not None:
+        return {"duplicate": False, "external_id": external_id, "provider_id": provider_id}
+    cur.execute(
+        """SELECT content_hash FROM public.plugin_records
+            WHERE owner_id = %s AND plugin_id = %s AND external_id = %s""",
+        (int(owner_id), provider_id, external_id),
+    )
+    if cur.fetchone()["content_hash"] != digest:
+        raise EvidenceConflict(
+            f"{provider_id}:{external_id} already stored with a different payload; correct it explicitly"
+        )
+    return {"duplicate": True, "external_id": external_id, "provider_id": provider_id}
 
 
 def _is_japanese_immersion(payload: Mapping[str, Any]) -> bool:
@@ -113,7 +120,7 @@ def ingest_spotify(cur, owner_id: int, payload: Mapping[str, Any], *,
     stored = _upsert_record(cur, owner_id, "spotify", external_id, "listening_event", observed_at, metrics)
     # Dual listening node: count practice, do not write mastery stages.
     mastery.record_attempt(cur, owner_id, {
-        "curriculum_id": "ja", "curriculum_version": "1.0.0",
+        "curriculum_id": "ja", "curriculum_version": _curriculum_version(),
         "objective_id": "ja.listening.beginner-1", "node_id": LISTENING_NODE,
         "item_id": f"immersion.{external_id}", "modality": "listening_comprehension",
         "session_id": external_id, "provider_id": "spotify", "external_id": external_id,
@@ -178,7 +185,7 @@ def ingest_study_app(cur, owner_id: int, provider_id: str, payload: Mapping[str,
         if can_master:
             for idx, row in enumerate(graded):
                 mastery.record_attempt(cur, owner_id, {
-                    "curriculum_id": "ja", "curriculum_version": "1.0.0",
+                    "curriculum_id": "ja", "curriculum_version": _curriculum_version(),
                     "objective_id": objective_id, "node_id": spec["node"],
                     "item_id": row["item_id"] if str(row["item_id"]).startswith(("kanji.", "vocab.", "gram."))
                     else row["item_id"],
@@ -190,7 +197,7 @@ def ingest_study_app(cur, owner_id: int, provider_id: str, payload: Mapping[str,
                 })
         else:
             mastery.record_attempt(cur, owner_id, {
-                "curriculum_id": "ja", "curriculum_version": "1.0.0",
+                "curriculum_id": "ja", "curriculum_version": _curriculum_version(),
                 "objective_id": objective_id, "node_id": spec["node"],
                 "item_id": f"participation.{external_id}", "modality": modality,
                 "session_id": external_id, "provider_id": provider_id, "external_id": external_id,

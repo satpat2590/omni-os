@@ -33,7 +33,7 @@ def status(cur, owner_id: int, subtree: str = DEFAULT_SUBTREE) -> Dict[str, Any]
         pack = None
     exam_id = None
     for candidate in exams.packs().values():
-        if candidate.node == subtree or subtree.startswith(candidate.node):
+        if subtree == candidate.node or subtree.startswith(candidate.node + "/"):
             exam_id = candidate.id
             pack = candidate
             break
@@ -122,14 +122,16 @@ def allocate_from_session(cur, owner_id: int, session_id: str, *,
                 "event_at": row.get("answered_at") or now,
             })
         correct = sum(bool(r.get("correct")) for r in answered)
-        score = round(100.0 * correct / len(answered), 2)
-        # Placement items come from the exam pack, not the daily curriculum item set.
-        reduced = mastery.replay_objective(cur, owner_id, objective_id,
-                                           curriculum_id="ja" if pack.id == "japanese" else pack.id, now=now)
         allocated.append({"skill": skill, "node_id": node_id, "objective_id": objective_id,
                           "questions": len(answered),
-                          "demonstrated_score": reduced.get("demonstrated_score", score),
-                          "coverage": reduced.get("coverage", 1.0), "rank": reduced.get("rank")})
+                          "demonstrated_score": round(100.0 * correct / len(answered), 2)})
+    # Placement items come from the exam pack, not the daily curriculum item set.
+    replayed = mastery.replay_objectives(cur, owner_id, [a["objective_id"] for a in allocated],
+                                         curriculum_id="ja" if pack.id == "japanese" else pack.id, now=now)
+    for entry in allocated:
+        reduced = replayed[entry["objective_id"]]
+        entry.update(demonstrated_score=reduced.get("demonstrated_score", entry["demonstrated_score"]),
+                     coverage=reduced.get("coverage", 1.0), rank=reduced.get("rank"))
     return {"session_id": str(session["id"]), "exam": pack.id, "allocated": allocated,
             "practice_completions": 0}
 
@@ -169,9 +171,12 @@ def apply_exam_close(cur, session: Mapping[str, Any], rows: List[Mapping[str, An
             "event_at": row.get("answered_at") or now,
         })
         touched.add(objective_id)
+    curriculum_id = "ja" if pack.id == "japanese" else pack.id
+    known = []
     for objective_id in touched:
         try:
-            mastery.replay_objective(cur, int(session["owner_id"]), objective_id,
-                                     curriculum_id="ja" if pack.id == "japanese" else pack.id, now=now)
+            mastery.load_objective(objective_id, curriculum_id)
         except Exception:
             continue
+        known.append(objective_id)
+    mastery.replay_objectives(cur, int(session["owner_id"]), known, curriculum_id=curriculum_id, now=now)

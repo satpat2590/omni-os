@@ -13,7 +13,7 @@ ROOT = API.parents[1]
 def _loaded_after(statement: str, *names: str) -> str:
     """Which of ``names`` are in ``sys.modules`` once a fresh interpreter has run ``statement``."""
     code = f"import sys\n{statement}\nprint(','.join(n for n in {names!r} if n in sys.modules))"
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(API), str(ROOT / "atma/mcp")])}
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(API), str(ROOT / "atma/mcp"), os.environ["PYTHONPATH"]])}
     done = subprocess.run([sys.executable, "-c", code], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()

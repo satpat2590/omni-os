@@ -371,7 +371,9 @@ class JevClient:
         def post(url, headers, payload):
             if ua:
                 headers = dict(headers, **{"User-Agent": ua})
-            resp = requests_mod.post(url, headers=headers, json=payload, timeout=self.timeout)
+            # No redirects: a 307 or 308 would resend the body, and any 3xx would let another host answer.
+            resp = requests_mod.post(url, headers=headers, json=payload, timeout=self.timeout,
+                                     allow_redirects=False)
             return resp.status_code, (lambda: resp.text), resp.json
 
         return post
@@ -380,10 +382,13 @@ class JevClient:
         import urllib.error
         import urllib.request
 
+        from omnikit.providers import NoRedirect
+
         hdrs = dict(headers, **{"User-Agent": self.config.user_agent or DEFAULT_URLLIB_USER_AGENT})
         req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=hdrs)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            # No redirects: urllib would carry the Authorization header to the new host.
+            with urllib.request.build_opener(NoRedirect).open(req, timeout=self.timeout) as r:
                 status = getattr(r, "status", None) or 200
                 raw = r.read()
         except urllib.error.HTTPError as e:
