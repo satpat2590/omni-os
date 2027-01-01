@@ -158,3 +158,48 @@ it("submits passage comprehension checks under modality=reading", async () => {
     attempts: [{ item_id: "passage.asagohan", form_id: "0", response: "water" }],
   });
 });
+
+it("never displays Expected: null when a stale host returns expected: null", async () => {
+  const conn = {
+    bridge: "https://host.example",
+    connectionId: "one",
+    credential: "test",
+    name: "Device",
+    permissions: ["confirm"],
+    source: "bhasa" as const,
+  };
+  const user = userEvent.setup();
+  const items = [
+    {
+      item_id: "passage.asagohan",
+      kind: "passage",
+      annotated: {
+        title: "朝ごはん",
+        translation: "In the morning I drink water.",
+        tokens: [{ surface: "水", reading: "みず", gloss: "water", show_gloss: true }],
+        questions: [{ prompt: "What does the speaker drink?", accepted: ["water"] }],
+      },
+    },
+  ];
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("/packs/")) return Response.json({ items });
+    if (url.includes("/mined-sentences")) return Response.json({ items: [] });
+    if (url.includes("/sessions") && init?.method === "POST") {
+      return Response.json({
+        correct_count: 0,
+        results: [{ item_id: "passage.asagohan", correct: false, expected: null }],
+      });
+    }
+    return Response.json({});
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  render(<Reader conn={conn} pack="ja" autoOpen />);
+  const input = await screen.findByLabelText("What does the speaker drink?");
+  await user.type(input, "water");
+  await user.click(screen.getByRole("button", { name: "Check understanding" }));
+
+  expect(await screen.findByText(/Checked locally \(1 of 1 correct\)/)).toBeVisible();
+  expect(screen.queryByText(/Expected: null/)).toBeNull();
+  expect(screen.getByText("Correct")).toBeVisible();
+});
