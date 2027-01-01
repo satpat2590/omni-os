@@ -538,10 +538,10 @@ items:
       translation: "Hello, how are you?"
       accepted: ["hello how are you", "namaste how are you", "namaste"]
       audio_file: "audio/namaste.wav"
-      duration_ms: 1400
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1978
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.4, 0.6, 0.5, 0.6, 0.8, 0.5, 0.3]
 
   - item_id: audio.dhanyavaad
@@ -554,10 +554,10 @@ items:
       translation: "Thank you, I am fine."
       accepted: ["thank you i am fine", "dhanyavaad", "thank you"]
       audio_file: "audio/dhanyavaad.wav"
-      duration_ms: 1400
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1873
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.4, 0.6, 0.5, 0.4, 0.6, 0.7, 0.4]
 
   - item_id: audio.chai_garam_hai
@@ -570,10 +570,10 @@ items:
       translation: "The morning tea is hot."
       accepted: ["the morning tea is hot", "morning tea is hot", "subah ki chai garam hai"]
       audio_file: "audio/chai_garam_hai.wav"
-      duration_ms: 1400
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1780
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.4, 0.5, 0.7, 0.6, 0.5, 0.7, 0.4]
 
   # --- Stage 2 (A2) Everyday Conversation & Plans ---

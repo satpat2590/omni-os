@@ -502,6 +502,9 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               ])}
               conn={conn}
               pack={packId}
+              unitTitle={scopedUnit?.title}
+              dharmaTaskId={dharmaTaskId}
+              onSaved={handlePracticeSaved}
               filterItemIds={scopedUnit?.audioItemIds}
               autoOpen={autoTrigger}
             />
