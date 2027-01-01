@@ -373,6 +373,21 @@ const EXAM_BY_BROWSER: Record<string, { subject: string; level: string; skill: s
   webkit: { subject: "Music Theory", level: "Foundations", skill: "Notation" },
 };
 
+// Pull requests run only the Chromium project, so validate every browser's exam fixture against the
+// real Exams UI here. A curriculum rename then fails the PR instead of breaking main on Firefox/WebKit.
+test("every browser exam target exists in the shipped Exams UI", async ({ page }) => {
+  await pairHere(page);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Exams" }).click();
+  await expect(page.getByRole("heading", { name: "Exams" })).toBeVisible();
+
+  for (const target of Object.values(EXAM_BY_BROWSER)) {
+    const exam = page.getByRole("region", { name: target.subject });
+    await expect(exam).toBeVisible();
+    await exam.getByRole("combobox", { name: "Level" }).selectOption({ label: target.level });
+    await expect(exam.getByRole("button", { name: target.skill, exact: true })).toBeVisible();
+  }
+});
+
 test("an exam is graded by the bridge and survives a reload", async ({ page, browserName }) => {
   const chosen = EXAM_BY_BROWSER[browserName];
   if (!chosen) throw new Error(`No exam pack assigned to ${browserName}`);
