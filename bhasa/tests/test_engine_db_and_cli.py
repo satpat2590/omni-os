@@ -7,6 +7,8 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from bhasa import db
 from bhasa.engine import diagnostics, packs
 
@@ -124,7 +126,7 @@ def test_pack_upgrade_preserves_item_ids_and_fsrs_schedules(conn):
         ver, manifest = cur.fetchone()
         assert ver == "1.1.0"
         assert manifest["language"]["name"] == "Japanese"
-        assert len(manifest["roadmap"]) == 2
+        assert len(manifest["roadmap"]) == 5
         cur.execute(
             "select item_id, stability, reps, due_at from bhasa.fsrs_state where owner_id = 'default' and pack_id = 'ja' order by item_id"
         )
@@ -174,7 +176,7 @@ def test_cli_packs_validate_sync_drill_and_diagnose(bhasa_dsn, no_machine_env):
     assert hi_data["count"] == 5
 
     # Verify morphology preview expansion when drilling morphology level.
-    drill_morph = _run_cli(["drill", "--pack", "ja", "--level", "n5", "--limit", "50", "--max-new", "50", "--json"], no_machine_env, bhasa_dsn)
+    drill_morph = _run_cli(["drill", "--pack", "ja", "--level", "n5", "--limit", "500", "--max-new", "500", "--json"], no_machine_env, bhasa_dsn)
     assert drill_morph.returncode == 0, drill_morph.stderr
     morph_entries = [e for e in json.loads(drill_morph.stdout)["queue"] if e["item_id"] == "morph.taberu"]
     assert len(morph_entries) == 1
@@ -202,6 +204,26 @@ def test_cli_packs_validate_sync_drill_and_diagnose(bhasa_dsn, no_machine_env):
     assert "exam_readiness_hint" in profile
     assert len(profile["active_pins"]) == 1
     assert profile["active_pins"][0]["target_id"] == "kanji.matsu"
+
+
+@pytest.mark.parametrize(
+    "pack_id, first_ids",
+    [
+        ("ja", ["hira.a", "hira.i", "hira.u", "hira.e", "hira.o"]),
+        ("hi", ["deva.a", "deva.aa", "deva.i", "deva.ii", "deva.u"]),
+    ],
+)
+def test_new_learner_drill_follows_the_roadmap(conn, pack_id, first_ids):
+    packs.sync_packs_dir(conn)
+    q = diagnostics.build_drill_queue_from_db(
+        conn,
+        pack_id=pack_id,
+        modality="practice",
+        limit=5,
+        max_new=5,
+        now=datetime(2027, 1, 1, 12, 0, tzinfo=timezone.utc),
+    )
+    assert [entry["item_id"] for entry in q["queue"]] == first_ids
 
 
 def test_day1_learned_progress_and_modality_isolation(conn):

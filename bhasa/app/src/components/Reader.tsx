@@ -17,8 +17,11 @@ interface Token {
 // Keep the full translation hidden until the learner asks for it.
 const coverTitles: Record<string, [string, string]> = {
   "ja/passage.asagohan": ["朝ごはん", "Breakfast"],
-  "ja/passage.toshokan_benkyou": ["図書館で勉強", "Studying at the library"],
-  "ja/passage.eki_de_matsu": ["駅で待つ", "Waiting for the train"],
+  "ja/passage.asagohan_kana": ["あさごはん", "Breakfast"],
+  "ja/passage.toshokan_kana": ["としょかんで べんきょう", "Studying at the library"],
+  "ja/passage.katakana_cafe": ["コーヒーと パン", "Coffee and bread"],
+  "ja/passage.toshokan_benkyou": ["図書館で べんきょう", "Studying at the library"],
+  "ja/passage.eki_de_matsu": ["電車を待つ", "Waiting for the train"],
   "hi/passage.subah_ki_chai": ["सुबह की चाय", "Morning tea"],
   "hi/passage.ghar_par_padhai": ["घर पर पढ़ाई", "Studying at home"],
   "hi/passage.bazaar_jaana": ["दोस्त के साथ योजना", "Plans with a friend"],

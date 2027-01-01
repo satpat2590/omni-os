@@ -81,6 +81,10 @@ automatically render their own step-by-step roadmap in the app):
 - **Hindi (`hi`)** — Devanagari abugida script/matra drills, core lexicon, morphology, graded
   passages; proves the engine does not hardcode Japanese assumptions.
 
+**Teaching order.** The roadmap is the order a learner meets things: nothing may use a character
+before a script item has taught it. List `items` in the same order, since the offline engine
+introduces new cards in file order. `bhasa/tests/test_curriculum_order.py` checks every pack.
+
 ## UI delivery
 
 Bhasa ships its own standalone, mobile-first React + Vite PWA in `bhasa/app/`, 100% isolated from

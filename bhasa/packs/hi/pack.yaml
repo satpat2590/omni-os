@@ -19,118 +19,239 @@ attribution:
 roadmap:
   - stage_id: foundations_a1
     level: a1
-    title: "Stage 1 · Foundations"
-    summary: "Read and trace core Devanagari characters, form habitual sentences and polite requests, and read everyday stories."
+    title: "Stage 1 · Devanagari Foundations"
+    summary: "Vowels, matras and consonants in their traditional rows, each practised in words you can already read."
     units:
-      - unit_id: hi_u1_devanagari
-        title: "Unit 1 · Devanagari Vowels, Consonants & Shirorekha"
-        summary: "Write and recognize core Devanagari letters (अ, आ, इ, क, न, म) finishing each character with its shirorekha top bar."
+      - unit_id: hi_vowels
+        title: "Unit 1 · Vowels"
+        summary: "Write the ten independent vowels and read your first words made only of vowels."
         item_ids:
           - deva.a
           - deva.aa
           - deva.i
-          - deva.ka
-          - deva.na
-          - deva.ma
-      - unit_id: hi_u2_morning_tea
-        title: "Unit 2 · Morning Tea & Habitual Actions"
-        summary: "Combine everyday home words with habitual -ता/-ती है verb forms, में/की postpositions, and spoken greetings."
+          - deva.ii
+          - deva.u
+          - deva.uu
+          - deva.e
+          - deva.ai
+          - deva.o
+          - deva.au
+          - vocab.aao
+          - vocab.aaii
+      - unit_id: hi_ka
+        title: "Unit 2 · The क Row and आ Matra"
+        summary: "Add क ख ग घ ङ and the ा matra that writes 'aa' after a consonant."
         item_ids:
-          - vocab.subah
-          - vocab.chai
-          - vocab.ghar
+          - deva.ka
+          - deva.kha
+          - deva.ga
+          - deva.gha
+          - deva.nga
+          - deva.sign_aa
+          - vocab.aag
+          - vocab.kaakaa
+          - vocab.khaao
+          - vocab.gaao
+      - unit_id: hi_ca
+        title: "Unit 3 · The च Row and इ, ई Matras"
+        summary: "Add च छ ज झ ञ. ि is written before its consonant but said after it; ी follows it."
+        item_ids:
+          - deva.cha
+          - deva.chha
+          - deva.ja
+          - deva.jha
+          - deva.nya
+          - deva.sign_i
+          - deva.sign_ii
+          - vocab.chaachii
+          - vocab.jii
+          - vocab.aaj
+          - vocab.ghii
+      - unit_id: hi_tta
+        title: "Unit 4 · The ट Row and उ, ऊ Matras"
+        summary: "Add the curled-tongue sounds ट ठ ड ढ ण and the matras ु and ू."
+        item_ids:
+          - deva.tta
+          - deva.ttha
+          - deva.dda
+          - deva.ddha
+          - deva.nna
+          - deva.sign_u
+          - deva.sign_uu
+          - vocab.aataa
+          - vocab.thiik
+          - vocab.daak
+          - vocab.jhuuth
+      - unit_id: hi_ta
+        title: "Unit 5 · The त Row and ए, ऐ Matras"
+        summary: "Add the dental sounds त थ द ध न and the matras े and ै."
+        item_ids:
+          - deva.ta
+          - deva.tha
+          - deva.da
+          - deva.dha
+          - deva.na
+          - deva.sign_e
+          - deva.sign_ai
+          - vocab.tiin
+          - vocab.duudh
+          - vocab.daadii
+          - vocab.naanaa
+          - vocab.khet
+      - unit_id: hi_pa
+        title: "Unit 6 · The प Row and ओ, औ Matras"
+        summary: "Add प फ ब भ म and the matras ो and ौ, then read नाम, काम, आम and पानी."
+        item_ids:
+          - deva.pa
+          - deva.pha
+          - deva.ba
+          - deva.bha
+          - deva.ma
+          - deva.sign_o
+          - deva.sign_au
+          - vocab.naam
           - vocab.paani
+          - vocab.aam
+          - vocab.man
+          - vocab.kam
+          - vocab.kaam
+          - vocab.do
+          - vocab.kaun
+          - vocab.bhaaii
+      - unit_id: hi_ya
+        title: "Unit 7 · य र ल व"
+        summary: "Add the four semivowels and read घर, चाय and कल."
+        item_ids:
+          - deva.ya
+          - deva.ra
+          - deva.la
+          - deva.va
+          - vocab.ghar
+          - vocab.chai
+          - vocab.kal
+          - vocab.davaa
+      - unit_id: hi_sha
+        title: "Unit 8 · श ष स ह, Nasals and Virama"
+        summary: "Finish the consonants, add the nasal marks ं and ँ, and join consonants with ्."
+        item_ids:
+          - deva.sha
+          - deva.ssa
+          - deva.sa
+          - deva.ha
+          - deva.anusvara
+          - deva.candrabindu
+          - deva.virama
+          - vocab.subah
+          - vocab.ham
+          - vocab.haan
+          - vocab.main
+          - vocab.hindi
+      - unit_id: hi_nukta
+        title: "Unit 9 · Dotted Letters"
+        summary: "A dot below (nukta) makes ज़ फ़ and the flapped sounds ड़ ढ़."
+        item_ids:
+          - deva.za
+          - deva.fa
+          - deva.rra
+          - deva.rrha
+          - deva.nukta
+          - vocab.saaf
+          - vocab.per
+          - vocab.sarak
+          - vocab.zaraa
+  - stage_id: everyday_home_a1
+    level: a1
+    title: "Stage 2 · Everyday Hindi"
+    summary: "में, पर and की, habitual -ता/-ती है, and beginner stories."
+    units:
+      - unit_id: hi_morning_tea
+        title: "Unit 10 · Morning Tea and Habits"
+        summary: "Say what you do with -ता/-ती है, use में and की, and read about a morning at home."
+        item_ids:
+          - vocab.kitaab
           - morph.karna
           - morph.khaana
+          - morph.padhna
           - cloze.postposition_mein
           - cloze.possessive_kii
           - audio.namaste
           - audio.chai_garam_hai
-      - unit_id: hi_u3_polite_speech
-        title: "Unit 3 · Core Consonants & Polite Speech"
-        summary: "Add ग, स, प, त letters, contrast में (in) vs. पर (on), and form polite -इए/-िए requests."
+          - passage.subah_ki_chai
+      - unit_id: hi_home_study
+        title: "Unit 11 · Studying at Home"
+        summary: "Contrast में (in) with पर (on), and change लड़का to लड़के."
         item_ids:
-          - deva.ga
-          - deva.sa
-          - deva.pa
-          - deva.ta
-          - vocab.kitaab
           - vocab.mez
-          - vocab.naam
-          - morph.padhna
           - morph.ladka
           - cloze.postposition_par
           - audio.dhanyavaad
-      - unit_id: hi_u4_first_stories
-        title: "Unit 4 · First Graded Stories"
-        summary: "Read two beginner Hindi passages with auto-hiding word glosses and save sentences for review."
-        item_ids:
-          - passage.subah_ki_chai
           - passage.ghar_par_padhai
   - stage_id: everyday_a2
     level: a2
-    title: "Stage 2 · Everyday Conversation & Plans"
-    summary: "Inflect marked masculine nouns before postpositions (कमरा → कमरे में), talk about plans in the future tense, and read market stories."
+    title: "Stage 3 · Requests and Plans"
+    summary: "Polite requests, oblique nouns (कमरा → कमरे में), the future -एगा and a market story."
     units:
-      - unit_id: hi_u5_oblique_future
-        title: "Unit 5 · Oblique Postpositions & Future Plans"
-        summary: "Use oblique noun forms before में/पर, conjugate future -एगा verbs, and read a short market passage."
+      - unit_id: hi_polite
+        title: "Unit 12 · Polite Requests"
+        summary: "Ask politely with -इए and -िए."
         item_ids:
-          - morph.kamra
-          - vocab.kaam
+          - morph.bolna
+          - cloze.polite_baithiye
+          - cloze.polite_padhiye
+      - unit_id: hi_market
+        title: "Unit 13 · Rooms, Plans and the Market"
+        summary: "Use कमरे में before a postposition, talk about tomorrow with -एगा, and read a market story."
+        item_ids:
           - vocab.bazaar
           - vocab.dost
-          - morph.bolna
+          - morph.kamra
           - cloze.oblique_kamre_mein
           - cloze.future_bazaar
           - passage.bazaar_jaana
 lessons:
   - lesson_id: lesson_1
-    title: "Lesson 1: Devanagari Foundations & Morning Tea"
+    title: "Lesson 1: Vowels and the क Row"
     kind: lesson
     level: a1
-    description: >-
-      Core vowels and consonants with shirorekha top-bar strokes, everyday
-      vocabulary, regular verb habitual forms, में/की postpositions, and
-      your first graded A1 passage.
+    description: "The vowels, the first consonant row and the आ matra, read inside words that use nothing else."
     item_ids:
       - deva.a
       - deva.aa
       - deva.i
+      - deva.ii
+      - deva.u
+      - deva.uu
+      - deva.e
+      - deva.ai
+      - deva.o
+      - deva.au
+      - vocab.aao
+      - vocab.aaii
       - deva.ka
-      - deva.na
-      - deva.ma
-      - vocab.subah
-      - vocab.chai
-      - vocab.ghar
-      - vocab.paani
+      - deva.kha
+      - deva.ga
+      - deva.gha
+      - deva.nga
+      - deva.sign_aa
+      - vocab.aag
+      - vocab.kaakaa
+      - vocab.khaao
+      - vocab.gaao
+  - lesson_id: review_1
+    title: "Review 1: Morning Tea"
+    kind: review
+    level: a1
+    description: "After the whole script: में and की, habitual verbs and the morning story."
+    item_ids:
+      - vocab.kitaab
       - morph.karna
       - morph.khaana
+      - morph.padhna
       - cloze.postposition_mein
       - cloze.possessive_kii
       - audio.namaste
       - audio.chai_garam_hai
       - passage.subah_ki_chai
-  - lesson_id: review_1
-    title: "Review 1: Home Study, Postpositions & Polite Imperatives"
-    kind: review
-    level: a1
-    description: >-
-      Follow-up review reinforcing ग/स/प/त script, में vs. पर postposition
-      contrasts, polite -िए/-इए imperatives, and a second graded A1 passage.
-    item_ids:
-      - deva.ga
-      - deva.sa
-      - deva.pa
-      - deva.ta
-      - vocab.kitaab
-      - vocab.mez
-      - vocab.naam
-      - morph.padhna
-      - morph.ladka
-      - cloze.postposition_par
-      - audio.dhanyavaad
-      - passage.ghar_par_padhai
 
 morphology_rules:
   hi.verb.regular:
@@ -187,7 +308,8 @@ morphology_rules:
           - {match_suffix: "ा", strip_suffix: "ा", append: "ों", reading_strip_suffix: "a", reading_append: "on", hint: "Replace -ा with -ों for oblique plural."}
 
 items:
-  # --- Devanagari script (vowels & consonants) ---
+  # Items are listed in roadmap order; the drill queue and offline engine rely on it.
+  # --- Stage 1 · Devanagari Foundations / Unit 1 · Vowels ---
   - item_id: deva.a
     kind: script
     level: a1
@@ -195,14 +317,15 @@ items:
     payload:
       glyph: "अ"
       reading: "a"
-      phonetic_hint: "Short 'a' like the 'u' in 'but' or 'a' in 'about'."
-      example: "अमर (amar — immortal)"
+      phonetic_hint: "Short 'a' like the 'u' in 'but'."
+      example: "अ (a — as in 'about')"
       accepted: ["a", "अ"]
       strokes:
-        - "M 18 32 C 42 22 48 42 32 50 C 50 56 46 82 18 72"
-        - "M 42 52 L 70 52"
-        - "M 70 22 L 70 84"
-        - "M 54 22 L 86 22"
+        - "M 27.2 31.6 C 32 25.6 45.2 26.8 47.6 36.4 C 48.8 44.8 42.8 49.6 33.2 49.6"
+        - "M 33.2 49.6 C 45.2 48.4 50 55.6 50 59.2 C 50 66.4 44 71.2 38 71.2 C 32 71.2 27.2 68.8 23.6 65.2"
+        - "M 46.4 50.8 C 53.6 56.8 60.8 55.6 69.2 52"
+        - "M 69.2 26.8 L 69.2 78.4"
+        - "M 57.2 26.8 L 82.4 26.8"
 
   - item_id: deva.aa
     kind: script
@@ -212,14 +335,15 @@ items:
       glyph: "आ"
       reading: "aa"
       phonetic_hint: "Long 'aa' like the 'a' in 'father'."
-      example: "आम (aam — mango)"
+      example: "आओ (aao — come)"
       accepted: ["aa", "ā", "आ"]
       strokes:
-        - "M 14 32 C 36 22 42 42 28 50 C 44 56 40 82 14 72"
-        - "M 36 52 L 60 52"
-        - "M 60 22 L 60 84"
-        - "M 78 22 L 78 84"
-        - "M 50 22 L 90 22"
+        - "M 15.2 31.6 C 20 25.6 33.2 26.8 35.6 36.4 C 36.8 44.8 30.8 49.6 21.2 49.6"
+        - "M 21.2 49.6 C 33.2 48.4 38 55.6 38 59.2 C 38 66.4 32 71.2 26 71.2 C 20 71.2 15.2 68.8 11.6 65.2"
+        - "M 34.4 50.8 C 41.6 56.8 48.8 55.6 57.2 52"
+        - "M 57.2 26.8 L 57.2 78.4"
+        - "M 80 26.8 L 80 78.4"
+        - "M 45.2 26.8 L 94.4 26.8"
 
   - item_id: deva.i
     kind: script
@@ -229,12 +353,147 @@ items:
       glyph: "इ"
       reading: "i"
       phonetic_hint: "Short 'i' like the 'i' in 'sit'."
-      example: "इमली (imli — tamarind)"
+      example: "आइए (aaiye — please come)"
       accepted: ["i", "इ"]
       strokes:
-        - "M 52 22 L 52 34 L 30 34 C 24 44 38 50 52 52 C 66 56 58 76 32 70 L 60 88"
-        - "M 20 22 L 82 22"
+        - "M 58.4 26.8 L 58.4 41.2 L 42.8 41.2 C 34.4 41.2 33.2 52 46.4 58 L 58.4 55.6 C 66.8 59.2 66.8 72.4 51.2 73.6 C 41.6 74.8 34.4 71.2 35.6 65.2 C 40.4 72.4 52.4 78.4 62 86.8"
+        - "M 26 26.8 L 74 26.8"
 
+  - item_id: deva.ii
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ई"
+      reading: "ii"
+      phonetic_hint: "Long 'ee' as in 'see'."
+      example: "आई (aaii — came)"
+      accepted: ["ii", "ee", "ई"]
+      strokes:
+        - "M 58.4 26.8 L 58.4 41.2 L 42.8 41.2 C 34.4 41.2 33.2 52 46.4 58 L 58.4 55.6 C 66.8 59.2 66.8 72.4 51.2 73.6 C 41.6 74.8 34.4 71.2 35.6 65.2 C 40.4 72.4 52.4 78.4 62 86.8"
+        - "M 58.4 24.4 C 50 18.4 48.8 7.6 59.6 5.2 C 63.2 5.2 66.8 6.4 69.2 7.6"
+        - "M 26 26.8 L 74 26.8"
+
+  - item_id: deva.u
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "उ"
+      reading: "u"
+      phonetic_hint: "Short 'u' like 'oo' in 'book'."
+      example: "उ (u — short)"
+      accepted: ["u", "उ"]
+      strokes:
+        - "M 44 29.2 C 53.6 28 59.6 32.8 59.6 38.8 C 59.6 44.8 54.8 49.6 44 49.6 C 56 48.4 63.2 54.4 63.2 61.6 C 63.2 68.8 56 73.6 47.6 73.6 C 40.4 73.6 34.4 70 30.8 65.2"
+        - "M 28.4 26.8 L 71.6 26.8"
+
+  - item_id: deva.uu
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ऊ"
+      reading: "uu"
+      phonetic_hint: "Long 'oo' as in 'moon'."
+      example: "ऊ (uu — long)"
+      accepted: ["uu", "oo", "ऊ"]
+      strokes:
+        - "M 33.2 29.2 C 42.8 28 48.8 32.8 48.8 38.8 C 48.8 44.8 44 49.6 33.2 49.6 C 45.2 48.4 52.4 54.4 52.4 61.6 C 52.4 68.8 45.2 73.6 36.8 73.6 C 29.6 73.6 23.6 70 21.2 65.2"
+        - "M 53.6 54.4 C 57.2 49.6 60.8 48.4 64.4 48.4 C 71.6 48.4 76.4 54.4 75.2 61.6 C 74 68.8 69.2 72.4 63.2 73.6"
+        - "M 20 26.8 L 80 26.8"
+
+  - item_id: deva.e
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ए"
+      reading: "e"
+      phonetic_hint: "Like 'ay' in 'say', without the glide."
+      example: "आए (aae — came)"
+      accepted: ["e", "ए"]
+      strokes:
+        - "M 36.8 26.8 L 36.8 54.4 L 57.2 72.4 C 62 77.2 62 80.8 58.4 85.6"
+        - "M 68 26.8 L 68 44.8 C 68 50.8 63.2 54.4 57.2 54.4"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.ai
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ऐ"
+      reading: "ai"
+      phonetic_hint: "Like 'a' in 'bat', held a little longer."
+      example: "ऐ (ai — hey!)"
+      accepted: ["ai", "ऐ"]
+      strokes:
+        - "M 36.8 26.8 L 36.8 54.4 L 57.2 72.4 C 62 77.2 62 80.8 58.4 85.6"
+        - "M 68 26.8 L 68 44.8 C 68 50.8 63.2 54.4 57.2 54.4"
+        - "M 42.8 4 C 50 12.4 59.6 19.6 66.8 25.6"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.o
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ओ"
+      reading: "o"
+      phonetic_hint: "A pure 'o' as in 'more'."
+      example: "आओ (aao — come)"
+      accepted: ["o", "ओ"]
+      strokes:
+        - "M 15.2 31.6 C 20 25.6 33.2 26.8 35.6 36.4 C 36.8 44.8 30.8 49.6 21.2 49.6"
+        - "M 21.2 49.6 C 33.2 48.4 38 55.6 38 59.2 C 38 66.4 32 71.2 26 71.2 C 20 71.2 15.2 68.8 11.6 65.2"
+        - "M 34.4 50.8 C 41.6 56.8 48.8 55.6 57.2 52"
+        - "M 57.2 26.8 L 57.2 78.4"
+        - "M 80 26.8 L 80 78.4"
+        - "M 59.6 4 C 65.6 11.2 72.8 18.4 80 25.6"
+        - "M 45.2 26.8 L 94.4 26.8"
+
+  - item_id: deva.au
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "औ"
+      reading: "au"
+      phonetic_hint: "Like 'aw' in 'law'."
+      example: "औ (au)"
+      accepted: ["au", "औ"]
+      strokes:
+        - "M 15.2 31.6 C 20 25.6 33.2 26.8 35.6 36.4 C 36.8 44.8 30.8 49.6 21.2 49.6"
+        - "M 21.2 49.6 C 33.2 48.4 38 55.6 38 59.2 C 38 66.4 32 71.2 26 71.2 C 20 71.2 15.2 68.8 11.6 65.2"
+        - "M 34.4 50.8 C 41.6 56.8 48.8 55.6 57.2 52"
+        - "M 57.2 26.8 L 57.2 78.4"
+        - "M 80 26.8 L 80 78.4"
+        - "M 53.6 5.2 C 60.8 12.4 70.4 20.8 78.8 25.6"
+        - "M 71.6 4 C 75.2 12.4 77.6 19.6 81.2 25.6"
+        - "M 45.2 26.8 L 94.4 26.8"
+
+  - item_id: vocab.aao
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "आओ"
+      reading: "aao"
+      meaning: "come"
+      accepted: ["come", "aao", "आओ"]
+
+  - item_id: vocab.aaii
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "आई"
+      reading: "aaii"
+      meaning: "came / she came"
+      accepted: ["came", "she came", "aaii", "आई"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 2 · The क Row and आ Matra ---
   - item_id: deva.ka
     kind: script
     level: a1
@@ -242,13 +501,30 @@ items:
     payload:
       glyph: "क"
       reading: "ka"
-      phonetic_hint: "Unaspirated 'k' + short 'a', like 'sk' in 'skip'."
-      example: "कमरा (kamra — room)"
+      phonetic_hint: "Unaspirated 'k' plus short 'a', like 'sk' in 'skip'."
+      example: "काका (kaakaa — uncle)"
       accepted: ["ka", "k", "क"]
       strokes:
-        - "M 50 22 L 50 84"
-        - "M 50 52 C 26 30 14 68 50 56 C 72 40 86 58 72 78"
-        - "M 18 22 L 84 22"
+        - "M 50 52 C 48.8 62.8 42.8 65.2 34.4 65.2 C 24.8 65.2 20 60.4 20 53.2 C 20 44.8 27.2 38.8 36.8 41.2"
+        - "M 50 26.8 L 50 78.4"
+        - "M 50 47.2 C 53.6 42.4 58.4 41.2 63.2 41.2 C 71.6 41.2 75.2 47.2 75.2 53.2 C 75.2 61.6 69.2 67.6 59.6 65.2"
+        - "M 16.4 26.8 L 83.6 26.8"
+
+  - item_id: deva.kha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ख"
+      reading: "kha"
+      phonetic_hint: "'k' with a strong puff of air."
+      example: "खाओ (khaao — eat)"
+      accepted: ["kha", "kh", "ख"]
+      strokes:
+        - "M 40.4 26.8 L 40.4 44.8 C 40.4 54.4 30.8 54.4 26 49.6 C 27.2 64 38 73.6 50 73.6 C 59.6 73.6 68 68.8 71.6 64"
+        - "M 71.6 41.2 C 68 37.6 64.4 37.6 62 37.6 C 56 37.6 52.4 43.6 52.4 49.6 C 52.4 56.8 58.4 61.6 65.6 61.6"
+        - "M 71.6 26.8 L 71.6 78.4"
+        - "M 14 26.8 L 84.8 26.8"
 
   - item_id: deva.ga
     kind: script
@@ -257,13 +533,447 @@ items:
     payload:
       glyph: "ग"
       reading: "ga"
-      phonetic_hint: "Hard 'g' + short 'a', like 'go' without rounding."
-      example: "गरम (garam — hot)"
+      phonetic_hint: "Hard 'g' plus short 'a'."
+      example: "आग (aag — fire)"
       accepted: ["ga", "g", "ग"]
       strokes:
-        - "M 36 22 L 36 62 C 36 74 20 72 24 58"
-        - "M 66 22 L 66 84"
-        - "M 18 22 L 84 22"
+        - "M 40.4 26.8 L 40.4 60.4 C 35.6 60.4 33.2 56.8 33.2 49.6"
+        - "M 62 26.8 L 62 78.4"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.gha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "घ"
+      reading: "gha"
+      phonetic_hint: "A breathy 'g'."
+      example: "घाघ (ghaagh — a sly person)"
+      accepted: ["gha", "gh", "घ"]
+      strokes:
+        - "M 38 30.4 C 29.6 34 29.6 47.2 46.4 47.2 C 34.4 47.2 30.8 52 30.8 56.8 C 30.8 64 38 66.4 45.2 66.4 C 54.8 66.4 64.4 59.2 64.4 52"
+        - "M 64.4 26.8 L 64.4 78.4"
+        - "M 21.2 26.8 L 78.8 26.8"
+
+  - item_id: deva.nga
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ङ"
+      reading: "nga"
+      phonetic_hint: "The 'ng' in 'sing'; you will rarely see it alone."
+      example: "ङ (nga)"
+      accepted: ["nga", "ङ"]
+      strokes:
+        - "M 57.2 26.8 L 57.2 40 L 42.8 40 C 34.4 40 33.2 52 46.4 58 L 57.2 55.6 C 64.4 59.2 65.6 71.2 51.2 73.6 C 41.6 74.8 35.6 68.8 32 62.8"
+        - "M 66.8 46 L 71.6 50.8"
+        - "M 22.4 26.8 L 77.6 26.8"
+
+  - item_id: deva.sign_aa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ा"
+      reading: "aa"
+      phonetic_hint: "The matra for आ: it follows its consonant, and क becomes का."
+      example: "गाओ (gaao — sing)"
+      accepted: ["aa", "ā", "ा"]
+      strokes:
+        - "M 55 31 L 55 74"
+        - "M 44 31 L 66 31"
+
+  - item_id: vocab.aag
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "आग"
+      reading: "aag"
+      meaning: "fire"
+      accepted: ["fire", "aag", "आग"]
+
+  - item_id: vocab.kaakaa
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "काका"
+      reading: "kaakaa"
+      meaning: "uncle"
+      accepted: ["uncle", "kaakaa", "kaka", "काका"]
+
+  - item_id: vocab.khaao
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "खाओ"
+      reading: "khaao"
+      meaning: "eat"
+      accepted: ["eat", "khaao", "khao", "खाओ"]
+
+  - item_id: vocab.gaao
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "गाओ"
+      reading: "gaao"
+      meaning: "sing"
+      accepted: ["sing", "gaao", "gao", "गाओ"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 3 · The च Row and इ, ई Matras ---
+  - item_id: deva.cha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "च"
+      reading: "cha"
+      phonetic_hint: "Like 'ch' in 'church', without a puff."
+      example: "चाची (chaachii — aunt)"
+      accepted: ["cha", "च"]
+      strokes:
+        - "M 26 43.6 L 56 43.6"
+        - "M 36.8 44.8 C 32 47.2 29.6 50.8 29.6 55.6 C 29.6 62.8 36.8 66.4 45.2 66.4 C 54.8 66.4 65.6 59.2 65.6 49.6"
+        - "M 65.6 26.8 L 65.6 78.4"
+        - "M 21.2 26.8 L 78.8 26.8"
+
+  - item_id: deva.chha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "छ"
+      reading: "chha"
+      phonetic_hint: "'ch' with a strong puff of air."
+      example: "छाछ (chhaachh — buttermilk)"
+      accepted: ["chha", "छ"]
+      strokes:
+        - "M 41.6 29.2 C 32 29.2 28.4 34 28.4 38.8 C 28.4 44.8 34.4 48.4 45.2 48.4 C 35.6 48.4 29.6 53.2 29.6 60.4 C 29.6 70 38 74.8 47.6 74.8 C 62 74.8 72.8 64 72.8 50.8 C 72.8 42.4 68 37.6 62 37.6 C 54.8 37.6 50 42.4 50 48.4 C 50 54.4 54.8 58 59.6 56.8"
+        - "M 63.2 26.8 L 63.2 38.8"
+        - "M 20 26.8 L 80 26.8"
+
+  - item_id: deva.ja
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ज"
+      reading: "ja"
+      phonetic_hint: "Like 'j' in 'jar'."
+      example: "आज (aaj — today)"
+      accepted: ["ja", "ज"]
+      strokes:
+        - "M 21.2 44.8 C 23.6 59.2 30.8 67.6 41.6 67.6 C 50 67.6 54.8 62.8 54.8 55.6 C 54.8 50.8 50 46 41.6 44.8"
+        - "M 41.6 44.8 L 68 44.8"
+        - "M 68 26.8 L 68 78.4"
+        - "M 16.4 26.8 L 83.6 26.8"
+
+  - item_id: deva.jha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "झ"
+      reading: "jha"
+      phonetic_hint: "A breathy 'j'."
+      example: "झाग (jhaag — foam)"
+      accepted: ["jha", "झ"]
+      strokes:
+        - "M 51.2 26.8 L 51.2 41.2 L 32 41.2 C 23.6 41.2 23.6 52 36.8 59.2 L 51.2 55.6 C 59.6 60.4 58.4 72.4 42.8 73.6 C 32 74.8 23.6 68.8 26 64 C 30.8 72.4 40.4 78.4 51.2 86.8"
+        - "M 52.4 53.2 C 57.2 58 64.4 58 70.4 55.6"
+        - "M 70.4 26.8 L 70.4 78.4"
+        - "M 15.2 26.8 L 84.8 26.8"
+
+  - item_id: deva.nya
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ञ"
+      reading: "nya"
+      phonetic_hint: "The 'ny' in 'canyon'; you will rarely see it alone."
+      example: "ञ (nya)"
+      accepted: ["nya", "ञ"]
+      strokes:
+        - "M 30.8 42.4 C 39.2 36.4 52.4 40 52.4 53.2 C 52.4 64 45.2 68.8 38 68.8 C 32 68.8 26 64 23.6 59.2"
+        - "M 52.4 52 C 57.2 53.2 62 53.2 68 52"
+        - "M 68 26.8 L 68 78.4"
+        - "M 18.8 26.8 L 81.2 26.8"
+
+  - item_id: deva.sign_i
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ि"
+      reading: "i"
+      phonetic_hint: "The short 'i' matra: written before the consonant, said after it."
+      example: "कि (ki — that)"
+      accepted: ["i", "ि"]
+      strokes:
+        - "M 36 31 L 36 74"
+        - "M 36 31 C 35 10 58 8 69 23"
+        - "M 27 31 L 47 31"
+
+  - item_id: deva.sign_ii
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ी"
+      reading: "ii"
+      phonetic_hint: "The long 'ii' matra, written after the consonant."
+      example: "जी (jii — yes, politely)"
+      accepted: ["ii", "ee", "ी"]
+      strokes:
+        - "M 60 31 L 60 74"
+        - "M 60 30 C 55 12 36 8 35 19 C 35 22 36 24 38 25"
+        - "M 50 31 L 70 31"
+
+  - item_id: vocab.chaachii
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "चाची"
+      reading: "chaachii"
+      meaning: "aunt"
+      accepted: ["aunt", "chaachii", "chachi", "चाची"]
+
+  - item_id: vocab.jii
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "जी"
+      reading: "jii"
+      meaning: "yes / sir / madam"
+      accepted: ["yes", "sir / madam", "jii", "ji", "जी"]
+
+  - item_id: vocab.aaj
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "आज"
+      reading: "aaj"
+      meaning: "today"
+      accepted: ["today", "aaj", "आज"]
+
+  - item_id: vocab.ghii
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "घी"
+      reading: "ghii"
+      meaning: "ghee / clarified butter"
+      accepted: ["ghee", "clarified butter", "ghii", "ghee", "घी"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 4 · The ट Row and उ, ऊ Matras ---
+  - item_id: deva.tta
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ट"
+      reading: "Ta"
+      phonetic_hint: "A 't' with the tongue curled back."
+      example: "आटा (aaTaa — flour)"
+      accepted: ["Ta", "ta", "ट"]
+      strokes:
+        - "M 58.4 26.8 L 58.4 41.2 C 45.2 46 35.6 47.2 35.6 58 C 35.6 67.6 44 72.4 53.6 72.4 C 59.6 72.4 64.4 71.2 68 67.6"
+        - "M 27.2 26.8 L 72.8 26.8"
+
+  - item_id: deva.ttha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ठ"
+      reading: "Tha"
+      phonetic_hint: "The curled-back 't' with a puff of air."
+      example: "ठीक (Thiik — fine)"
+      accepted: ["Tha", "tha", "ठ"]
+      strokes:
+        - "M 51.2 26.8 L 51.2 42.4 C 40.4 46 32 47.2 32 58 C 32 67.6 40.4 72.4 50 72.4 C 59.6 72.4 68 66.4 68 56.8 C 68 48.4 60.8 43.6 52.4 43.6"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.dda
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ड"
+      reading: "Da"
+      phonetic_hint: "A 'd' with the tongue curled back."
+      example: "डाक (Daak — mail)"
+      accepted: ["Da", "da", "ड"]
+      strokes:
+        - "M 59.6 26.8 L 59.6 41.2 L 45.2 41.2 C 36.8 41.2 35.6 53.2 48.8 60.4 L 59.6 55.6 C 66.8 60.4 66.8 73.6 51.2 74.8 C 41.6 74.8 34.4 68.8 32 62.8"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.ddha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ढ"
+      reading: "DHa"
+      phonetic_hint: "The curled-back 'd', breathy."
+      example: "ढाई (DHaaii — two and a half)"
+      accepted: ["DHa", "dha", "ढ"]
+      strokes:
+        - "M 58.4 26.8 L 58.4 41.2 C 45.2 46 32 46 32 56.8 C 32 67.6 41.6 73.6 52.4 73.6 C 60.8 73.6 66.8 68.8 66.8 61.6 C 66.8 55.6 62 53.2 57.2 53.2 C 52.4 53.2 50 56.8 50 60.4 C 51.2 62.8 53.6 64 56 62.8"
+        - "M 26 26.8 L 74 26.8"
+
+  - item_id: deva.nna
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ण"
+      reading: "Na"
+      phonetic_hint: "An 'n' with the tongue curled back."
+      example: "गण (gaN — group)"
+      accepted: ["Na", "na", "ण"]
+      strokes:
+        - "M 28.4 26.8 L 28.4 52 C 28.4 59.2 33.2 61.6 39.2 61.6 C 46.4 61.6 50 58 50 52 L 50 26.8"
+        - "M 70.4 26.8 L 70.4 78.4"
+        - "M 16.4 26.8 L 83.6 26.8"
+
+  - item_id: deva.sign_u
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ु"
+      reading: "u"
+      phonetic_hint: "The short 'u' matra, written under the consonant."
+      example: "गुट (guT — faction)"
+      accepted: ["u", "ु"]
+      strokes:
+        - "M 52 70 C 61 74 62 89 50 91 C 40 92 33 86 28 80"
+
+  - item_id: deva.sign_uu
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ू"
+      reading: "uu"
+      phonetic_hint: "The long 'uu' matra, written under the consonant."
+      example: "झूठ (jhuuTh — a lie)"
+      accepted: ["uu", "oo", "ू"]
+      strokes:
+        - "M 49 89 C 42 92 36 88 36 82 C 36 76 44 73 50 73 C 62 73 69 82 71 92"
+
+  - item_id: vocab.aataa
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "आटा"
+      reading: "aaTaa"
+      meaning: "flour"
+      accepted: ["flour", "aaTaa", "aata", "आटा"]
+
+  - item_id: vocab.thiik
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "ठीक"
+      reading: "Thiik"
+      meaning: "fine / right"
+      accepted: ["fine", "right", "Thiik", "thik", "ठीक"]
+
+  - item_id: vocab.daak
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "डाक"
+      reading: "Daak"
+      meaning: "mail / post"
+      accepted: ["mail", "post", "Daak", "dak", "डाक"]
+
+  - item_id: vocab.jhuuth
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "झूठ"
+      reading: "jhuuTh"
+      meaning: "lie / falsehood"
+      accepted: ["lie", "falsehood", "jhuuTh", "jhooth", "झूठ"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 5 · The त Row and ए, ऐ Matras ---
+  - item_id: deva.ta
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "त"
+      reading: "ta"
+      phonetic_hint: "Soft dental 't', tongue touching the upper teeth."
+      example: "तीन (tiin — three)"
+      accepted: ["ta", "t", "त"]
+      strokes:
+        - "M 62 44.8 L 47.6 44.8 C 38 44.8 33.2 50.8 33.2 58 C 33.2 66.4 38 73.6 46.4 78.4"
+        - "M 62 26.8 L 62 78.4"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.tha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "थ"
+      reading: "tha"
+      phonetic_hint: "The dental 't' with a puff of air."
+      example: "थी (thii — was)"
+      accepted: ["tha", "th", "थ"]
+      strokes:
+        - "M 39.2 41.2 C 35.6 37.6 35.6 26.8 46.4 26.8 C 57.2 26.8 57.2 40 50 46 C 42.8 50.8 33.2 52 27.2 52 C 29.6 64 39.2 70 48.8 70 C 57.2 70 64.4 64 64.4 54.4"
+        - "M 64.4 26.8 L 64.4 78.4"
+        - "M 63.2 26.8 L 78.8 26.8"
+
+  - item_id: deva.da
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "द"
+      reading: "da"
+      phonetic_hint: "Soft dental 'd'."
+      example: "दादी (daadii — grandmother)"
+      accepted: ["da", "d", "द"]
+      strokes:
+        - "M 59.6 26.8 L 59.6 41.2 C 46.4 44.8 34.4 46 34.4 56.8 C 34.4 65.2 41.6 70 50 70 C 59.6 70 66.8 65.2 65.6 60.4 C 64.4 56.8 62 55.6 59.6 56.8"
+        - "M 60.8 71.2 L 69.2 80.8"
+        - "M 26 26.8 L 74 26.8"
+
+  - item_id: deva.dha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ध"
+      reading: "dha"
+      phonetic_hint: "The dental 'd', breathy."
+      example: "दूध (duudh — milk)"
+      accepted: ["dha", "dh", "ध"]
+      strokes:
+        - "M 39.2 28 C 29.6 31.6 29.6 47.2 46.4 47.2 C 34.4 47.2 30.8 52 30.8 58 C 30.8 64 38 66.4 46.4 66.4 C 56 66.4 64.4 59.2 64.4 52"
+        - "M 64.4 26.8 L 64.4 78.4"
+        - "M 21.2 26.8 L 40.4 26.8"
+        - "M 54.8 26.8 L 78.8 26.8"
 
   - item_id: deva.na
     kind: script
@@ -272,13 +982,156 @@ items:
     payload:
       glyph: "न"
       reading: "na"
-      phonetic_hint: "'n' + short 'a', tongue behind the upper teeth."
-      example: "नाम (naam — name)"
+      phonetic_hint: "'n' with the tongue behind the upper teeth."
+      example: "नाना (naanaa — grandfather)"
       accepted: ["na", "n", "न"]
       strokes:
-        - "M 66 48 L 28 48 C 22 60 36 64 38 48"
-        - "M 66 22 L 66 84"
-        - "M 18 22 L 84 22"
+        - "M 59.6 48.4 L 35.6 48.4 C 32 52 33.2 58 38 59.2"
+        - "M 59.6 26.8 L 59.6 78.4"
+        - "M 27.2 26.8 L 72.8 26.8"
+
+  - item_id: deva.sign_e
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "े"
+      reading: "e"
+      phonetic_hint: "The matra for ए, written above the headline."
+      example: "खेत (khet — field)"
+      accepted: ["e", "े"]
+      strokes:
+        - "M 34 11 C 40 18 46 25 52 30"
+        - "M 28 31 L 72 31"
+
+  - item_id: deva.sign_ai
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ै"
+      reading: "ai"
+      phonetic_hint: "The matra for ऐ: two strokes above the headline."
+      example: "कैद (kaid — captivity)"
+      accepted: ["ai", "ै"]
+      strokes:
+        - "M 28 12 C 36 19 45 26 52 30"
+        - "M 43 10 C 46 17 49 24 52 30"
+        - "M 28 31 L 72 31"
+
+  - item_id: vocab.tiin
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "तीन"
+      reading: "tiin"
+      meaning: "three"
+      accepted: ["three", "tiin", "teen", "तीन"]
+
+  - item_id: vocab.duudh
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "दूध"
+      reading: "duudh"
+      meaning: "milk"
+      accepted: ["milk", "duudh", "doodh", "दूध"]
+
+  - item_id: vocab.daadii
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "दादी"
+      reading: "daadii"
+      meaning: "grandmother"
+      accepted: ["grandmother", "daadii", "dadi", "दादी"]
+
+  - item_id: vocab.naanaa
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "नाना"
+      reading: "naanaa"
+      meaning: "grandfather / maternal grandfather"
+      accepted: ["grandfather", "maternal grandfather", "naanaa", "nana", "नाना"]
+
+  - item_id: vocab.khet
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "खेत"
+      reading: "khet"
+      meaning: "field / farm"
+      accepted: ["field", "farm", "khet", "खेत"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 6 · The प Row and ओ, औ Matras ---
+  - item_id: deva.pa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "प"
+      reading: "pa"
+      phonetic_hint: "Unaspirated 'p', like 'sp' in 'spin'."
+      example: "पानी (paani — water)"
+      accepted: ["pa", "p", "प"]
+      strokes:
+        - "M 39.2 26.8 L 39.2 49.6 C 39.2 58 42.8 60.4 48.8 60.4 C 57.2 60.4 64.4 55.6 64.4 47.2"
+        - "M 64.4 26.8 L 64.4 78.4"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.pha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "फ"
+      reading: "pha"
+      phonetic_hint: "'p' with a puff of air."
+      example: "फूफा (phuuphaa — uncle)"
+      accepted: ["pha", "ph", "फ"]
+      strokes:
+        - "M 32 26.8 L 32 49.6 C 32 58 36.8 60.4 41.6 60.4 C 48.8 60.4 54.8 55.6 54.8 47.2"
+        - "M 54.8 26.8 L 54.8 78.4"
+        - "M 54.8 47.2 C 58.4 42.4 62 41.2 66.8 41.2 C 74 41.2 78.8 47.2 78.8 53.2 C 78.8 61.6 72.8 67.6 62 66.4"
+        - "M 15.2 26.8 L 84.8 26.8"
+
+  - item_id: deva.ba
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ब"
+      reading: "ba"
+      phonetic_hint: "Like 'b' in 'bat'."
+      example: "अब (ab — now)"
+      accepted: ["ba", "b", "ब"]
+      strokes:
+        - "M 62 56.8 C 57.2 65.2 52.4 67.6 45.2 67.6 C 36.8 67.6 32 60.4 32 53.2 C 32 43.6 39.2 38.8 47.6 38.8 C 50 38.8 51.2 38.8 52.4 40"
+        - "M 38 44.8 L 59.6 62.8"
+        - "M 62 26.8 L 62 78.4"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.bha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "भ"
+      reading: "bha"
+      phonetic_hint: "A breathy 'b'."
+      example: "भाई (bhaaii — brother)"
+      accepted: ["bha", "bh", "भ"]
+      strokes:
+        - "M 24.8 26.8 L 33.2 26.8 C 39.2 26.8 39.2 31.6 39.2 36.4 L 39.2 64 C 34.4 62.8 32 58 32 53.2"
+        - "M 39.2 53.2 L 66.8 53.2"
+        - "M 66.8 26.8 L 66.8 78.4"
+        - "M 53.6 26.8 L 76.4 26.8"
 
   - item_id: deva.ma
     kind: script
@@ -287,61 +1140,56 @@ items:
     payload:
       glyph: "म"
       reading: "ma"
-      phonetic_hint: "'m' + short 'a', as in 'mother'."
-      example: "मेज़ (mez — table)"
+      phonetic_hint: "'m' as in 'mother'."
+      example: "आम (aam — mango)"
       accepted: ["ma", "m", "म"]
       strokes:
-        - "M 32 22 L 32 66 L 22 54 L 68 54"
-        - "M 68 22 L 68 84"
-        - "M 18 22 L 84 22"
+        - "M 38 26.8 L 38 62.8 C 33.2 61.6 30.8 56.8 30.8 52"
+        - "M 38 53.2 L 62 53.2"
+        - "M 62 26.8 L 62 78.4"
+        - "M 23.6 26.8 L 76.4 26.8"
 
-  - item_id: deva.sa
+  - item_id: deva.sign_o
     kind: script
     level: a1
     soul_tree_node: mental/languages/hindi/devanagari-script
     payload:
-      glyph: "स"
-      reading: "sa"
-      phonetic_hint: "'s' + short 'a', as in 'sun'."
-      example: "सुबह (subah — morning)"
-      accepted: ["sa", "s", "स"]
+      glyph: "ो"
+      reading: "o"
+      phonetic_hint: "The matra for ओ, written after the consonant."
+      example: "दो (do — two)"
+      accepted: ["o", "ो"]
       strokes:
-        - "M 22 30 C 44 28 42 56 22 54 L 46 84"
-        - "M 38 52 L 68 52"
-        - "M 68 22 L 68 84"
-        - "M 18 22 L 84 22"
+        - "M 66 31 L 66 74"
+        - "M 53 11 C 58 18 62 24 67 30"
+        - "M 54 31 L 76 31"
 
-  - item_id: deva.pa
+  - item_id: deva.sign_au
     kind: script
     level: a1
     soul_tree_node: mental/languages/hindi/devanagari-script
     payload:
-      glyph: "प"
-      reading: "pa"
-      phonetic_hint: "Unaspirated 'p' + short 'a', like 'sp' in 'spin'."
-      example: "पानी (paani — water)"
-      accepted: ["pa", "p", "प"]
+      glyph: "ौ"
+      reading: "au"
+      phonetic_hint: "The matra for औ."
+      example: "कौन (kaun — who)"
+      accepted: ["au", "ौ"]
       strokes:
-        - "M 30 22 L 30 52 Q 32 64 66 56"
-        - "M 66 22 L 66 84"
-        - "M 18 22 L 84 22"
+        - "M 66 31 L 66 74"
+        - "M 49 13 C 55 19 61 26 66 30"
+        - "M 63 11 C 65 18 66 24 67 30"
+        - "M 54 31 L 76 31"
 
-  - item_id: deva.ta
-    kind: script
+  - item_id: vocab.naam
+    kind: vocab
     level: a1
-    soul_tree_node: mental/languages/hindi/devanagari-script
+    soul_tree_node: mental/languages/hindi/vocabulary
     payload:
-      glyph: "त"
-      reading: "ta"
-      phonetic_hint: "Soft dental 't' + short 'a', tongue touching the upper teeth."
-      example: "ताला (taala — lock)"
-      accepted: ["ta", "t", "त"]
-      strokes:
-        - "M 66 48 L 32 48 Q 22 62 34 82"
-        - "M 66 22 L 66 84"
-        - "M 18 22 L 84 22"
+      written: "नाम"
+      reading: "naam"
+      meaning: "name"
+      accepted: ["name", "naam", "nam", "नाम"]
 
-  # --- Vocabulary ---
   - item_id: vocab.paani
     kind: vocab
     level: a1
@@ -352,15 +1200,137 @@ items:
       meaning: "water"
       accepted: ["water", "paani", "pani", "पानी"]
 
-  - item_id: vocab.kitaab
+  - item_id: vocab.aam
     kind: vocab
     level: a1
     soul_tree_node: mental/languages/hindi/vocabulary
     payload:
-      written: "किताब"
-      reading: "kitaab"
-      meaning: "book"
-      accepted: ["book", "kitaab", "kitab", "किताब"]
+      written: "आम"
+      reading: "aam"
+      meaning: "mango"
+      accepted: ["mango", "aam", "आम"]
+
+  - item_id: vocab.man
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "मन"
+      reading: "man"
+      meaning: "mind / heart"
+      accepted: ["mind", "heart", "man", "मन"]
+
+  - item_id: vocab.kam
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "कम"
+      reading: "kam"
+      meaning: "less / few"
+      accepted: ["less", "few", "kam", "कम"]
+
+  - item_id: vocab.kaam
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "काम"
+      reading: "kaam"
+      meaning: "work"
+      accepted: ["work", "task", "kaam", "काम"]
+
+  - item_id: vocab.do
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "दो"
+      reading: "do"
+      meaning: "two"
+      accepted: ["two", "do", "दो"]
+
+  - item_id: vocab.kaun
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "कौन"
+      reading: "kaun"
+      meaning: "who"
+      accepted: ["who", "kaun", "कौन"]
+
+  - item_id: vocab.bhaaii
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "भाई"
+      reading: "bhaaii"
+      meaning: "brother"
+      accepted: ["brother", "bhaaii", "bhai", "भाई"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 7 · य र ल व ---
+  - item_id: deva.ya
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "य"
+      reading: "ya"
+      phonetic_hint: "Like 'y' in 'yes'."
+      example: "चाय (chai — tea)"
+      accepted: ["ya", "y", "य"]
+      strokes:
+        - "M 40.4 29.2 C 45.2 32.8 47.6 36.4 46.4 41.2 C 45.2 47.2 36.8 48.4 29.6 48.4 C 30.8 59.2 38 64 46.4 64 C 56 64 65.6 58 65.6 47.2"
+        - "M 65.6 26.8 L 65.6 78.4"
+        - "M 22.4 26.8 L 77.6 26.8"
+
+  - item_id: deva.ra
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "र"
+      reading: "ra"
+      phonetic_hint: "A lightly tapped 'r'."
+      example: "घर (ghar — home)"
+      accepted: ["ra", "r", "र"]
+      strokes:
+        - "M 56 26.8 L 56 44.8 C 56 53.2 50 55.6 45.2 55.6 C 40.4 55.6 38 53.2 35.6 49.6"
+        - "M 40.4 54.4 L 59.6 77.2"
+        - "M 30.8 26.8 L 69.2 26.8"
+
+  - item_id: deva.la
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ल"
+      reading: "la"
+      phonetic_hint: "Like 'l' in 'love'."
+      example: "कल (kal — tomorrow)"
+      accepted: ["la", "l", "ल"]
+      strokes:
+        - "M 41.6 77.2 C 32 71.2 27.2 64 27.2 56.8 C 27.2 48.4 32 43.6 38 43.6 C 45.2 43.6 48.8 48.4 48.8 55.6 L 48.8 61.6"
+        - "M 48.8 50.8 C 51.2 44.8 54.8 42.4 59.6 42.4 C 63.2 42.4 65.6 43.6 68 46"
+        - "M 68 26.8 L 68 78.4"
+        - "M 17.6 26.8 L 82.4 26.8"
+
+  - item_id: deva.va
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "व"
+      reading: "va"
+      phonetic_hint: "Between English 'v' and 'w'."
+      example: "दवा (davaa — medicine)"
+      accepted: ["va", "v", "wa", "व"]
+      strokes:
+        - "M 64.4 56.8 C 59.6 65.2 54.8 67.6 47.6 67.6 C 39.2 67.6 33.2 60.4 33.2 53.2 C 33.2 43.6 40.4 40 48.8 40 C 51.2 40 52.4 40 54.8 41.2"
+        - "M 64.4 26.8 L 64.4 78.4"
+        - "M 24.8 26.8 L 75.2 26.8"
 
   - item_id: vocab.ghar
     kind: vocab
@@ -382,6 +1352,133 @@ items:
       meaning: "tea"
       accepted: ["tea", "chai", "चाय"]
 
+  - item_id: vocab.kal
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "कल"
+      reading: "kal"
+      meaning: "tomorrow / yesterday"
+      accepted: ["tomorrow", "yesterday", "kal", "कल"]
+
+  - item_id: vocab.davaa
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "दवा"
+      reading: "davaa"
+      meaning: "medicine"
+      accepted: ["medicine", "davaa", "dava", "दवा"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 8 · श ष स ह, Nasals and Virama ---
+  - item_id: deva.sha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "श"
+      reading: "sha"
+      phonetic_hint: "Like 'sh' in 'ship'."
+      example: "शाम (shaam — evening)"
+      accepted: ["sha", "sh", "श"]
+      strokes:
+        - "M 39.2 46 C 33.2 42.4 32 30.4 42.8 26.8 C 52.4 25.6 60.8 30.4 60.8 40 C 60.8 49.6 50 56.8 30.8 50.8"
+        - "M 33.2 53.2 L 57.2 78.4"
+        - "M 74 26.8 L 74 78.4"
+        - "M 74 26.8 L 84.8 26.8"
+
+  - item_id: deva.ssa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ष"
+      reading: "Sha"
+      phonetic_hint: "Said like श by most speakers today."
+      example: "भाषा (bhaashaa — language)"
+      accepted: ["Sha", "sha", "ष"]
+      strokes:
+        - "M 34.4 26.8 L 34.4 49.6 C 34.4 58 40.4 60.4 46.4 60.4 C 56 60.4 62 55.6 62 49.6"
+        - "M 38 28 L 59.6 49.6"
+        - "M 62 26.8 L 62 78.4"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.sa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "स"
+      reading: "sa"
+      phonetic_hint: "'s' as in 'sun'."
+      example: "सब (sab — all)"
+      accepted: ["sa", "s", "स"]
+      strokes:
+        - "M 44 26.8 L 44 46 C 44 54.4 38 55.6 34.4 55.6 C 30.8 55.6 28.4 53.2 27.2 50.8"
+        - "M 29.6 52 L 51.2 77.2"
+        - "M 44 52 C 50 54.4 59.6 54.4 66.8 52"
+        - "M 66.8 26.8 L 66.8 78.4"
+        - "M 20 26.8 L 80 26.8"
+
+  - item_id: deva.ha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ह"
+      reading: "ha"
+      phonetic_hint: "Like 'h' in 'hut', but voiced."
+      example: "हम (ham — we)"
+      accepted: ["ha", "h", "ह"]
+      strokes:
+        - "M 60.8 26.8 L 60.8 41.2 L 45.2 41.2 C 36.8 41.2 35.6 52 45.2 58 C 59.6 53.2 68 59.2 66.8 65.2 C 66.8 70 64.4 72.4 62 73.6"
+        - "M 45.2 58 C 38 61.6 35.6 65.2 35.6 70 C 35.6 78.4 47.6 83.2 63.2 84.4"
+        - "M 27.2 26.8 L 72.8 26.8"
+
+  - item_id: deva.anusvara
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ं"
+      reading: "anusvara"
+      phonetic_hint: "A dot above: a nasal sound matching the next consonant."
+      example: "अंडा (anDaa — egg)"
+      accepted: ["anusvara", "n", "m", "ं"]
+      strokes:
+        - "M 48 13 L 53 18"
+        - "M 28 31 L 72 31"
+
+  - item_id: deva.candrabindu
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ँ"
+      reading: "candrabindu"
+      phonetic_hint: "Moon and dot: the vowel itself is nasal."
+      example: "माँ (maaN — mother)"
+      accepted: ["candrabindu", "n", "ँ"]
+      strokes:
+        - "M 36 12 C 40 21 58 21 63 12"
+        - "M 49 3 L 52 7"
+        - "M 28 31 L 72 31"
+
+  - item_id: deva.virama
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "्"
+      reading: "virama"
+      phonetic_hint: "Removes the inherent 'a' so that consonants join."
+      example: "क्या (kyaa — what)"
+      accepted: ["virama", "halant", "्"]
+      strokes:
+        - "M 48 79 L 60 91"
+
   - item_id: vocab.subah
     kind: vocab
     level: a1
@@ -392,27 +1489,175 @@ items:
       meaning: "morning"
       accepted: ["morning", "subah", "सुबह"]
 
-  - item_id: vocab.mez
+  - item_id: vocab.ham
     kind: vocab
     level: a1
     soul_tree_node: mental/languages/hindi/vocabulary
     payload:
-      written: "मेज़"
-      reading: "mez"
-      meaning: "table"
-      accepted: ["table", "desk", "mez", "मेज़"]
+      written: "हम"
+      reading: "ham"
+      meaning: "we"
+      accepted: ["we", "ham", "hum", "हम"]
 
-  - item_id: vocab.naam
+  - item_id: vocab.haan
     kind: vocab
     level: a1
     soul_tree_node: mental/languages/hindi/vocabulary
     payload:
-      written: "नाम"
-      reading: "naam"
-      meaning: "name"
-      accepted: ["name", "naam", "nam", "नाम"]
+      written: "हाँ"
+      reading: "haan"
+      meaning: "yes"
+      accepted: ["yes", "haan", "han", "हाँ"]
 
-  # --- Morphology ---
+  - item_id: vocab.main
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "मैं"
+      reading: "main"
+      meaning: "I"
+      accepted: ["I", "main", "मैं"]
+
+  - item_id: vocab.hindi
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "हिन्दी"
+      reading: "hindii"
+      meaning: "Hindi"
+      accepted: ["Hindi", "hindii", "hindi", "हिन्दी"]
+
+  # --- Stage 1 · Devanagari Foundations / Unit 9 · Dotted Letters ---
+  - item_id: deva.za
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ज़"
+      reading: "za"
+      phonetic_hint: "Like 'z' in 'zoo'."
+      example: "ज़रा (zaraa — a little)"
+      accepted: ["za", "z", "ज़"]
+      strokes:
+        - "M 21.2 44.8 C 23.6 59.2 30.8 67.6 41.6 67.6 C 50 67.6 54.8 62.8 54.8 55.6 C 54.8 50.8 50 46 41.6 44.8"
+        - "M 41.6 44.8 L 68 44.8"
+        - "M 68 26.8 L 68 78.4"
+        - "M 29.6 73.6 L 34.4 78.4"
+        - "M 16.4 26.8 L 83.6 26.8"
+
+  - item_id: deva.fa
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "फ़"
+      reading: "fa"
+      phonetic_hint: "Like 'f' in 'fan'."
+      example: "साफ़ (saaf — clean)"
+      accepted: ["fa", "f", "फ़"]
+      strokes:
+        - "M 32 26.8 L 32 49.6 C 32 58 36.8 60.4 41.6 60.4 C 48.8 60.4 54.8 55.6 54.8 47.2"
+        - "M 54.8 26.8 L 54.8 78.4"
+        - "M 54.8 47.2 C 58.4 42.4 62 41.2 66.8 41.2 C 74 41.2 78.8 47.2 78.8 53.2 C 78.8 61.6 72.8 67.6 62 66.4"
+        - "M 29.6 73.6 L 34.4 78.4"
+        - "M 15.2 26.8 L 84.8 26.8"
+
+  - item_id: deva.rra
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ड़"
+      reading: "Ra"
+      phonetic_hint: "Flap the curled tongue forward once."
+      example: "पेड़ (peR — tree)"
+      accepted: ["Ra", "ra", "ड़"]
+      strokes:
+        - "M 59.6 26.8 L 59.6 41.2 L 45.2 41.2 C 36.8 41.2 35.6 53.2 48.8 60.4 L 59.6 55.6 C 66.8 60.4 66.8 73.6 51.2 74.8 C 41.6 74.8 34.4 68.8 32 62.8"
+        - "M 54.8 80.8 L 59.6 85.6"
+        - "M 24.8 26.8 L 75.2 26.8"
+
+  - item_id: deva.rrha
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "ढ़"
+      reading: "RHa"
+      phonetic_hint: "The same flap, breathy."
+      example: "पढ़ो (paRho — read)"
+      accepted: ["RHa", "rha", "ढ़"]
+      strokes:
+        - "M 58.4 26.8 L 58.4 41.2 C 45.2 46 32 46 32 56.8 C 32 67.6 41.6 73.6 52.4 73.6 C 60.8 73.6 66.8 68.8 66.8 61.6 C 66.8 55.6 62 53.2 57.2 53.2 C 52.4 53.2 50 56.8 50 60.4 C 51.2 62.8 53.6 64 56 62.8"
+        - "M 54.8 80.8 L 59.6 85.6"
+        - "M 26 26.8 L 74 26.8"
+
+  - item_id: deva.nukta
+    kind: script
+    level: a1
+    soul_tree_node: mental/languages/hindi/devanagari-script
+    payload:
+      glyph: "़"
+      reading: "nukta"
+      phonetic_hint: "The dot that turns a letter into a related sound."
+      example: "मेज़ (mez — table)"
+      accepted: ["nukta", "़"]
+      strokes:
+        - "M 46 70 L 50 74"
+
+  - item_id: vocab.saaf
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "साफ़"
+      reading: "saaf"
+      meaning: "clean"
+      accepted: ["clean", "saaf", "saf", "साफ़"]
+
+  - item_id: vocab.per
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "पेड़"
+      reading: "peR"
+      meaning: "tree"
+      accepted: ["tree", "peR", "ped", "पेड़"]
+
+  - item_id: vocab.sarak
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "सड़क"
+      reading: "saRak"
+      meaning: "road / street"
+      accepted: ["road", "street", "saRak", "sadak", "सड़क"]
+
+  - item_id: vocab.zaraa
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "ज़रा"
+      reading: "zaraa"
+      meaning: "a little / slightly"
+      accepted: ["a little", "slightly", "zaraa", "zara", "ज़रा"]
+
+  # --- Stage 2 · Everyday Hindi / Unit 10 · Morning Tea and Habits ---
+  - item_id: vocab.kitaab
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "किताब"
+      reading: "kitaab"
+      meaning: "book"
+      accepted: ["book", "kitaab", "kitab", "किताब"]
+
   - item_id: morph.karna
     kind: morphology
     level: a1
@@ -421,7 +1666,7 @@ items:
       lemma: "करना"
       reading: "karna"
       meaning: "to do"
-      paradigm: hi.verb.regular
+      paradigm: "hi.verb.regular"
       forms: [habitual_masc_sg, habitual_fem_sg, habitual_masc_pl, imperative_polite, future_masc_sg]
 
   - item_id: morph.khaana
@@ -432,7 +1677,7 @@ items:
       lemma: "खाना"
       reading: "khaana"
       meaning: "to eat"
-      paradigm: hi.verb.regular
+      paradigm: "hi.verb.regular"
       forms: [habitual_masc_sg, habitual_fem_sg, habitual_masc_pl, imperative_polite, future_masc_sg]
 
   - item_id: morph.padhna
@@ -443,32 +1688,9 @@ items:
       lemma: "पढ़ना"
       reading: "padhna"
       meaning: "to read / study"
-      paradigm: hi.verb.regular
+      paradigm: "hi.verb.regular"
       forms: [habitual_masc_sg, habitual_fem_sg, habitual_masc_pl, imperative_polite]
 
-  - item_id: morph.ladka
-    kind: morphology
-    level: a1
-    soul_tree_node: mental/languages/hindi/grammar
-    payload:
-      lemma: "लड़का"
-      reading: "ladka"
-      meaning: "boy"
-      paradigm: hi.noun.masc_aa
-      forms: [plural, oblique_sg, oblique_pl]
-
-  - item_id: morph.kamra
-    kind: morphology
-    level: a2
-    soul_tree_node: mental/languages/hindi/grammar
-    payload:
-      lemma: "कमरा"
-      reading: "kamra"
-      meaning: "room"
-      paradigm: hi.noun.masc_aa
-      forms: [plural, oblique_sg, oblique_pl]
-
-  # --- Postposition & Agreement Clozes ---
   - item_id: cloze.postposition_mein
     kind: cloze
     level: a1
@@ -479,17 +1701,6 @@ items:
       translation: "I am at home (in the house)."
       distractors:
         - {text: "पर", confused_with: "cloze.postposition_par", error_tag: "postposition_mein_par"}
-
-  - item_id: cloze.postposition_par
-    kind: cloze
-    level: a1
-    soul_tree_node: mental/languages/hindi/grammar
-    payload:
-      prompt: "किताब मेज़ ___ है।"
-      accepted: ["पर", "par"]
-      translation: "The book is on the table."
-      distractors:
-        - {text: "में", confused_with: "cloze.postposition_mein", error_tag: "postposition_mein_par"}
 
   - item_id: cloze.possessive_kii
     kind: cloze
@@ -502,25 +1713,110 @@ items:
       distractors:
         - {text: "का", error_tag: "gender_agreement"}
 
-  # --- Graded Reading Passages ---
+  - item_id: audio.namaste
+    kind: audio
+    level: a1
+    soul_tree_node: mental/languages/hindi/listening
+    payload:
+      text: "नमस्ते, आप कैसे हैं?"
+      reading: "namaste, aap kaise hain?"
+      translation: "Hello, how are you?"
+      accepted: ["hello how are you", "namaste how are you", "namaste"]
+      audio_file: "audio/namaste.wav"
+      duration_ms: 1978
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
+      pitch_contour: [0.4, 0.6, 0.5, 0.6, 0.8, 0.5, 0.3]
+
+  - item_id: audio.chai_garam_hai
+    kind: audio
+    level: a1
+    soul_tree_node: mental/languages/hindi/listening
+    payload:
+      text: "सुबह की चाय गरम है।"
+      reading: "subah kii chai garam hai."
+      translation: "The morning tea is hot."
+      accepted: ["the morning tea is hot", "morning tea is hot", "subah ki chai garam hai"]
+      audio_file: "audio/chai_garam_hai.wav"
+      duration_ms: 1780
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
+      pitch_contour: [0.4, 0.5, 0.7, 0.6, 0.5, 0.7, 0.4]
+
   - item_id: passage.subah_ki_chai
     kind: passage
     level: a1
     soul_tree_node: mental/languages/hindi/reading
     payload:
       title: "सुबह की चाय"
-      translation: "In the morning I drink tea at home and read a book."
+      translation: "The morning tea is hot. I read a book at home."
       tokens:
         - {surface: "सुबह", reading: "subah", gloss: "morning", item_id: vocab.subah}
         - {surface: "की", reading: "kii", gloss: "of (fem.)", item_id: cloze.possessive_kii}
         - {surface: "चाय", reading: "chai", gloss: "tea", item_id: vocab.chai}
+        - {surface: "गरम", reading: "garam", gloss: "hot"}
+        - {surface: "है", reading: "hai", gloss: "is"}
+        - {surface: "।", reading: "।", gloss: ""}
+        - {surface: "मैं", reading: "main", gloss: "I", item_id: vocab.main}
         - {surface: "घर", reading: "ghar", gloss: "home", item_id: vocab.ghar}
         - {surface: "में", reading: "mein", gloss: "in", item_id: cloze.postposition_mein}
         - {surface: "किताब", reading: "kitaab", gloss: "book", item_id: vocab.kitaab}
         - {surface: "पढ़ता हूँ", reading: "padhta hoon", gloss: "I read (masc.)", item_id: morph.padhna}
+        - {surface: "।", reading: "।", gloss: ""}
       questions:
         - {prompt: "Which drink is mentioned?", accepted: ["tea", "chai", "चाय"]}
         - {prompt: "What does the learner read?", accepted: ["book", "kitaab", "kitab", "किताब"]}
+
+  # --- Stage 2 · Everyday Hindi / Unit 11 · Studying at Home ---
+  - item_id: vocab.mez
+    kind: vocab
+    level: a1
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "मेज़"
+      reading: "mez"
+      meaning: "table"
+      accepted: ["table", "desk", "mez", "मेज़"]
+
+  - item_id: morph.ladka
+    kind: morphology
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "लड़का"
+      reading: "ladka"
+      meaning: "boy"
+      paradigm: "hi.noun.masc_aa"
+      forms: [plural, oblique_sg, oblique_pl]
+
+  - item_id: cloze.postposition_par
+    kind: cloze
+    level: a1
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "किताब मेज़ ___ है।"
+      accepted: ["पर", "par"]
+      translation: "The book is on the table."
+      distractors:
+        - {text: "में", confused_with: "cloze.postposition_mein", error_tag: "postposition_mein_par"}
+
+  - item_id: audio.dhanyavaad
+    kind: audio
+    level: a1
+    soul_tree_node: mental/languages/hindi/listening
+    payload:
+      text: "धन्यवाद, मैं ठीक हूँ।"
+      reading: "dhanyavaad, main thiik hoon."
+      translation: "Thank you, I am fine."
+      accepted: ["thank you i am fine", "dhanyavaad", "thank you"]
+      audio_file: "audio/dhanyavaad.wav"
+      duration_ms: 1873
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
+      pitch_contour: [0.4, 0.6, 0.5, 0.4, 0.6, 0.7, 0.4]
 
   - item_id: passage.ghar_par_padhai
     kind: passage
@@ -547,66 +1843,41 @@ items:
         - {prompt: "Where is the book?", accepted: ["on the table", "table", "mez", "मेज़"]}
         - {prompt: "What does the speaker drink?", accepted: ["water", "paani", "pani", "पानी"]}
 
-  # --- Pitch-Contour Audio ---
-  - item_id: audio.namaste
-    kind: audio
-    level: a1
-    soul_tree_node: mental/languages/hindi/listening
-    payload:
-      text: "नमस्ते, आप कैसे हैं?"
-      reading: "namaste, aap kaise hain?"
-      translation: "Hello, how are you?"
-      accepted: ["hello how are you", "namaste how are you", "namaste"]
-      audio_file: "audio/namaste.wav"
-      duration_ms: 1978
-      recording_kind: "spoken_speech"
-      license: "Apache-2.0"
-      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
-      pitch_contour: [0.4, 0.6, 0.5, 0.6, 0.8, 0.5, 0.3]
-
-  - item_id: audio.dhanyavaad
-    kind: audio
-    level: a1
-    soul_tree_node: mental/languages/hindi/listening
-    payload:
-      text: "धन्यवाद, मैं ठीक हूँ।"
-      reading: "dhanyavaad, main thiik hoon."
-      translation: "Thank you, I am fine."
-      accepted: ["thank you i am fine", "dhanyavaad", "thank you"]
-      audio_file: "audio/dhanyavaad.wav"
-      duration_ms: 1873
-      recording_kind: "spoken_speech"
-      license: "Apache-2.0"
-      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
-      pitch_contour: [0.4, 0.6, 0.5, 0.4, 0.6, 0.7, 0.4]
-
-  - item_id: audio.chai_garam_hai
-    kind: audio
-    level: a1
-    soul_tree_node: mental/languages/hindi/listening
-    payload:
-      text: "सुबह की चाय गरम है।"
-      reading: "subah kii chai garam hai."
-      translation: "The morning tea is hot."
-      accepted: ["the morning tea is hot", "morning tea is hot", "subah ki chai garam hai"]
-      audio_file: "audio/chai_garam_hai.wav"
-      duration_ms: 1780
-      recording_kind: "spoken_speech"
-      license: "Apache-2.0"
-      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
-      pitch_contour: [0.4, 0.5, 0.7, 0.6, 0.5, 0.7, 0.4]
-
-  # --- Stage 2 (A2) Everyday Conversation & Plans ---
-  - item_id: vocab.kaam
-    kind: vocab
+  # --- Stage 3 · Requests and Plans / Unit 12 · Polite Requests ---
+  - item_id: morph.bolna
+    kind: morphology
     level: a2
-    soul_tree_node: mental/languages/hindi/vocabulary
+    soul_tree_node: mental/languages/hindi/grammar
     payload:
-      written: "काम"
-      reading: "kaam"
-      meaning: "work"
-      accepted: ["work", "task"]
+      lemma: "बोलना"
+      reading: "bolna"
+      meaning: "to speak"
+      paradigm: "hi.verb.regular"
+      forms: [habitual_masc_sg, habitual_fem_sg, imperative_polite, future_masc_sg]
 
+  - item_id: cloze.polite_baithiye
+    kind: cloze
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "आप यहाँ ___। (बैठना, polite)"
+      accepted: ["बैठिए", "baithiye"]
+      translation: "Please sit here."
+      distractors:
+        - {text: "बैठो", error_tag: "politeness_level"}
+
+  - item_id: cloze.polite_padhiye
+    kind: cloze
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "आप यह किताब ___। (पढ़ना, polite)"
+      accepted: ["पढ़िए", "padhiye"]
+      translation: "Please read this book."
+      distractors:
+        - {text: "पढ़ो", error_tag: "politeness_level"}
+
+  # --- Stage 3 · Requests and Plans / Unit 13 · Rooms, Plans and the Market ---
   - item_id: vocab.bazaar
     kind: vocab
     level: a2
@@ -627,16 +1898,16 @@ items:
       meaning: "friend"
       accepted: ["friend"]
 
-  - item_id: morph.bolna
+  - item_id: morph.kamra
     kind: morphology
     level: a2
     soul_tree_node: mental/languages/hindi/grammar
     payload:
-      lemma: "बोलना"
-      reading: "bolna"
-      meaning: "to speak"
-      paradigm: hi.verb.regular
-      forms: [habitual_masc_sg, habitual_fem_sg, imperative_polite, future_masc_sg]
+      lemma: "कमरा"
+      reading: "kamra"
+      meaning: "room"
+      paradigm: "hi.noun.masc_aa"
+      forms: [plural, oblique_sg, oblique_pl]
 
   - item_id: cloze.oblique_kamre_mein
     kind: cloze
@@ -662,7 +1933,7 @@ items:
     soul_tree_node: mental/languages/hindi/reading
     payload:
       title: "Plans with a Friend"
-      translation: "There is work in the room. Tomorrow my friend goes to the market."
+      translation: "There is work in the room. Tomorrow my friend will go to the market."
       tokens:
         - {surface: "कमरे", reading: "kamre", gloss: "room (oblique)", item_id: morph.kamra}
         - {surface: "में", reading: "mein", gloss: "in", item_id: cloze.postposition_mein}
@@ -672,7 +1943,7 @@ items:
         - {surface: "कल", reading: "kal", gloss: "tomorrow"}
         - {surface: "दोस्त", reading: "dost", gloss: "friend", item_id: vocab.dost}
         - {surface: "बाज़ार", reading: "bazaar", gloss: "market", item_id: vocab.bazaar}
-        - {surface: "जाता है", reading: "jaata hai", gloss: "goes"}
+        - {surface: "जाएगा", reading: "jaaega", gloss: "will go"}
         - {surface: "।", reading: "।", gloss: ""}
       questions:
         - {prompt: "Where does the friend go tomorrow?", accepted: ["market", "bazaar", "बाज़ार"]}
