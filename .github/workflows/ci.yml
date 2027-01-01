@@ -274,6 +274,9 @@ jobs:
           fi
       - name: End to end (Chromium on pull requests; Chromium, Firefox and WebKit otherwise)
         run: |
+          # A cancelled job can leave its bridge listening on the default 18766, so every run
+          # takes its own free port (E2E_BRIDGE_PORT in web/e2e/ports.ts).
+          echo "E2E_BRIDGE_PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')" >> "$GITHUB_ENV"
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             npm run e2e -- --project=chromium
           else
