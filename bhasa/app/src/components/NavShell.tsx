@@ -1,12 +1,15 @@
-import { ArrowLeft, Compass, Info, Languages, Link2, RefreshCw, UploadCloud, WifiOff } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ArrowLeft, ChevronDown, Languages, Settings } from "lucide-react";
+import { createContext, type ReactNode, useContext, useState } from "react";
+import { createPortal } from "react-dom";
 import { callAuthed } from "../lib/api";
 import { syncLocalSessionsToOmni } from "../lib/localEngine";
+import { describeLanguage } from "../lib/roadmap";
 import { hashForRoute, type Route } from "../lib/router";
-import type { SessionPhase } from "../lib/session";
+import type { SessionPhase, SessionState } from "../lib/session";
 import type { HostConnection } from "../lib/storage";
 
 interface NavShellProps {
+  packs: SessionState["packs"];
   route: Route;
   phase: SessionPhase;
   mounted: boolean;
@@ -19,13 +22,15 @@ interface NavShellProps {
   children: ReactNode;
 }
 
-const NAV_ITEMS: Array<{ id: Route["name"]; label: string; route: Route; icon: typeof Compass }> = [
-  { id: "packs", label: "Languages", route: { name: "packs" }, icon: Compass },
-  { id: "connect", label: "Host", route: { name: "connect" }, icon: Link2 },
-  { id: "about", label: "About", route: { name: "about" }, icon: Info },
-];
+const ToolSlot = createContext<HTMLDivElement | null>(null);
+
+export function LearningTools({ children }: { children: ReactNode }) {
+  const target = useContext(ToolSlot);
+  return target ? createPortal(children, target) : null;
+}
 
 export function NavShell({
+  packs,
   route,
   phase,
   mounted,
@@ -37,7 +42,17 @@ export function NavShell({
   onSynced,
   children,
 }: NavShellProps) {
-  const activeTab: Route["name"] = route.name === "pack" || route.name === "unit" ? "packs" : route.name;
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const pack = route.name === "pack" ? packs.find((p) => p.pack_id === route.packId) : undefined;
+  const language = pack && describeLanguage(pack);
+  const status = {
+    local: "Local",
+    connected: "Connected",
+    loading: "Loading",
+    offline: "Offline",
+    error: "Unavailable",
+    unconfigured: "Connect",
+  }[phase];
   const [syncing, setSyncing] = useState(false);
 
   async function handleSyncLocal() {
@@ -51,167 +66,129 @@ export function NavShell({
     }
   }
 
+  if (route.name === "unit") return <main className="mx-auto max-w-4xl px-4 py-6">{children}</main>;
+
   return (
-    <div className="min-h-screen md:flex">
-      <a href="#main-content" className="skip-link">
-        Skip to content
-      </a>
-
-      {/* Desktop sidebar */}
-      <aside
-        className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:justify-between md:border-r md:p-5"
-        style={{ background: "var(--surface-1)", borderColor: "var(--border-subtle)" }}
+    <>
+      <button
+        type="button"
+        className="skip-link"
+        onClick={() => document.getElementById("main-content")?.focus()}
       >
-        <div className="space-y-6">
-          <div className="flex items-center gap-3">
-            <div
-              className="flex h-10 w-10 items-center justify-center rounded-lg border"
-              style={{
-                background: "var(--surface-active)",
-                borderColor: "color-mix(in srgb, var(--lime) 40%, transparent)",
-                color: "var(--lime)",
-              }}
+        Skip to content
+      </button>
+      <header className="studio-bar">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-3 py-2 sm:px-6">
+          <a
+            className="flex items-center gap-2 font-bold no-underline sm:mr-3"
+            aria-label="All languages"
+            href={hashForRoute({ name: "packs" })}
+          >
+            <Languages
+              size={32}
+              className="rounded-xl bg-[var(--lime)] p-1.5 text-black"
               aria-hidden="true"
-            >
-              <Languages className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="font-semibold tracking-tight">Bhasa</div>
-              <div className="bhasa-cap">Language Studio</div>
-            </div>
-          </div>
-
-          <nav aria-label="Primary navigation" className="space-y-1.5">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const current = activeTab === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={hashForRoute(item.route)}
-                  aria-current={current ? "page" : undefined}
-                  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium no-underline transition-colors"
-                  style={{
-                    background: current ? "var(--surface-active)" : "transparent",
-                    color: current ? "var(--lime)" : "var(--ink)",
-                  }}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </a>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="space-y-3 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
-          <div className="text-xs" style={{ color: "var(--ink-muted)" }}>
-            {phase === "offline" ? (
-              <span className="inline-flex items-center gap-1.5" style={{ color: "var(--accent-amber)" }}>
-                <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                Offline mode
+            />
+            <span className="hidden sm:inline">Bhasa</span>
+          </a>
+          <label className="language-picker">
+            {language?.nativeName && (
+              <span lang={pack?.locale} aria-hidden="true">
+                {language.nativeName}
               </span>
-            ) : phase === "local" ? (
-              <div className="space-y-2">
-                <span>Standalone · Saved locally</span>
-                <a href={hashForRoute({ name: "connect" })} className="bhasa-btn-ghost w-full text-xs">
-                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Connect Omni
-                </a>
-              </div>
-            ) : hostLabel ? (
-              <span className="block truncate">Host: {hostLabel}</span>
-            ) : (
-              <span>No host paired</span>
             )}
-          </div>
-          {phase === "connected" && pendingLocalSessions > 0 && connection && (
-            <button
-              type="button"
-              className="bhasa-btn-ghost w-full text-xs"
-              disabled={syncing}
-              onClick={() => void handleSyncLocal()}
+            <span className="truncate">{language?.name ?? "Languages"}</span>
+            <ChevronDown size={15} aria-hidden="true" />
+            <select
+              aria-label="Switch language"
+              value={pack?.pack_id ?? ""}
+              onChange={(e) => {
+                const packId = e.target.value;
+                window.location.hash = hashForRoute(packId ? { name: "pack", packId } : { name: "packs" });
+              }}
             >
-              <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
-              {syncing ? "Syncing…" : `Sync ${pendingLocalSessions} local sessions`}
-            </button>
-          )}
-          {mounted && (
-            <a href="/app/" className="bhasa-btn-ghost w-full text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to Omni
-            </a>
-          )}
-        </div>
-      </aside>
-
-      {/* Main area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header
-          className="flex items-center justify-between gap-3 border-b px-4 py-3 md:px-6"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <div className="flex items-center gap-2.5 md:hidden">
-            <Languages className="h-5 w-5" style={{ color: "var(--lime)" }} aria-hidden="true" />
-            <span className="font-semibold tracking-tight">Bhasa</span>
-          </div>
-          <div className="hidden md:block">
-            <span className="bhasa-cap">
-              {mounted ? "Mounted via Omni (/domains/bhasa/)" : "Standalone PWA"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {mounted && (
-              <a href="/app/" className="bhasa-btn-ghost text-xs md:hidden">
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Omni
+              <option value="" disabled={route.name !== "pack" && route.name !== "packs"}>
+                All languages
+              </option>
+              {packs.map((p) => {
+                const lang = describeLanguage(p);
+                return (
+                  <option key={p.pack_id} value={p.pack_id}>
+                    {lang.nativeName} {lang.name}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+          <div className="learning-tools" ref={setSlot} />
+          <div className="ml-auto flex items-center gap-1.5">
+            {phase === "connected" && pendingLocalSessions > 0 && connection ? (
+              <button
+                type="button"
+                className="bhasa-btn-ghost text-xs"
+                disabled={syncing}
+                onClick={() => void handleSyncLocal()}
+              >
+                {syncing ? "Syncing…" : `Sync ${pendingLocalSessions}`}
+              </button>
+            ) : (
+              <a
+                className="flex items-center gap-1.5 px-1 py-2 text-xs no-underline"
+                title={hostLabel ?? "Host connection"}
+                href="#/connect"
+              >
+                <span
+                  className="size-2 rounded-full"
+                  style={{
+                    background:
+                      phase === "connected"
+                        ? "var(--lime)"
+                        : phase === "local"
+                          ? "#8ecaff"
+                          : "var(--accent-amber)",
+                  }}
+                />
+                {status}
               </a>
             )}
             <button
               type="button"
-              className="bhasa-btn-ghost text-xs"
-              onClick={onRefresh}
-              disabled={refreshing}
+              aria-label="Settings"
+              popoverTarget="studio-settings"
+              className="bhasa-btn-ghost p-2"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-              Refresh
+              <Settings size={17} />
             </button>
-          </div>
-        </header>
-
-        <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 pb-24 md:px-6 md:pb-10">
-          {children}
-        </main>
-      </div>
-
-      {/* Mobile bottom navigation */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-20 flex border-t md:hidden"
-        style={{
-          background: "var(--surface-1)",
-          borderColor: "var(--border-subtle)",
-          paddingBottom: "env(safe-area-inset-bottom)",
-        }}
-      >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const current = activeTab === item.id;
-          return (
-            <a
-              key={item.id}
-              href={hashForRoute(item.route)}
-              aria-current={current ? "page" : undefined}
-              className="flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-xs font-medium no-underline"
-              style={{ color: current ? "var(--lime)" : "var(--ink-muted)" }}
+            <nav
+              key={route.name}
+              id="studio-settings"
+              popover="auto"
+              aria-label="Settings"
+              className="studio-menu"
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{item.label}</span>
-            </a>
-          );
-        })}
-      </nav>
-    </div>
+              <a href="#/connect">Host connection</a>
+              <a href="#/about">About</a>
+              <button
+                type="button"
+                popoverTarget="studio-settings"
+                popoverTargetAction="hide"
+                onClick={onRefresh}
+                disabled={refreshing}
+              >
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              {mounted && (
+                <a href="/app/">
+                  <ArrowLeft size={15} /> Back to Omni
+                </a>
+              )}
+            </nav>
+          </div>
+        </div>
+      </header>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+        <ToolSlot.Provider value={slot}>{children}</ToolSlot.Provider>
+      </main>
+    </>
   );
 }

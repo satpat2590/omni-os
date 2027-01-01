@@ -182,25 +182,33 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
               <li key={pack.pack_id}>
                 <a
                   href={hashForRoute({ name: "pack", packId: pack.pack_id })}
-                  className="bhasa-card flex h-full flex-col justify-between gap-4 p-5 no-underline transition-colors hover:border-white/25"
+                  data-language={pack.pack_id}
+                  className="language-cover bhasa-card flex h-full flex-col justify-between gap-4 p-5 no-underline transition-colors hover:border-white/25"
                   style={{ color: "var(--ink)" }}
                 >
+                  <div className="landscape">
+                    <span lang={pack.locale} dir="auto">
+                      {lang.nativeName}
+                    </span>
+                    <svg
+                      className="w-full"
+                      aria-hidden="true"
+                      viewBox="0 0 420 96"
+                      preserveAspectRatio="xMidYMid slice"
+                    >
+                      <circle cx="310" cy="46" r="30" fill="currentColor" />
+                      <path d="M0 72 Q90 1 180 50 T420 30 V100 H0Z" fill="currentColor" opacity=".34" />
+                      <path d="M0 82 Q70 108 175 63 T420 67 V100 H0Z" fill="currentColor" opacity=".55" />
+                      <path d="M0 65 Q65 46 180 80 T420 52 V100 H0Z" fill="var(--surface-1)" />
+                      <g fill="none" stroke="var(--surface-1)" strokeWidth="2.5" strokeLinecap="round">
+                        <path d="M216 24q7 0 10 6q3-6 10-6M242 38q5 0 7 4q2-4 7-4" />
+                      </g>
+                    </svg>
+                  </div>
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          {lang.nativeName && (
-                            <span
-                              lang={pack.locale}
-                              className="rounded-md px-2 py-0.5 text-sm font-semibold"
-                              style={{
-                                background: "var(--surface-active)",
-                                color: "var(--lime)",
-                              }}
-                            >
-                              {lang.nativeName}
-                            </span>
-                          )}
                           {linkedTask && (
                             <span
                               className="inline-flex items-center gap-1 font-mono text-xs"
