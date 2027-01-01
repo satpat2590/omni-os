@@ -53,6 +53,12 @@ function starter(id: string) {
   };
 }
 
+// Generated from bhasa.engine.morphology by `bhasa packs forms`, so offline answers match the host's.
+function offlineForms(id: string): Record<string, unknown[]> {
+  const file = new URL(`../packs/${id}/forms.json`, import.meta.url);
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+}
+
 function bundledPack(id: string) {
   const pack = parse(readFileSync(new URL(`../packs/${id}/pack.yaml`, import.meta.url), "utf8"));
   const canonical = JSON.stringify(pack, (_, v) =>
@@ -65,6 +71,7 @@ function bundledPack(id: string) {
       : v,
   );
   const contentHash = `sha256:${createHash("sha256").update(canonical).digest("hex")}`;
+  const forms = offlineForms(id);
   return {
     pack_id: String(pack.pack_id ?? id),
     locale: String(pack.locale ?? id),
@@ -94,7 +101,7 @@ function bundledPack(id: string) {
           typeof item.payload?.audio_file === "string"
             ? `./packs/${id}/${item.payload.audio_file}`
             : undefined,
-        payload: item.payload ?? {},
+        payload: forms[item.item_id] ? { ...item.payload, forms: forms[item.item_id] } : (item.payload ?? {}),
       }),
     ),
   };

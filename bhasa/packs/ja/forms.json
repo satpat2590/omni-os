@@ -1,0 +1,436 @@
+{
+  "morph.taberu_kana": [
+    {
+      "form_id": "polite",
+      "prompt": "たべる (to eat) -> polite present (-masu)",
+      "accepted": [
+        "たべます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "たべる (to eat) -> plain negative (-nai)",
+      "accepted": [
+        "たべない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "たべる (to eat) -> plain past (-ta)",
+      "accepted": [
+        "たべた"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "たべる (to eat) -> te-form (-te)",
+      "accepted": [
+        "たべて"
+      ]
+    }
+  ],
+  "morph.nomu_kana": [
+    {
+      "form_id": "polite",
+      "prompt": "のむ (to drink) -> polite present (-masu)",
+      "accepted": [
+        "のみます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "のむ (to drink) -> plain negative (-nai)",
+      "accepted": [
+        "のまない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "のむ (to drink) -> plain past (-ta/-da)",
+      "accepted": [
+        "のんだ"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "のむ (to drink) -> te-form (-te/-de)",
+      "accepted": [
+        "のんで"
+      ]
+    }
+  ],
+  "morph.iku_kana": [
+    {
+      "form_id": "polite",
+      "prompt": "いく (to go) -> polite present (-masu)",
+      "accepted": [
+        "いきます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "いく (to go) -> plain negative (-nai)",
+      "accepted": [
+        "いかない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "いく (to go) -> plain past (-ta/-da)",
+      "accepted": [
+        "いった"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "いく (to go) -> te-form (-te/-de)",
+      "accepted": [
+        "いって"
+      ]
+    }
+  ],
+  "morph.kaku_kana": [
+    {
+      "form_id": "polite",
+      "prompt": "かく (to write) -> polite present (-masu)",
+      "accepted": [
+        "かきます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "かく (to write) -> plain negative (-nai)",
+      "accepted": [
+        "かかない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "かく (to write) -> plain past (-ta/-da)",
+      "accepted": [
+        "かいた"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "かく (to write) -> te-form (-te/-de)",
+      "accepted": [
+        "かいて"
+      ]
+    }
+  ],
+  "morph.takai_kana": [
+    {
+      "form_id": "negative",
+      "prompt": "たかい (high / expensive) -> negative (-kunai)",
+      "accepted": [
+        "たかくない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "たかい (high / expensive) -> past (-katta)",
+      "accepted": [
+        "たかかった"
+      ]
+    },
+    {
+      "form_id": "past_negative",
+      "prompt": "たかい (high / expensive) -> past negative (-kunakatta)",
+      "accepted": [
+        "たかくなかった"
+      ]
+    },
+    {
+      "form_id": "adverbial",
+      "prompt": "たかい (high / expensive) -> adverbial (-ku)",
+      "accepted": [
+        "たかく"
+      ]
+    }
+  ],
+  "morph.ii": [
+    {
+      "form_id": "negative",
+      "prompt": "いい (good) -> negative (-kunai)",
+      "accepted": [
+        "よくない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "いい (good) -> past (-katta)",
+      "accepted": [
+        "よかった"
+      ]
+    },
+    {
+      "form_id": "past_negative",
+      "prompt": "いい (good) -> past negative (-kunakatta)",
+      "accepted": [
+        "よくなかった"
+      ]
+    },
+    {
+      "form_id": "adverbial",
+      "prompt": "いい (good) -> adverbial (-ku)",
+      "accepted": [
+        "よく"
+      ]
+    }
+  ],
+  "morph.taberu": [
+    {
+      "form_id": "polite",
+      "prompt": "食べる (to eat) -> polite present (-masu)",
+      "accepted": [
+        "食べます",
+        "たべます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "食べる (to eat) -> plain negative (-nai)",
+      "accepted": [
+        "食べない",
+        "たべない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "食べる (to eat) -> plain past (-ta)",
+      "accepted": [
+        "食べた",
+        "たべた"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "食べる (to eat) -> te-form (-te)",
+      "accepted": [
+        "食べて",
+        "たべて"
+      ]
+    },
+    {
+      "form_id": "potential",
+      "prompt": "食べる (to eat) -> potential (-rareru)",
+      "accepted": [
+        "食べられる",
+        "たべられる"
+      ]
+    },
+    {
+      "form_id": "causative",
+      "prompt": "食べる (to eat) -> causative (-saseru)",
+      "accepted": [
+        "食べさせる",
+        "たべさせる"
+      ]
+    }
+  ],
+  "morph.nomu": [
+    {
+      "form_id": "polite",
+      "prompt": "飲む (to drink) -> polite present (-masu)",
+      "accepted": [
+        "飲みます",
+        "のみます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "飲む (to drink) -> plain negative (-nai)",
+      "accepted": [
+        "飲まない",
+        "のまない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "飲む (to drink) -> plain past (-ta/-da)",
+      "accepted": [
+        "飲んだ",
+        "のんだ"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "飲む (to drink) -> te-form (-te/-de)",
+      "accepted": [
+        "飲んで",
+        "のんで"
+      ]
+    }
+  ],
+  "morph.iku": [
+    {
+      "form_id": "polite",
+      "prompt": "行く (to go) -> polite present (-masu)",
+      "accepted": [
+        "行きます",
+        "いきます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "行く (to go) -> plain negative (-nai)",
+      "accepted": [
+        "行かない",
+        "いかない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "行く (to go) -> plain past (-ta/-da)",
+      "accepted": [
+        "行った",
+        "いった"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "行く (to go) -> te-form (-te/-de)",
+      "accepted": [
+        "行って",
+        "いって"
+      ]
+    }
+  ],
+  "morph.kaku": [
+    {
+      "form_id": "polite",
+      "prompt": "書く (to write) -> polite present (-masu)",
+      "accepted": [
+        "書きます",
+        "かきます"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "書く (to write) -> plain negative (-nai)",
+      "accepted": [
+        "書かない",
+        "かかない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "書く (to write) -> plain past (-ta/-da)",
+      "accepted": [
+        "書いた",
+        "かいた"
+      ]
+    },
+    {
+      "form_id": "te_form",
+      "prompt": "書く (to write) -> te-form (-te/-de)",
+      "accepted": [
+        "書いて",
+        "かいて"
+      ]
+    }
+  ],
+  "morph.takai": [
+    {
+      "form_id": "negative",
+      "prompt": "高い (high / expensive) -> negative (-kunai)",
+      "accepted": [
+        "高くない",
+        "たかくない"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "高い (high / expensive) -> past (-katta)",
+      "accepted": [
+        "高かった",
+        "たかかった"
+      ]
+    },
+    {
+      "form_id": "past_negative",
+      "prompt": "高い (high / expensive) -> past negative (-kunakatta)",
+      "accepted": [
+        "高くなかった",
+        "たかくなかった"
+      ]
+    },
+    {
+      "form_id": "adverbial",
+      "prompt": "高い (high / expensive) -> adverbial (-ku)",
+      "accepted": [
+        "高く",
+        "たかく"
+      ]
+    }
+  ],
+  "morph.matsu": [
+    {
+      "form_id": "te_form",
+      "prompt": "待つ (to wait) -> te-form (-te/-de)",
+      "accepted": [
+        "待って",
+        "まって"
+      ]
+    },
+    {
+      "form_id": "polite",
+      "prompt": "待つ (to wait) -> polite present (-masu)",
+      "accepted": [
+        "待ちます",
+        "まちます"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "待つ (to wait) -> plain past (-ta/-da)",
+      "accepted": [
+        "待った",
+        "まった"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "待つ (to wait) -> plain negative (-nai)",
+      "accepted": [
+        "待たない",
+        "またない"
+      ]
+    }
+  ],
+  "morph.motsu": [
+    {
+      "form_id": "te_form",
+      "prompt": "持つ (to hold / carry) -> te-form (-te/-de)",
+      "accepted": [
+        "持って",
+        "もって"
+      ]
+    },
+    {
+      "form_id": "polite",
+      "prompt": "持つ (to hold / carry) -> polite present (-masu)",
+      "accepted": [
+        "持ちます",
+        "もちます"
+      ]
+    },
+    {
+      "form_id": "past",
+      "prompt": "持つ (to hold / carry) -> plain past (-ta/-da)",
+      "accepted": [
+        "持った",
+        "もった"
+      ]
+    },
+    {
+      "form_id": "negative",
+      "prompt": "持つ (to hold / carry) -> plain negative (-nai)",
+      "accepted": [
+        "持たない",
+        "もたない"
+      ]
+    }
+  ]
+}

@@ -349,7 +349,7 @@ export function Lesson({
       {activeTeachCard ? (
         (() => {
           const tp = activeTeachCard.item.payload;
-          const headline = tp.glyph ?? tp.written ?? tp.prompt ?? activeTeachCard.item_id;
+          const headline = tp.glyph ?? tp.written ?? tp.lemma ?? tp.prompt ?? activeTeachCard.item_id;
           return (
             <section className="space-y-4" aria-label="Teach-first card">
               <div className="flex flex-wrap items-center gap-4">
