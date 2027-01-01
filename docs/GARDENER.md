@@ -110,5 +110,6 @@ The independent Pi reviewer inherits only basic path, identity and locale settin
 with `OMNI_GARDENER_SUBAGENT=1`. Other providers must use Pi's own authentication
 store. Database URLs and unrelated credentials stay out of the reviewer's environment.
 
-Pi's shell runs with the local account's permissions. Scope checks do not provide
-an operating system sandbox.
+Pi's `--approve` flag grants project trust for this run so headless Gardener can load
+repository extensions; it does not gate individual tool calls. Pi's shell runs with the
+local account's permissions. Scope checks do not provide an operating system sandbox.

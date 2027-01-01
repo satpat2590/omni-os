@@ -91,7 +91,8 @@ def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_con
     mode = mode or ("api" if complete else "static")
     profile = profile or {}
     owner = owner_id()
-    router_sig = router._backend() if router.enabled() else "catalog"
+    use_local_router = not (mode == "api" and complete)
+    router_sig = (router._backend() if router.enabled() else "catalog") if use_local_router else "api"
     if router.enabled() and router.errands_enabled():
         router_sig += "+errands"  # turning errand detection on or off revisits waiting tasks
     identity = classification_fingerprint()
@@ -117,7 +118,7 @@ def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_con
     # changed. Hierarchical/provider routes are compared by tree/model fingerprint (not the whole
     # policy) so a model string or catalog revision change does not re-call the LLM provider.
     # Tasks tagged by the word-similarity pass removed in OMNI-313 are routed again.
-    revisit_nlp = router.enabled() and router._backend() in NEURAL_BACKENDS
+    revisit_nlp = use_local_router and router.enabled() and router._backend() in NEURAL_BACKENDS
     rows = db.query("""SELECT id,title,description,category,classification, ARRAY(SELECT tag_id FROM task_tags WHERE task_id=tasks.id) AS links FROM tasks
         WHERE (assigned_to=%s OR assigned_to IS NULL) AND (
           (classification IS NULL AND is_active AND NOT EXISTS (SELECT 1 FROM task_tags WHERE task_id=tasks.id)) OR
@@ -169,7 +170,7 @@ def run(complete=None, model="", limit=10, *, mode=None, profile=None, share_con
                 route_paths = hit.items()
         else:
             root, path, method = hint or "unclassified", [], "pending"
-        if not path and not errand:
+        if not path and not errand and use_local_router:
             result = router.route(text, row["description"], hint)
             if result is not None:
                 routed = result.snapshot()

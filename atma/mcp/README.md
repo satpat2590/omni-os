@@ -234,7 +234,7 @@ Grok Bot documents both a command that runs on the bot's computer and a remote H
 
 ## Write and refresh contract
 
-Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. A check-in records a self-report at the server's acceptance time. The completion is attributed to your connection, with `source` set to `mcp` or `rest`, the connection's ID, and (in its snapshot) the connection's name at that moment.
+Pass one stable `request_id` per user action and preserve it across retries. Each connection has its own ID namespace. Reusing an ID with different arguments returns an error. A successful write and its receipt commit together. `atma_reclassify_task` matches its REST twin (`POST /api/tasks/{id}/classification`) by accepting an optional `request_id` (generating a per-call ID when omitted, while honoring a stable key for retries). A check-in records a self-report at the server's acceptance time. The completion is attributed to your connection, with `source` set to `mcp` or `rest`, the connection's ID, and (in its snapshot) the connection's name at that moment.
 
 ### Check-ins with evidence
 

@@ -244,6 +244,8 @@ if [ "$NO_MENU" -eq 1 ] || [ "$IS_PRINT" -eq 1 ]; then
     export OMNI_GARDENER_NO_MENU="1"
 fi
 
+# Pi's --approve grants project trust for this run so headless Gardener loads repo extensions;
+# it is not a per-tool-call approval gate or OS sandbox.
 PI_ARGS=(--approve --no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
 
 THEME_FILE="$EXT/../themes/gardener.json"

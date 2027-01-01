@@ -828,7 +828,7 @@ def build_launch(
             argv += ["-m", model]
         argv.append(prompt)
     elif harness == "pi":
-        # Auto-approve is opt-in, same as running the harness (`--execute --approve`).
+        # Project trust for Pi is opt-in, same as running the harness (`--execute --approve`).
         if provider and not model:
             raise DispatchError("--provider requires --model for pi")
         argv = [cmd, "-p"]
@@ -1130,7 +1130,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
             sp.add_argument(
                 "--approve",
                 action="store_true",
-                help="opt in to harness auto-approve (pi adds --approve only when this is set)",
+                help="opt in to harness trust/approval flags (for pi, passes --approve to grant project trust for this run)",
             )
 
 
