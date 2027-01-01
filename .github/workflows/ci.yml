@@ -17,14 +17,17 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Where the jobs run. Each job takes its runner from a repository variable, so a machine can
-# point CI at its own runners without editing this file, and leaving the variables unset keeps
-# everything on GitHub-hosted runners.
+# Where the jobs run. The long jobs take their runner from a repository variable, so a machine
+# can point them at its own runners without editing this file; leaving the variables unset keeps
+# everything on GitHub-hosted runners. The quick gate jobs (hygiene, traceability, review-tier,
+# the two -changes gates and bhasa-app) always stay hosted: they take seconds there and would
+# only queue behind the long jobs on a small self-hosted pool.
 #
-#   OMNI_CI_RUNNER_LINUX  JSON array of labels, e.g. ["self-hosted","linux","x64","omni-ci"]
+#   OMNI_CI_RUNNER_LINUX  atma-api shards, tests, web. JSON labels, e.g. ["self-hosted","linux","x64","omni-ci"]
 #                         default ["ubuntu-latest"]
-#   OMNI_CI_RUNNER_MACOS  JSON array of labels, e.g. ["self-hosted","macOS","ARM64","omni-ci"]
+#   OMNI_CI_RUNNER_MACOS  raga-desktop. JSON labels, e.g. ["self-hosted","macOS","ARM64","omni-ci"]
 #                         default ["macos-latest"]
+#   OMNI_CI_PYTEST_WORKERS  xdist workers per Atma API shard, default "auto"
 #
 # A pull request whose head branch is in another repository always runs on the hosted default,
 # so a fork pull request cannot reach a self-hosted runner whatever the variables say.
@@ -81,7 +84,7 @@ jobs:
             if [ $(( i % SHARD_TOTAL )) -eq "$SHARD_INDEX" ]; then mine+=("${files[$i]}"); fi
           done
           echo "shard $SHARD_INDEX: ${#mine[@]} of ${#files[@]} test files"
-          .venv/bin/python -m pytest -q -n auto --dist loadfile --durations=10 "${mine[@]}"
+          .venv/bin/python -m pytest -q -n "${{ vars.OMNI_CI_PYTEST_WORKERS || 'auto' }}" --dist loadfile --durations=10 "${mine[@]}"
 
   tests:
     needs: atma-api
@@ -234,7 +237,7 @@ jobs:
   # made on Ubuntu so a skipped job never waits for a macOS runner.
   raga-changes:
     if: github.event_name == 'pull_request'
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       raga: ${{ steps.diff.outputs.raga }}
@@ -290,7 +293,7 @@ jobs:
   # A pull request runs bhasa-app only when it touches Bhasa app, packs, or shared bridge contracts.
   bhasa-changes:
     if: github.event_name == 'pull_request'
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       bhasa: ${{ steps.diff.outputs.bhasa }}
@@ -312,7 +315,7 @@ jobs:
     if: >-
       always() && !cancelled() &&
       (github.event_name != 'pull_request' || needs.bhasa-changes.outputs.bhasa == 'true')
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -345,7 +348,7 @@ jobs:
           '
 
   hygiene:
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -358,7 +361,7 @@ jobs:
 
   traceability:
     if: github.event_name == 'pull_request'
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -369,7 +372,7 @@ jobs:
 
   review-tier:
     if: github.event_name == 'pull_request'
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

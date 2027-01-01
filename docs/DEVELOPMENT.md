@@ -141,13 +141,17 @@ on every pull request and every push to `main`.
 
 ### Where CI runs
 
-Every job picks its runner from a repository variable, so a machine can point CI at its own
-runners without editing a workflow, and leaving the variables unset keeps every job on GitHub.
+The long jobs (`atma-api` shards, `tests`, `web`) take their runner from a repository variable,
+so a machine can point them at its own runners without editing a workflow; leaving the variables
+unset keeps everything on GitHub. The quick gate jobs (`hygiene`, `traceability`, `review-tier`,
+`raga-changes`, `bhasa-changes`, `bhasa-app`) always stay hosted: they take seconds there and
+would only queue behind the long jobs on a small self-hosted pool.
 
-| variable | JSON array of runner labels | unset means |
+| variable | value | unset means |
 |---|---|---|
-| `OMNI_CI_RUNNER_LINUX` | e.g. `["self-hosted","linux","x64","omni-ci"]` | `["ubuntu-latest"]` |
-| `OMNI_CI_RUNNER_MACOS` | e.g. `["self-hosted","macOS","ARM64","omni-ci"]` | `["macos-latest"]` |
+| `OMNI_CI_RUNNER_LINUX` | JSON labels, e.g. `["self-hosted","linux","x64","omni-ci"]` | `["ubuntu-latest"]` |
+| `OMNI_CI_RUNNER_MACOS` | JSON labels, e.g. `["self-hosted","macOS","ARM64","omni-ci"]` | `["macos-latest"]` |
+| `OMNI_CI_PYTEST_WORKERS` | xdist workers per `atma-api` shard, e.g. `4` | `auto` |
 
 A pull request whose head branch is in another repository always runs on the hosted default,
 whatever the variables say.
