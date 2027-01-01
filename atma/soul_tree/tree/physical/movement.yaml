@@ -488,6 +488,37 @@ nodes:
       - Pace during phone calls
       - Walk the dog the long way
     governance: null
+  - id: physical/movement/walking/group-walks-and-walking-clubs
+    name: Group Walks and Walking Clubs
+    category: physical
+    parent: physical/movement/walking
+    description: 'Leading and joining social walks, neighborhood walking groups, and walking clubs: choosing accessible routes,
+      setting a no-drop pace, welcoming new walkers, and keeping everyone together.'
+    outcome: I intend to walk regularly with a group and lead group walks safely.
+    includes:
+      - Planning group walking routes with rest stops, benches, and a shorter option
+      - 'Leading walks: no-drop pace, back marker, check-ins, and weather backups'
+      - Welcoming newcomers and keeping the group chat, meetups, and co-leaders running
+    excludes:
+      - Solo daily step-count walks and commutes (use physical/movement/walking/daily-step-walking)
+      - Fast fitness walking or Nordic pole technique (use physical/movement/walking/brisk-and-nordic-walking)
+      - Trail hiking with elevation and navigation (use physical/movement/hiking/day-hiking-and-trail-fitness)
+    examples:
+      - Start a neighborhood walking group
+      - Join a local walking club
+      - Walk with a friend three mornings a week
+      - Lead a Saturday morning group walk
+      - Find a flat accessible route with frequent benches
+      - Agree on a no-drop policy before the first walk
+      - Designate a back marker for every group walk
+      - Plan a shorter option so beginners can join
+      - Set up a group chat with clear meeting points
+      - Practice matching my pace to the slowest walker
+      - Find a cafe stop with enough seating for everyone
+      - Recruit a co-leader so I can take sick days
+    also_in:
+      - social/friendships/group-outings-and-shared-hobbies
+    governance: null
   - id: physical/movement/yoga
     name: Yoga
     category: physical

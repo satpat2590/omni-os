@@ -21,9 +21,10 @@ def test_only_dev_cal_for_training():
     dev = {"id": "dev", "title": "Study a chord", "split": "dev_cal"}
     hold = {"id": "hold", "title": "Write music", "split": "holdout"}
     assert sync.split_cases([dev, hold]) == ([dev], [hold])
-    sync.preserve_holdout([dev, hold], [dev, hold, dict(hold, id="new", title="Play bass")])
-    with pytest.raises(ValueError, match="Holdout cases"):
-        sync.preserve_holdout([dev, hold], [dev, dict(hold, title="Changed")])
+    sync.preserve_cases([dev, hold], [dev, hold, dict(hold, id="new", title="Play bass")])
+    for changed in ([dev, dict(hold, title="Changed")], [dict(dev, title="Changed"), hold]):
+        with pytest.raises(ValueError, match="Existing cases"):
+            sync.preserve_cases([dev, hold], changed)
     for cases in [[dev], [dev, dict(hold, title=" study A   CHORD ")], [dev, dict(hold, id="dev")]]:
         with pytest.raises(ValueError):
             sync.split_cases(cases)

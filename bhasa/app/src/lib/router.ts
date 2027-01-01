@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 export type Route =
   | { name: "packs" }
   | { name: "pack"; packId: string }
+  | { name: "unit"; packId: string; unitId: string }
   | { name: "connect" }
   | { name: "about" };
 
@@ -13,9 +14,14 @@ export function parseHashRoute(hash: string): Route {
   if (cleaned === "about") return { name: "about" };
   for (const prefix of ["languages/", "packs/"]) {
     if (cleaned.startsWith(prefix)) {
-      const rawId = cleaned.slice(prefix.length).split("/")[0] ?? "";
-      const packId = decodeURIComponent(rawId).trim();
-      if (packId) return { name: "pack", packId };
+      const parts = cleaned.slice(prefix.length).split("/");
+      const packId = decodeURIComponent(parts[0] ?? "").trim();
+      if (!packId) continue;
+      if (parts[1] === "unit" && parts[2]) {
+        const unitId = decodeURIComponent(parts[2]).trim();
+        if (unitId) return { name: "unit", packId, unitId };
+      }
+      return { name: "pack", packId };
     }
   }
   return { name: "packs" };
@@ -27,6 +33,8 @@ export function hashForRoute(route: Route): string {
       return "#/languages";
     case "pack":
       return `#/languages/${encodeURIComponent(route.packId)}`;
+    case "unit":
+      return `#/languages/${encodeURIComponent(route.packId)}/unit/${encodeURIComponent(route.unitId)}`;
     case "connect":
       return "#/connect";
     case "about":

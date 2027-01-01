@@ -5465,22 +5465,22 @@
           },
           "total_points": {
             "title": "Total Points",
-            "type": "integer"
+            "type": "number"
           },
           "verified_points": {
             "default": 0,
             "title": "Verified Points",
-            "type": "integer"
+            "type": "number"
           },
           "self_verified_points": {
             "default": 0,
             "title": "Self Verified Points",
-            "type": "integer"
+            "type": "number"
           },
           "unverified_points": {
             "default": 0,
             "title": "Unverified Points",
-            "type": "integer"
+            "type": "number"
           },
           "last_completed_at": {
             "anyOf": [
@@ -5650,28 +5650,28 @@
           },
           "points_by_category": {
             "additionalProperties": {
-              "type": "integer"
+              "type": "number"
             },
             "title": "Points By Category",
             "type": "object"
           },
           "verified_points_by_category": {
             "additionalProperties": {
-              "type": "integer"
+              "type": "number"
             },
             "title": "Verified Points By Category",
             "type": "object"
           },
           "self_verified_points_by_category": {
             "additionalProperties": {
-              "type": "integer"
+              "type": "number"
             },
             "title": "Self Verified Points By Category",
             "type": "object"
           },
           "unverified_points_by_category": {
             "additionalProperties": {
-              "type": "integer"
+              "type": "number"
             },
             "title": "Unverified Points By Category",
             "type": "object"

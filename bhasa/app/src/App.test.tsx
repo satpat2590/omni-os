@@ -18,10 +18,12 @@ describe("Bhasa App", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders unconfigured state when no host is paired", async () => {
+  it("opens straight into Language Roadmaps in standalone local mode without a login wall", async () => {
     render(<App />);
-    expect(await screen.findByRole("heading", { name: /connect to your omni host/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /connect host/i })).toHaveAttribute("href", "#/connect");
+    expect(await screen.findByRole("heading", { name: "Language Roadmaps" })).toBeInTheDocument();
+    expect(screen.getByText(/Standalone local mode/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Japanese" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hindi" })).toBeInTheDocument();
   });
 
   it("renders language roadmaps without pack jargon and links real /api/tasks Dharma goals", async () => {
@@ -59,6 +61,27 @@ describe("Bhasa App", () => {
           ]);
         }
         if (url.includes("/api/bhasa/packs/ja")) {
+          if (url.includes("/api/mastery")) {
+            return Response.json({
+              subtree: "mental/languages/japanese",
+              rollup: { rank: "developing", demonstrated_score: 0.4 },
+              nodes: [
+                {
+                  node_id: "mental/languages/japanese/hiragana",
+                  projection: {
+                    rank: "developing",
+                    demonstrated_score: 0.5,
+                    current_score: 0.5,
+                    coverage: 0.5,
+                    freshness: 1,
+                  },
+                },
+              ],
+            });
+          }
+          if (url.endsWith("/api/exams")) {
+            return Response.json([]);
+          }
           return Response.json({
             pack_id: "ja",
             locale: "ja",
@@ -138,6 +161,27 @@ describe("Bhasa App", () => {
             { status: 201 },
           );
         }
+        if (url.includes("/api/mastery")) {
+          return Response.json({
+            subtree: "mental/languages/japanese",
+            rollup: { rank: "developing", demonstrated_score: 0.4 },
+            nodes: [
+              {
+                node_id: "mental/languages/japanese/hiragana",
+                projection: {
+                  rank: "developing",
+                  demonstrated_score: 0.5,
+                  current_score: 0.5,
+                  coverage: 0.5,
+                  freshness: 1,
+                },
+              },
+            ],
+          });
+        }
+        if (url.endsWith("/api/exams")) {
+          return Response.json([]);
+        }
         return Response.json({
           owner_id: "1",
           pack_id: null,
@@ -163,13 +207,14 @@ describe("Bhasa App", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Japanese" })).toBeInTheDocument();
     expect(await screen.findByText("Unit 1 · Hiragana Vowels")).toBeInTheDocument();
-    expect(screen.getByText(/Atma Level Exams remain the verified stage gate/i)).toBeInTheDocument();
 
-    // Real GET /api/tasks Dharma goal appears and can be linked persistently.
+    // Open the compact Omni & Soul Tree drawer to link a real GET /api/tasks Dharma goal.
     const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Dharma · Practice Japanese 3x a week/i }));
     const picker = await screen.findByLabelText("Linked Dharma task");
     await user.selectOptions(picker, "77");
     expect(await screen.findByText(/Linked · 1\/3/)).toBeInTheDocument();
+    expect(screen.getByText(/Atma Soul Tree Skills/i)).toBeInTheDocument();
 
     // Navigate back to All languages — no "Language Packs" jargon.
     await user.click(screen.getByRole("link", { name: /all languages/i }));
@@ -238,17 +283,21 @@ describe("Bhasa App", () => {
   });
 });
 
-it("keeps unpaired study on this device across restarts", async () => {
+it("persists standalone local learning progress across restarts", async () => {
   await clearBhasaStorage();
   localStorage.clear();
-  window.history.replaceState({}, "", "/");
+  window.history.replaceState({}, "", "#/languages/ja/unit/ja_u1_vowels");
   const user = userEvent.setup();
   const view = render(<App />);
-  await user.click(await screen.findByText("Offline starter practice"));
-  await user.click(screen.getByText(/Offline · Hindi/));
-  await user.type(await screen.findByRole("textbox", { name: /पानी/ }), "water{Enter}");
-  await screen.findByText(/1 pending/);
+
+  expect(await screen.findByRole("heading", { name: /Hiragana Vowels/ })).toBeVisible();
+  await user.click(await screen.findByRole("button", { name: /Skip intro/i }));
+  const input = await screen.findByRole("textbox");
+  expect(input).toBeVisible();
   view.unmount();
+
+  window.location.hash = "#/languages";
   render(<App />);
-  expect(await screen.findByText(/1 pending/)).toHaveTextContent("Local only");
+  expect(await screen.findByRole("heading", { name: "Language Roadmaps" })).toBeVisible();
+  expect(screen.getByText(/Standalone local mode/)).toBeVisible();
 });

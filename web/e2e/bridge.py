@@ -14,6 +14,7 @@ import argparse
 import io
 import os
 import re
+import socket
 import sys
 from pathlib import Path
 
@@ -72,17 +73,20 @@ def serve(args):
         db = use(args.db)
         db.query("insert into users (id, name, user_type) values (1, 'Owner', 'human') on conflict do nothing")
         db.query("select setval('users_id_seq', 1, true)")
-        env = {"ATMA_CORS_ORIGINS": args.origins or "", "ATMA_PASSKEY_ORIGIN": f"http://localhost:{args.port}"}
-        if args.app_dir:
-            env["ATMA_APP_DIR"] = str(Path(args.app_dir).resolve())
-        import signal
-        import uvicorn
-        import local_server
-        # uvicorn re-raises the signal that stopped it; exiting from it lets the finally below drop the database.
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-        app = local_server.http_app(local_server.build_server(), env=env)
-        print(f"bridge ready on http://127.0.0.1:{args.port}", flush=True)
-        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+        # Keep the socket bound from port selection through server startup.
+        with socket.create_server(("127.0.0.1", args.port)) as listener:
+            port = listener.getsockname()[1]
+            env = {"ATMA_CORS_ORIGINS": args.origins or "", "ATMA_PASSKEY_ORIGIN": f"http://localhost:{port}"}
+            if args.app_dir:
+                env["ATMA_APP_DIR"] = str(Path(args.app_dir).resolve())
+            import signal
+            import uvicorn
+            import local_server
+            # uvicorn re-raises the signal that stopped it; exiting from it lets the finally below drop the database.
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+            app = local_server.http_app(local_server.build_server(), env=env)
+            print(f"bridge ready on http://127.0.0.1:{port}", flush=True)
+            uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[listener])
     finally:
         try:
             from utils.db import db

@@ -74,4 +74,6 @@ ATMA_TEST_SERVER_URL="postgresql:///postgres?host=/path/to/socket&port=5432" \
 ATMA_PYTHON=../atma/api/.venv/bin/python npm run e2e
 ```
 
-`E2E_BRIDGE_PORT` and `E2E_PREVIEW_PORT` (default 18766 and 18767) move the servers if those ports are taken.
+Each run starts the bridge and preview on separate, dynamically allocated loopback ports. Set `E2E_BRIDGE_PORT` or `E2E_PREVIEW_PORT` to pin either server to a specific port.
+
+To check concurrent runs, use `node --test scripts/test-e2e-ports.mjs` with the same environment after building. It runs the Chromium cross-origin pairing test twice in parallel.

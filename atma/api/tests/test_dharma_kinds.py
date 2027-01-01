@@ -441,14 +441,22 @@ def test_cached_vectors_prunes_stale_entries_and_keeps_active_ones(tmp_path):
     normalize = lambda rows: np.asarray(rows, dtype=np.float32)
     unrelated = tmp_path / "other-0123456789abcdef01234567.npy"
     unrelated.write_bytes(b"keep")
-    # Write 5 distinct entries with max_entries=2; touch the 4th on hit so it stays newest.
-    first_texts = ["bank zero"]
-    cached_vectors("flat", first_texts, encoder, tmp_path, normalize, max_entries=2)
-    first_file = next(tmp_path.glob("flat-*.npy"))
+
+    def seed(text, order):
+        # Rapid writes can share an mtime on Linux. Give the initial files a known
+        # order in the past so the real cache hit must refresh entry 3 to retain it.
+        existing = set(tmp_path.glob("flat-*.npy"))
+        cached_vectors("flat", [text], encoder, tmp_path, normalize, max_entries=2)
+        (created,) = set(tmp_path.glob("flat-*.npy")) - existing
+        stamp = 1_600_000_000 + order * 10
+        os.utime(created, (stamp, stamp))
+        return created
+
+    first_file = seed("bank zero", 0)
     # Open the oldest file as a second reader before pruning unlinks it.
     with first_file.open("rb") as reader:
         for i in range(1, 5):
-            cached_vectors("flat", [f"bank {i}"], encoder, tmp_path, normalize, max_entries=2)
+            seed(f"bank {i}", i)
         # Re-touch entry 3 via cache hit, then write entry 5: entry 3 and 5 must survive, not 4.
         before_hits = encoder.encoded
         cached_vectors("flat", ["bank 3"], encoder, tmp_path, normalize, max_entries=2)

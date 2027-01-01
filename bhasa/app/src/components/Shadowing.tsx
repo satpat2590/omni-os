@@ -1,6 +1,6 @@
 import { CheckCircle2, Mic, Play, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { callAuthed } from "../lib/api";
+import { callAuthed, isLocalConnection } from "../lib/api";
 import { sessionId } from "../lib/lesson";
 import { listenDetailed, type PitchComparison, playPitchMelody } from "../lib/pitch";
 import type { HostConnection } from "../lib/storage";
@@ -133,6 +133,15 @@ export function Shadowing({
     let objectUrl = "";
     setBusy(true);
     async function prepare(item: Clip) {
+      if (isLocalConnection(conn) || item.asset_url.startsWith("./")) {
+        const response = await fetch(item.asset_url, { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        player.src = objectUrl;
+        return;
+      }
       const url = new URL(item.asset_url, conn.bridge);
       if (url.origin !== new URL(conn.bridge).origin || !url.pathname.startsWith("/api/bhasa/packs/"))
         throw new Error();

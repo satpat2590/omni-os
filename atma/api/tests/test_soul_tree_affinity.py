@@ -35,9 +35,15 @@ from utils.classifiers.base import SoulTreeView  # noqa: E402
 
 
 def test_schema_v3_facets_roundtrip_and_v2_hash_preserved(tmp_path: Path) -> None:
-    live = load_tree(DEFAULT_TREE_PATH)
-    assert compute_content_hash(live) == "85fb19f2601afdeb53c2cc10eaa18a2bf2f3975d65428b0b52cb76712a6ec662"
-    assert compute_structure_hash(live) == "45594a03753490489b2090641a17416f83556dcd0ac4bb5cdf0cedb323f97a13"
+    # A fixed tree, so that growing the live one does not fail this test.
+    plain = SoulTree(
+        version=2, name="v2-sample", roots=["mental"],
+        nodes=[SoulNode(id="mental/design", name="Design", category="mental", parent=None, description="Product design",
+                        outcome="Design better interfaces", includes=["ui design"], excludes=["backend"],
+                        examples=["design a dashboard"])],
+    )
+    assert compute_content_hash(plain) == "9a1105fd812765879ad0074e096f862880331aae0052fc2815a0a79056891827"
+    assert compute_structure_hash(plain) == "733738a8dc29aa71c41ebfd94e563ff051210465d5bf36e91bb8b2254b9024e7"
 
     # v3 tree with typed facets across all 5 canonical keys validates and round-trips.
     v3_tree = SoulTree(

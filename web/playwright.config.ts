@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BRIDGE_PORT, PREVIEW_PORT } from "./e2e/ports";
 
 // End-to-end: the built app against a throwaway bridge and database (e2e/global-setup.ts), on all
 // three engines. The bridge serves the app at /app/; `vite preview` serves the same build on a second
@@ -14,14 +13,7 @@ export default defineConfig({
   workers: 3,
   reporter: [["list"]],
   use: {
-    baseURL: `http://127.0.0.1:${BRIDGE_PORT}`,
     trace: "retain-on-failure",
-  },
-  webServer: {
-    command: `npx vite preview --host 127.0.0.1 --port ${PREVIEW_PORT} --strictPort`,
-    url: `http://127.0.0.1:${PREVIEW_PORT}/`,
-    reuseExistingServer: false,
-    stdout: "ignore",
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
