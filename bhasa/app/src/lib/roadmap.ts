@@ -156,7 +156,7 @@ export interface LanguageBundle {
   fsrs_summary?: Record<string, FsrsModalitySummary[]>;
 }
 
-export type ItemProgressState = "stabilized" | "due" | "learning" | "new";
+export type ItemProgressState = "stabilized" | "learned" | "due" | "learning" | "new";
 
 export interface RoadmapUnitItem {
   item: PackItem;
@@ -175,6 +175,7 @@ export interface RoadmapUnitView {
   items: RoadmapUnitItem[];
   totalCount: number;
   stabilizedCount: number;
+  learnedCount: number;
   learningCount: number;
   dueCount: number;
   pct: number;
@@ -193,6 +194,7 @@ export interface RoadmapStageView {
   units: RoadmapUnitView[];
   totalCount: number;
   stabilizedCount: number;
+  learnedCount: number;
   learningCount: number;
   dueCount: number;
   pct: number;
@@ -203,6 +205,7 @@ export interface LanguageRoadmapView {
   stages: RoadmapStageView[];
   totalCount: number;
   stabilizedCount: number;
+  learnedCount: number;
   learningCount: number;
   dueCount: number;
   pct: number;
@@ -294,7 +297,9 @@ export function itemProgressState(
   const started = rows.filter((r) => r.state !== "new" || r.reps > 0);
   if (!started.length) return "new";
   const isDue = started.some((r) => r.due_at && Date.parse(r.due_at) <= nowMs);
-  return isDue ? "due" : "learning";
+  if (isDue) return "due";
+  const isReviewed = started.some((r) => r.state === "review");
+  return isReviewed ? "learned" : "learning";
 }
 
 function synthesizeStages(bundle: LanguageBundle): ManifestRoadmapStage[] {
@@ -427,11 +432,14 @@ export function buildLanguageRoadmap(bundle: LanguageBundle, nowMs = Date.now())
 
         const totalCount = unitItems.length;
         const stabilizedCount = unitItems.filter((u) => u.state === "stabilized").length;
+        const learnedCount = unitItems.filter(
+          (u) => u.state === "stabilized" || u.state === "learned",
+        ).length;
         const dueCount = unitItems.filter((u) => u.state === "due").length;
         const learningCount = unitItems.filter((u) => u.state === "learning").length;
-        const pct = totalCount ? Math.round((100 * stabilizedCount) / totalCount) : 0;
+        const pct = totalCount ? Math.round((100 * learnedCount) / totalCount) : 0;
 
-        const isDone = totalCount > 0 && stabilizedCount === totalCount && dueCount === 0;
+        const isDone = totalCount > 0 && learnedCount === totalCount && dueCount === 0;
         let status: RoadmapUnitView["status"] = "upcoming";
         if (isDone) {
           status = "completed";
@@ -468,6 +476,7 @@ export function buildLanguageRoadmap(bundle: LanguageBundle, nowMs = Date.now())
           items: unitItems,
           totalCount,
           stabilizedCount,
+          learnedCount,
           learningCount,
           dueCount,
           pct,
@@ -485,6 +494,7 @@ export function buildLanguageRoadmap(bundle: LanguageBundle, nowMs = Date.now())
 
       const stageTotal = units.reduce((acc, u) => acc + u.totalCount, 0);
       const stageStabilized = units.reduce((acc, u) => acc + u.stabilizedCount, 0);
+      const stageLearned = units.reduce((acc, u) => acc + u.learnedCount, 0);
       const stageLearning = units.reduce((acc, u) => acc + u.learningCount, 0);
       const stageDue = units.reduce((acc, u) => acc + u.dueCount, 0);
 
@@ -496,9 +506,10 @@ export function buildLanguageRoadmap(bundle: LanguageBundle, nowMs = Date.now())
         units,
         totalCount: stageTotal,
         stabilizedCount: stageStabilized,
+        learnedCount: stageLearned,
         learningCount: stageLearning,
         dueCount: stageDue,
-        pct: stageTotal ? Math.round((100 * stageStabilized) / stageTotal) : 0,
+        pct: stageTotal ? Math.round((100 * stageLearned) / stageTotal) : 0,
       };
     })
     .filter((s) => s.units.length > 0);
@@ -510,6 +521,7 @@ export function buildLanguageRoadmap(bundle: LanguageBundle, nowMs = Date.now())
   const allStates = bundle.items.map((item) => itemProgressState(item.item_id, knownSet, fsrsSummary, nowMs));
   const totalCount = bundle.items.length;
   const stabilizedCount = allStates.filter((s) => s === "stabilized").length;
+  const learnedCount = allStates.filter((s) => s === "stabilized" || s === "learned").length;
   const dueCount = allStates.filter((s) => s === "due").length;
   const learningCount = allStates.filter((s) => s === "learning").length;
 
@@ -518,9 +530,10 @@ export function buildLanguageRoadmap(bundle: LanguageBundle, nowMs = Date.now())
     stages,
     totalCount,
     stabilizedCount,
+    learnedCount,
     learningCount,
     dueCount,
-    pct: totalCount ? Math.round((100 * stabilizedCount) / totalCount) : 0,
+    pct: totalCount ? Math.round((100 * learnedCount) / totalCount) : 0,
     nextUnit,
   };
 }

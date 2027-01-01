@@ -62,22 +62,21 @@ export function question(d?: Drill) {
 export async function getLesson(
   conn: HostConnection,
   pack: string,
-  options?: { itemIds?: string[]; level?: string; limit?: number },
+  options?: { itemIds?: string[]; level?: string; limit?: number; practiceAgain?: boolean },
 ) {
-  // The host ranks all modalities together. Keep due and pinned work ahead of new cards.
+  // Scope lesson drills to modality=practice so writing FSRS rows never hide reading/recall cards.
   const levelQuery = options?.level ? `&level=${encodeURIComponent(options.level)}` : "";
   const { queue } = await callAuthed<{ queue: Drill[] }>(
     conn,
     "GET",
-    `/api/bhasa/drill?pack=${encodeURIComponent(pack)}${levelQuery}&limit=50&max_new=50`,
+    `/api/bhasa/drill?pack=${encodeURIComponent(pack)}&modality=practice${levelQuery}&limit=50&max_new=50`,
   );
   const allowed = options?.itemIds?.length ? new Set(options.itemIds) : null;
   const playable = queue.filter((d) => (!allowed || allowed.has(d.item_id)) && Boolean(question(d)?.text));
-  if (playable.length || !allowed) {
+  if (playable.length || !allowed || !options?.practiceAgain) {
     return playable.slice(0, options?.limit ?? (allowed ? 8 : 5));
   }
-  // When a learner explicitly opens a roadmap unit whose cards are already scheduled in the future,
-  // still let them practice that unit on demand using the pack's items.
+  // Only re-serve future-scheduled unit cards when the learner explicitly chooses to practice again.
   const bundle = await callAuthed<{
     items: { item_id: string; kind: string; payload: Drill["item"]["payload"] }[];
   }>(conn, "GET", `/api/bhasa/packs/${encodeURIComponent(pack)}`);

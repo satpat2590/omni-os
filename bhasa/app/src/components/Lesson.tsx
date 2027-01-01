@@ -33,6 +33,11 @@ export interface LessonUnitScope {
   level?: string;
 }
 
+export interface LessonNextStep {
+  label: string;
+  onContinue: () => void;
+}
+
 export function Lesson({
   conn,
   pack,
@@ -40,6 +45,9 @@ export function Lesson({
   backup,
   unit,
   autoStart = false,
+  practiceAgain = false,
+  nextStep,
+  onBackToRoadmap,
   linkedTaskId,
   linkedTaskTitle,
   hideTaskPicker = false,
@@ -50,6 +58,9 @@ export function Lesson({
   backup?: { scope: string; hash: string };
   unit?: LessonUnitScope;
   autoStart?: boolean;
+  practiceAgain?: boolean;
+  nextStep?: LessonNextStep;
+  onBackToRoadmap?: () => void;
   linkedTaskId?: number;
   linkedTaskTitle?: string;
   hideTaskPicker?: boolean;
@@ -105,39 +116,49 @@ export function Lesson({
     [draft?.body, key, receipt],
   );
 
-  const start = useCallback(async () => {
-    setBusy(true);
-    setError("");
-    setEmpty(false);
-    setCheckedIn(false);
-    try {
-      const cards = await getLesson(
-        conn,
-        pack,
-        unit ? { itemIds: unit.itemIds, level: unit.level, limit: 8 } : undefined,
-      );
-      setReceipt(undefined);
-      if (!cards.length) {
-        remember(null);
-        setEmpty(true);
-        return;
+  const start = useCallback(
+    async (overridePracticeAgain?: boolean) => {
+      setBusy(true);
+      setError("");
+      setEmpty(false);
+      setCheckedIn(false);
+      try {
+        const cards = await getLesson(
+          conn,
+          pack,
+          unit
+            ? {
+                itemIds: unit.itemIds,
+                level: unit.level,
+                limit: 8,
+                practiceAgain: overridePracticeAgain ?? practiceAgain,
+              }
+            : undefined,
+        );
+        setReceipt(undefined);
+        if (!cards.length) {
+          remember(null);
+          setEmpty(true);
+          return;
+        }
+        remember({
+          cards,
+          body: {
+            session_id: sessionId(),
+            dharma_task_id: effectiveTask,
+            pack_id: pack,
+            modality: "practice",
+            attempts: [],
+          },
+        });
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setBusy(false);
       }
-      remember({
-        cards,
-        body: {
-          session_id: sessionId(),
-          dharma_task_id: effectiveTask,
-          pack_id: pack,
-          modality: "practice",
-          attempts: [],
-        },
-      });
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }, [conn, effectiveTask, pack, remember, unit]);
+    },
+    [conn, effectiveTask, pack, practiceAgain, remember, unit],
+  );
 
   useEffect(() => {
     if (autoStart && !autoStartedRef.current && !draft && conn.permissions.includes("confirm")) {
@@ -340,9 +361,50 @@ export function Lesson({
         <TaskPicker conn={conn} pack={pack} value={localTask} choose={setLocalTask} />
       )}
       {(!draft || receipt) && (
-        <button type="button" disabled={busy} className="bhasa-btn-primary" onClick={() => void start()}>
-          {busy ? "Loading…" : receipt ? "Next lesson" : empty ? "Check again" : "Start lesson"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {unit && nextStep && (receipt || empty) ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                className="bhasa-btn-primary"
+                onClick={nextStep.onContinue}
+              >
+                {nextStep.label}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className="bhasa-btn-ghost"
+                onClick={() => void start(true)}
+              >
+                {busy ? "Loading…" : "Practice unit again"}
+              </button>
+              {onBackToRoadmap && (
+                <button type="button" disabled={busy} className="bhasa-btn-ghost" onClick={onBackToRoadmap}>
+                  Back to roadmap
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              className="bhasa-btn-primary"
+              onClick={() => void start(false)}
+            >
+              {busy
+                ? "Loading…"
+                : receipt
+                  ? unit
+                    ? "Continue unit"
+                    : "Next lesson"
+                  : empty
+                    ? "Check again"
+                    : "Start lesson"}
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

@@ -198,6 +198,39 @@ def test_cli_packs_validate_sync_drill_and_diagnose(bhasa_dsn, no_machine_env):
     profile = json.loads(diag.stdout)
     assert profile["pack_id"] == "ja"
     assert "known_item_ids" in profile
+    assert "learned_item_ids" in profile
     assert "exam_readiness_hint" in profile
     assert len(profile["active_pins"]) == 1
     assert profile["active_pins"][0]["target_id"] == "kanji.matsu"
+
+
+def test_day1_learned_progress_and_modality_isolation(conn):
+    packs.sync_packs_dir(conn)
+    now = datetime(2027, 1, 1, 12, 0, tzinfo=timezone.utc)
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            insert into bhasa.fsrs_state
+                (owner_id, pack_id, item_id, modality, stability, difficulty, reps, lapses, state, last_review_at, due_at)
+            values
+                ('default', 'ja', 'hira.a', 'writing', 3.17, 5.0, 1, 0, 'review', %s, %s),
+                ('default', 'ja', 'hira.i', 'practice', 3.17, 5.0, 1, 0, 'review', %s, %s)
+            """,
+            (now, now + timedelta(days=3), now, now + timedelta(days=3)),
+        )
+
+    profile = diagnostics.build_error_profile(conn, owner_id="default", pack_id="ja", now=now)
+    assert profile["known_item_ids"] == []
+    assert profile["learned_item_ids"] == ["hira.a", "hira.i"]
+    n5 = next(h for h in profile["exam_readiness_hint"] if h["level"] == "n5")
+    assert n5["stable_items"] == 0
+    assert n5["learned_items"] == 2
+    assert n5["ready_for_atma_exam"] is False
+
+    # Writing review on hira.a must not hide hira.a from modality='practice' drill queue.
+    q = diagnostics.build_drill_queue_from_db(
+        conn, pack_id="ja", owner_id="default", modality="practice", level="n5", limit=50, max_new=50, now=now
+    )
+    queued_ids = {entry["item_id"] for entry in q["queue"]}
+    assert "hira.a" in queued_ids
+    assert "hira.i" not in queued_ids
