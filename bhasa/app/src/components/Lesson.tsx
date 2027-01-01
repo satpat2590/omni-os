@@ -2,6 +2,7 @@ import { CheckCircle2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OfflineError } from "../lib/api";
 import {
+  checkCardLocally,
   type Drill,
   getLesson,
   question,
@@ -87,22 +88,38 @@ export function Lesson({
   const [hint, setHint] = useState(false);
   const [teachCards, setTeachCards] = useState<Drill[]>([]);
   const [teachIndex, setTeachIndex] = useState(0);
+  const [feedback, setFeedback] = useState<{
+    cardIndex: number;
+    verifiable: boolean;
+    correct: boolean;
+    expected: string;
+    response: string;
+  } | null>(null);
+  const [cardResults, setCardResults] = useState<("correct" | "review" | "recorded")[]>([]);
   const composing = useRef(false);
   const autoStartedRef = useRef(false);
   const index = draft?.body.attempts.length ?? 0;
-  const card = draft?.cards[index];
+  const displayIndex = feedback ? feedback.cardIndex : index;
+  const card = draft?.cards[displayIndex];
   const prompt = card && question(card);
   const input = useRef<HTMLInputElement>(null);
+  const continueBtn = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (card) input.current?.focus();
-  }, [card]);
+    if (feedback) {
+      continueBtn.current?.focus();
+    } else if (card) {
+      input.current?.focus();
+    }
+  }, [card, feedback]);
 
   const remember = useCallback(
     (value: Draft | null, expected = receipt ? null : (draft?.body ?? null)) => {
       const current = restore(key);
       if (JSON.stringify(current?.body ?? null) !== JSON.stringify(expected)) {
         setReceipt(undefined);
+        setFeedback(null);
+        setCardResults([]);
         setDraft(current);
         setError("Lesson changed in another tab. Check the current question before answering.");
         return false;
@@ -139,6 +156,8 @@ export function Lesson({
             : undefined,
         );
         setReceipt(undefined);
+        setFeedback(null);
+        setCardResults([]);
         if (!cards.length) {
           remember(null);
           setTeachCards([]);
@@ -231,7 +250,8 @@ export function Lesson({
   }
 
   function answer(response: string) {
-    if (!draft || !card || busy || !response) return;
+    if (!draft || !card || busy || !response || feedback) return;
+    const check = checkCardLocally(card, response);
     const attempt = {
       item_id: card.item_id,
       response,
@@ -245,7 +265,27 @@ export function Lesson({
     };
     if (!remember({ ...draft, body })) return;
     setHint(false);
-    if (body.attempts.length === draft.cards.length) void save(body);
+    setCardResults((prev) => {
+      const nextResults = [...prev];
+      nextResults[index] = check.verifiable ? (check.correct ? "correct" : "review") : "recorded";
+      return nextResults;
+    });
+    setFeedback({
+      cardIndex: index,
+      verifiable: check.verifiable,
+      correct: check.correct,
+      expected: check.expected,
+      response,
+    });
+  }
+
+  function advanceFromFeedback() {
+    if (!draft || !feedback) return;
+    const body = draft.body;
+    setFeedback(null);
+    if (body.attempts.length === draft.cards.length) {
+      void save(body);
+    }
   }
   const next = receipt?.results
     .map((r) => r.due_at)
@@ -254,7 +294,9 @@ export function Lesson({
   const headingLabel = unit ? unit.title : "Quick lesson";
 
   const activeTeachCard =
-    draft && !receipt && index === 0 && teachIndex < teachCards.length ? teachCards[teachIndex] : undefined;
+    draft && !receipt && !feedback && index === 0 && teachIndex < teachCards.length
+      ? teachCards[teachIndex]
+      : undefined;
 
   return (
     <section className="bhasa-card space-y-4 p-6" aria-label="Practice">
@@ -264,7 +306,7 @@ export function Lesson({
           {activeTeachCard
             ? `Meet new item · ${teachIndex + 1} of ${teachCards.length}`
             : card && draft
-              ? `${index + 1} of ${draft.cards.length} · ${card.reason}`
+              ? `${displayIndex + 1} of ${draft.cards.length} · ${card.reason}`
               : headingLabel}
         </h2>
         {linkedTaskTitle && (
@@ -273,6 +315,36 @@ export function Lesson({
           </span>
         )}
       </div>
+      {draft && !receipt && !activeTeachCard && draft.cards.length > 0 && (
+        <div
+          className="flex gap-1.5"
+          role="progressbar"
+          aria-label="Lesson progress"
+          aria-valuenow={draft.body.attempts.length}
+          aria-valuemin={0}
+          aria-valuemax={draft.cards.length}
+        >
+          {draft.cards.map((c, i) => {
+            const state = cardResults[i];
+            const isActive = i === displayIndex;
+            const bg =
+              state === "correct" || state === "recorded"
+                ? "var(--lime)"
+                : state === "review"
+                  ? "var(--accent-amber)"
+                  : isActive
+                    ? "rgba(159, 232, 112, 0.45)"
+                    : "rgba(255, 255, 255, 0.12)";
+            return (
+              <span
+                key={`${c.item_id}:${c.drill_preview?.form_id ?? c.kind}`}
+                className="h-1.5 flex-1 rounded-full transition-colors"
+                style={{ background: bg }}
+              />
+            );
+          })}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {activeTeachCard ? (
         (() => {
@@ -398,65 +470,108 @@ export function Lesson({
           )}
         </div>
       ) : draft && prompt && card ? (
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (composing.current) return;
-            const field = e.currentTarget.elements.namedItem("answer") as HTMLInputElement;
-            if (!field.value.trim()) return;
-            answer(field.value.trim());
-            field.value = "";
-            field.focus();
-          }}
-        >
-          <label className="block space-y-2">
-            <span className="block text-sm">{prompt.title}</span>
-            <span className="flex flex-wrap items-center gap-2">
-              <span aria-live="polite" className="text-2xl" lang={pack}>
-                {prompt.text}
+        feedback ? (
+          <div
+            className="space-y-4 rounded-xl border p-4"
+            role="status"
+            style={{
+              background: "var(--surface-2)",
+              borderColor: !feedback.verifiable || feedback.correct ? "var(--lime)" : "var(--accent-amber)",
+            }}
+          >
+            <div className="space-y-1">
+              <p className="text-xs font-mono" style={{ color: "var(--ink-muted)" }}>
+                {prompt.title} · <span lang={pack}>{prompt.text}</span>
+              </p>
+              <p
+                className="text-base font-semibold"
+                style={{
+                  color: !feedback.verifiable || feedback.correct ? "var(--lime)" : "var(--accent-amber)",
+                }}
+              >
+                {!feedback.verifiable
+                  ? `✓ Recorded · ${feedback.response}`
+                  : feedback.correct
+                    ? `✓ Correct · ${feedback.response}`
+                    : `Review · Expected: ${feedback.expected}`}
+              </p>
+              {feedback.verifiable && !feedback.correct && (
+                <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+                  Your answer: {feedback.response}
+                </p>
+              )}
+            </div>
+            <button
+              ref={continueBtn}
+              type="button"
+              className="bhasa-btn-primary"
+              onClick={advanceFromFeedback}
+            >
+              {draft.body.attempts.length === draft.cards.length ? "Finish & save →" : "Continue →"}
+            </button>
+          </div>
+        ) : (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (composing.current) return;
+              const field = e.currentTarget.elements.namedItem("answer") as HTMLInputElement;
+              if (!field.value.trim()) return;
+              answer(field.value.trim());
+              field.value = "";
+              field.focus();
+            }}
+          >
+            <label className="block space-y-2">
+              <span className="block text-sm">{prompt.title}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <span aria-live="polite" className="text-2xl" lang={pack}>
+                  {prompt.text}
+                </span>
+                {prompt.text && hasLocalVoiceForLocale(pack) && (
+                  <button
+                    type="button"
+                    aria-label="Speak prompt"
+                    className="bhasa-btn-ghost px-2 py-1 text-xs"
+                    onClick={() => speakLocalText(String(prompt.text), pack)}
+                  >
+                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </span>
-              {prompt.text && hasLocalVoiceForLocale(pack) && (
-                <button
-                  type="button"
-                  aria-label="Speak prompt"
-                  className="bhasa-btn-ghost px-2 py-1 text-xs"
-                  onClick={() => speakLocalText(String(prompt.text), pack)}
-                >
-                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <input
+                ref={input}
+                name="answer"
+                required
+                maxLength={500}
+                className="bhasa-input"
+                autoComplete="off"
+                onCompositionStart={() => {
+                  composing.current = true;
+                }}
+                onCompositionEnd={() => {
+                  composing.current = false;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229))
+                    e.preventDefault();
+                }}
+              />
+            </label>
+            {hint && <p role="status">{prompt.hint}</p>}
+            <div className="flex gap-3">
+              <button className="bhasa-btn-primary" type="submit">
+                {index + 1 === draft.cards.length ? "Check & finish" : "Check"}
+              </button>
+              {prompt.hint && !hint && (
+                <button className="bhasa-btn-ghost" type="button" onClick={() => setHint(true)}>
+                  Hint
                 </button>
               )}
-            </span>
-            <input
-              ref={input}
-              name="answer"
-              required
-              maxLength={500}
-              className="bhasa-input"
-              autoComplete="off"
-              onCompositionStart={() => {
-                composing.current = true;
-              }}
-              onCompositionEnd={() => {
-                composing.current = false;
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault();
-              }}
-            />
-          </label>
-          {hint && <p role="status">{prompt.hint}</p>}
-          <div className="flex gap-3">
-            <button className="bhasa-btn-primary" type="submit">
-              {index + 1 === draft.cards.length ? "Save lesson" : "Next"}
-            </button>
-            {prompt.hint && !hint && (
-              <button className="bhasa-btn-ghost" type="button" onClick={() => setHint(true)}>
-                Hint
-              </button>
-            )}
-          </div>
-        </form>
+            </div>
+          </form>
+        )
       ) : draft ? (
         <button
           type="button"
