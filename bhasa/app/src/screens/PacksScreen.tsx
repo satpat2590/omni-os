@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, ChevronRight, Compass, Link2, WifiOff } from "lucide-react";
-import { readStoredDharmaTaskId } from "../components/StudyContext";
+import { resolveDharmaTaskForPack } from "../components/StudyContext";
 import { describeLanguage, formatLevelBadge } from "../lib/roadmap";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
@@ -157,8 +157,8 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
             const learnedItems = hints.reduce((acc, h) => acc + (h.learned_items ?? h.stable_items), 0);
             const overallPct = Math.min(100, Math.round((100 * learnedItems) / totalItems));
             const activeStage = hints.find((h) => !h.ready_for_atma_exam) ?? hints[hints.length - 1] ?? null;
-            const linkedTaskId = session.connection
-              ? readStoredDharmaTaskId(session.connection, pack.pack_id)
+            const linkedTask = session.connection
+              ? resolveDharmaTaskForPack(session.connection, pack.pack_id, session.dharmaTasks)
               : undefined;
 
             return (
@@ -184,13 +184,13 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
                               {lang.nativeName}
                             </span>
                           )}
-                          {linkedTaskId && (
+                          {linkedTask && (
                             <span
                               className="inline-flex items-center gap-1 font-mono text-xs"
                               style={{ color: "var(--lime)" }}
                             >
                               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                              Dharma linked
+                              {linkedTask.title}
                             </span>
                           )}
                         </div>

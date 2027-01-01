@@ -1,4 +1,12 @@
-import { ApiError, type BhasaErrorProfile, type BhasaPackSummary, bhasaApi, OfflineError } from "./api";
+import type { DharmaTask } from "../components/StudyContext";
+import {
+  ApiError,
+  type BhasaErrorProfile,
+  type BhasaPackSummary,
+  bhasaApi,
+  callAuthed,
+  OfflineError,
+} from "./api";
 import {
   deleteDesktopSecret,
   getLauncherHost,
@@ -19,6 +27,7 @@ export interface SessionState {
   connection: HostConnection | null;
   packs: BhasaPackSummary[];
   diagnostics: BhasaErrorProfile | null;
+  dharmaTasks: DharmaTask[];
   error: string | null;
   cachedAt: string | null;
 }
@@ -71,10 +80,12 @@ export async function loadSessionState(): Promise<SessionState> {
   const scope = JSON.stringify([connection?.bridge, connection?.connectionId]);
   const PACKS_CACHE_KEY = `packs:${scope}`;
   const DIAG_CACHE_KEY = `diagnostics:${scope}`;
+  const TASKS_CACHE_KEY = `dharma-tasks:${scope}`;
   const CACHED_AT_KEY = `cached:${scope}`;
-  const [cachedPacks, cachedDiag, cachedAt] = await Promise.all([
+  const [cachedPacks, cachedDiag, cachedTasks, cachedAt] = await Promise.all([
     bhasaKv.get<BhasaPackSummary[]>(PACKS_CACHE_KEY),
     bhasaKv.get<BhasaErrorProfile>(DIAG_CACHE_KEY),
+    bhasaKv.get<DharmaTask[]>(TASKS_CACHE_KEY),
     bhasaKv.get<string>(CACHED_AT_KEY),
   ]);
 
@@ -88,20 +99,25 @@ export async function loadSessionState(): Promise<SessionState> {
       connection: null,
       packs: cachedPacks ?? [],
       diagnostics: cachedDiag ?? null,
+      dharmaTasks: cachedTasks ?? [],
       error: launcher.error,
       cachedAt: cachedAt ?? null,
     };
   }
 
   try {
-    const [packs, diagnostics] = await Promise.all([
+    const [packs, diagnostics, dharmaTasks] = await Promise.all([
       bhasaApi.listPacks(connection),
       bhasaApi.getDiagnostics(connection).catch(() => null),
+      callAuthed<unknown>(connection, "GET", "/api/tasks")
+        .then((res) => (Array.isArray(res) ? (res as DharmaTask[]) : []))
+        .catch(() => cachedTasks ?? []),
     ]);
     const nowIso = new Date().toISOString();
     await Promise.all([
       bhasaKv.set(PACKS_CACHE_KEY, packs),
       diagnostics ? bhasaKv.set(DIAG_CACHE_KEY, diagnostics) : Promise.resolve(),
+      bhasaKv.set(TASKS_CACHE_KEY, dharmaTasks),
       bhasaKv.set(CACHED_AT_KEY, nowIso),
     ]);
     return {
@@ -113,6 +129,7 @@ export async function loadSessionState(): Promise<SessionState> {
       connection,
       packs,
       diagnostics,
+      dharmaTasks,
       error: null,
       cachedAt: nowIso,
     };
@@ -127,12 +144,15 @@ export async function loadSessionState(): Promise<SessionState> {
         connection,
         packs: cachedPacks ?? [],
         diagnostics: cachedDiag ?? null,
+        dharmaTasks: cachedTasks ?? [],
         error: "Host unreachable. Showing locally cached packs.",
         cachedAt: cachedAt ?? null,
       };
     }
     if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-      await Promise.all([PACKS_CACHE_KEY, DIAG_CACHE_KEY, CACHED_AT_KEY].map((key) => bhasaKv.delete(key)));
+      await Promise.all(
+        [PACKS_CACHE_KEY, DIAG_CACHE_KEY, TASKS_CACHE_KEY, CACHED_AT_KEY].map((key) => bhasaKv.delete(key)),
+      );
       return {
         phase: "unconfigured",
         mounted,
@@ -142,6 +162,7 @@ export async function loadSessionState(): Promise<SessionState> {
         connection: null,
         packs: [],
         diagnostics: null,
+        dharmaTasks: [],
         error: "Your host session expired. Sign in or pair again.",
         cachedAt: cachedAt ?? null,
       };
@@ -155,6 +176,7 @@ export async function loadSessionState(): Promise<SessionState> {
       connection,
       packs: cachedPacks ?? [],
       diagnostics: cachedDiag ?? null,
+      dharmaTasks: cachedTasks ?? [],
       error: err instanceof Error ? err.message : "Could not load Bhasa packs from host.",
       cachedAt: cachedAt ?? null,
     };
