@@ -23,7 +23,11 @@ concurrency:
 # the two -changes gates and bhasa-app) always stay hosted: they take seconds there and would
 # only queue behind the long jobs on a small self-hosted pool.
 #
-#   OMNI_CI_RUNNER_LINUX  atma-api shards, tests, web. JSON labels, e.g. ["self-hosted","linux","x64","omni-ci"]
+#   OMNI_CI_RUNNER_ATMA   atma-api shards; any OS that can start Postgres, so Linux and macOS
+#                         runners share the matrix. JSON labels, e.g. ["self-hosted","omni-ci"]
+#                         default ["ubuntu-latest"]
+#   OMNI_CI_RUNNER_LINUX  tests, web (they use a Postgres service container, Linux only).
+#                         JSON labels, e.g. ["self-hosted","linux","x64","omni-ci"]
 #                         default ["ubuntu-latest"]
 #   OMNI_CI_RUNNER_MACOS  raga-desktop. JSON labels, e.g. ["self-hosted","macOS","ARM64","omni-ci"]
 #                         default ["macos-latest"]
@@ -35,25 +39,17 @@ concurrency:
 jobs:
   # The Atma API suite is the long pole of the gate, so it runs as four shards dealt over the
   # test files; `loadfile` keeps one file on one worker. `tests` needs this job, so the required
-  # `tests` check still covers every shard.
+  # `tests` check still covers every shard. It uses no service container, so a macOS runner can
+  # take a shard beside the Linux ones: a step starts Postgres itself (docker on Linux, Homebrew
+  # postgresql@16 on macOS) on a port that is free on that machine.
   atma-api:
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_ATMA || '["ubuntu-latest"]') }}
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: ci-only-password
-        ports: ["5432"]  # random free host port: two jobs on one self-hosted machine do not collide
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      PGPASSWORD: ci-only-password
       PYTHON_DOTENV_DISABLED: "1"
       # One thread per test process. xdist workers already fill the machine, and OpenMP's default
       # (one thread per core, per process) made test_classifier_runtime_training burn 706 s of CPU
@@ -64,8 +60,30 @@ jobs:
       NUMEXPR_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Point the tests at this job's Postgres
-        run: echo "ATMA_TEST_SERVER_URL=postgresql://postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
+      - name: Start Postgres
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            export LC_ALL=en_US.UTF-8
+            pgb=/opt/homebrew/opt/postgresql@16/bin
+            data="$RUNNER_TEMP/pgdata"
+            rm -rf "$data"
+            "$pgb/initdb" -D "$data" -U postgres --auth=trust -E UTF8 >/dev/null
+            port=$(( 54000 + RANDOM % 1000 ))
+            "$pgb/pg_ctl" -D "$data" -w -l "$RUNNER_TEMP/postgres.log" \
+              -o "-p $port -k $RUNNER_TEMP -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" start
+            url="postgresql://postgres@127.0.0.1:$port/postgres"
+          else
+            name="ci-pg-$(date +%s)-$RANDOM"
+            docker run -d --name "$name" -e POSTGRES_PASSWORD=ci-only-password -p 127.0.0.1::5432 postgres:16 >/dev/null
+            for _ in $(seq 1 60); do docker exec "$name" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
+            port=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://')
+            url="postgresql://postgres@127.0.0.1:$port/postgres"
+            echo "PG_CONTAINER=$name" >> "$GITHUB_ENV"
+            echo "PGPASSWORD=ci-only-password" >> "$GITHUB_ENV"
+          fi
+          echo "ATMA_TEST_SERVER_URL=$url" >> "$GITHUB_ENV"
+          echo "postgres at $url"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
@@ -92,6 +110,14 @@ jobs:
           done
           echo "shard $SHARD_INDEX: ${#mine[@]} of ${#files[@]} test files"
           .venv/bin/python -m pytest -q -n "${{ vars.OMNI_CI_PYTEST_WORKERS || 'auto' }}" --dist loadfile --durations=10 "${mine[@]}"
+      - name: Stop Postgres
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            /opt/homebrew/opt/postgresql@16/bin/pg_ctl -D "$RUNNER_TEMP/pgdata" -m immediate stop >/dev/null 2>&1 || true
+          elif [ -n "${PG_CONTAINER:-}" ]; then
+            docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+          fi
 
   tests:
     needs: atma-api

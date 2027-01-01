@@ -94,7 +94,7 @@ agent.
 | `.opencode/` | `omni-dev` builder and read-only `omni-reviewer` |
 | `.claude/agents/omni-reviewer.md` | Same reviewer for Claude Code |
 | `scripts/omni-dev` | Starts a harness with its board identity. Refuses `$OMNI_ROOT` and does not load machine secrets. |
-| `scripts/omni-dispatch` | Delegates cards. Run with `--execute`. Pi auto-approve is `--execute --approve`. |
+| `scripts/omni-dispatch` | Delegates cards. Run with `--execute`. Pi project trust for this run is `--execute --approve`. |
 | `scripts/install_hooks.py` | `pre-commit`, `commit-msg`, `pre-push` |
 | `scripts/review_gate.py` | `auto` vs `human` review tier |
 
@@ -149,9 +149,15 @@ would only queue behind the long jobs on a small self-hosted pool.
 
 | variable | value | unset means |
 |---|---|---|
-| `OMNI_CI_RUNNER_LINUX` | JSON labels, e.g. `["self-hosted","linux","x64","omni-ci"]` | `["ubuntu-latest"]` |
+| `OMNI_CI_RUNNER_ATMA` | JSON labels, e.g. `["self-hosted","omni-ci"]` — Linux and macOS runners both take shards | `["ubuntu-latest"]` |
+| `OMNI_CI_RUNNER_LINUX` | JSON labels, e.g. `["self-hosted","linux","x64","omni-ci"]` — `tests` and `web` need a Postgres service container, so Linux only | `["ubuntu-latest"]` |
 | `OMNI_CI_RUNNER_MACOS` | JSON labels, e.g. `["self-hosted","macOS","ARM64","omni-ci"]` | `["macos-latest"]` |
 | `OMNI_CI_PYTEST_WORKERS` | xdist workers per `atma-api` shard, e.g. `4` | `auto` |
+
+`atma-api` starts its own Postgres so that both operating systems can run it: docker `postgres:16`
+on Linux, Homebrew's `postgresql@16` on macOS (`initdb` into the runner temp directory, a free
+port, stopped at the end of the job). Give a macOS runner a label that matches `OMNI_CI_RUNNER_ATMA`
+as well as `OMNI_CI_RUNNER_MACOS` and it takes shards between `raga-desktop` runs.
 
 A pull request whose head branch is in another repository always runs on the hosted default,
 whatever the variables say.
