@@ -55,6 +55,13 @@ jobs:
     env:
       PGPASSWORD: ci-only-password
       PYTHON_DOTENV_DISABLED: "1"
+      # One thread per test process. xdist workers already fill the machine, and OpenMP's default
+      # (one thread per core, per process) made test_classifier_runtime_training burn 706 s of CPU
+      # for 29 s of work on a 16-core runner.
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Point the tests at this job's Postgres
@@ -102,6 +109,13 @@ jobs:
     env:
       PGPASSWORD: ci-only-password
       PYTHON_DOTENV_DISABLED: "1"
+      # One thread per test process. xdist workers already fill the machine, and OpenMP's default
+      # (one thread per core, per process) made test_classifier_runtime_training burn 706 s of CPU
+      # for 29 s of work on a 16-core runner.
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Point the tests at this job's Postgres
@@ -173,6 +187,13 @@ jobs:
     env:
       PGPASSWORD: ci-only-password
       PYTHON_DOTENV_DISABLED: "1"
+      # One thread per test process. xdist workers already fill the machine, and OpenMP's default
+      # (one thread per core, per process) made test_classifier_runtime_training burn 706 s of CPU
+      # for 29 s of work on a 16-core runner.
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
     defaults:
       run:
         working-directory: web
