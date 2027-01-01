@@ -548,3 +548,57 @@ async def test_two_devices_review_same_new_card_and_mine_once(bridge, clean_db, 
     finally:
         routes.bhasa_env_var.reset(context)
         verification.close()
+
+
+@pytest.mark.asyncio
+async def test_passage_comprehension_question_grading(bridge, clean_db, bhasa_dsn, tmp_path):
+    """Passage comprehension questions grade against payload.questions[index].accepted."""
+    _, token = connections.issue("reader-owner", ["read", "manage", "confirm"])
+    env = _isolated_env(tmp_path, BHASA_DATABASE_URL=bhasa_dsn)
+    verification = psycopg2.connect(bhasa_dsn)
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=bridge.http_app(bridge.build_server(), env)),
+            base_url=BASE,
+        ) as client:
+            sync = await client.post("/api/bhasa/packs/sync", headers=_auth(token), json={"pack_id": "ja"})
+            assert sync.status_code == 200, sync.text
+
+            resp = await client.post(
+                "/api/bhasa/sessions",
+                headers=_auth(token),
+                json={
+                    "session_id": "test-bhasa-reading-1",
+                    "pack_id": "ja",
+                    "modality": "reading",
+                    "attempts": [
+                        {"item_id": "passage.asagohan", "form_id": "0", "response": "water"},
+                        {"item_id": "passage.asagohan", "form_id": "1", "response": "library"},
+                    ],
+                },
+            )
+            assert resp.status_code == 201, resp.text
+            data = resp.json()
+            assert data["modality"] == "reading"
+            assert data["item_count"] == 2
+            assert data["correct_count"] == 1
+            assert data["results"][0]["correct"] is True
+            assert data["results"][0]["expected"] == "water"
+            assert data["results"][1]["correct"] is False
+            assert data["results"][1]["expected"] == "school"
+            assert data["results"][1]["error_tags"] == ["reading_comprehension"]
+
+        with verification.cursor() as cur:
+            cur.execute(
+                """
+                select state, modality, reps
+                from bhasa.fsrs_state
+                where pack_id = 'ja' and item_id = 'passage.asagohan' and modality = 'reading'
+                """
+            )
+            row = cur.fetchone()
+        assert row is not None
+        assert row[1] == "reading"
+        assert row[2] == 2
+    finally:
+        verification.close()
