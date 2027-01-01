@@ -19,6 +19,7 @@ import ssl
 import sys
 import threading
 import time
+import uuid
 from collections import deque
 from contextvars import ContextVar
 from datetime import date, datetime, timezone
@@ -602,13 +603,15 @@ def archive_task(credential, request_id: RequestId, task_id: int) -> dict[str, A
     return connections.command(credential, "manage", request_id, "archive", {"task_id": task_id}, apply)
 
 
-def reclassify_task(credential, request_id: RequestId, task_id: int, action: ReclassifyAction,
+def reclassify_task(credential, task_id: int, action: ReclassifyAction,
+                    request_id: RequestId | None = None,
                     tag_id: Annotated[int, Field(ge=1)] | None = None,
                     index: Annotated[int, Field(ge=0, le=20)] = 0) -> dict[str, Any]:
     """Change a task's Soul Tree node, including a completed or archived task, without unarchiving it.
     action set links tag_id (see atma_list_tags); clear removes the node (unclassified);
     resuggest classifies the current title and description again; accept links pending suggestion
-    index. Its points move with it. Every change is kept in the task's classification_history."""
+    index. Pass a stable request_id for idempotent retries; omit it to generate a one-off ID.
+    Its points move with it. Every change is kept in the task's classification_history."""
     def apply(cur, identity):
         result = governance.reclassify(task_id, action, tag_id=tag_id, index=index, owner=connections.owner_id(),
                                        cursor=cur, actor=f"connection:{identity['id']}")
@@ -616,7 +619,8 @@ def reclassify_task(credential, request_id: RequestId, task_id: int, action: Rec
             raise NotFound("Unknown task")
         return result
     args = {"task_id": task_id, "action": action, "tag_id": tag_id, "index": index}
-    return connections.command(credential, "manage", request_id, "reclassify", args, apply)
+    rid = request_id or f"mcp:{uuid.uuid4()}"
+    return connections.command(credential, "manage", rid, "reclassify", args, apply)
 
 
 def confirm_completion(credential, request_id: RequestId, completion_id: int) -> dict[str, Any]:

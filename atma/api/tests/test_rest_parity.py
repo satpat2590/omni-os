@@ -232,6 +232,55 @@ async def test_rest_and_mcp_share_receipts(clean_db, bridge):
 
 
 @pytest.mark.asyncio
+async def test_reclassify_request_id_contract_parity(clean_db, bridge):
+    _, writer = connections.issue("desk", ["manage"])
+    server, client = connect(bridge)
+    async with server.session_manager.run(), client as http:
+        listed = await http.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                                 headers={"Accept": "application/json, text/event-stream", **auth(writer)})
+        tools = {t["name"]: t for t in listed.json()["result"]["tools"]}
+        reclassify_schema = tools["atma_reclassify_task"]["inputSchema"]
+        assert "request_id" not in reclassify_schema.get("required", [])
+        assert "request_id" in reclassify_schema["properties"]
+
+        async def call_mcp(args):
+            r = await http.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                              "params": {"name": "atma_reclassify_task", "arguments": args}},
+                                headers={"Accept": "application/json, text/event-stream", **auth(writer)})
+            return r.json()["result"]
+
+        task = (await http.post("/api/tasks", json={"title": "Practice scales", "kind": "task"},
+                                headers=auth(writer))).json()
+        tag_a = clean_db.query("INSERT INTO tags(name, category) VALUES ('Music', 'mental') RETURNING id")[0]["id"]
+        tag_b = clean_db.query("INSERT INTO tags(name, category) VALUES ('Fitness', 'physical') RETURNING id")[0]["id"]
+
+        # 1. Both REST and MCP succeed without a request_id.
+        rest_no_key = await http.post(f"/api/tasks/{task['id']}/classification",
+                                      json={"action": "set", "tag_id": tag_a}, headers=auth(writer))
+        assert rest_no_key.status_code == 200 and rest_no_key.json()["classification"]["tag_id"] == tag_a
+
+        mcp_no_key = await call_mcp({"task_id": task["id"], "action": "set", "tag_id": tag_b})
+        assert not mcp_no_key["isError"], mcp_no_key
+        assert mcp_no_key["structuredContent"]["classification"]["tag_id"] == tag_b
+
+        # 2. With a stable request_id, retries return the original result across REST and MCP,
+        #    and reusing the same key with different arguments fails on both surfaces.
+        mcp_keyed = await call_mcp({"task_id": task["id"], "action": "set", "tag_id": tag_a, "request_id": "rec-1"})
+        assert not mcp_keyed["isError"], mcp_keyed
+        mcp_retry = await call_mcp({"task_id": task["id"], "action": "set", "tag_id": tag_a, "request_id": "rec-1"})
+        assert not mcp_retry["isError"] and mcp_retry["structuredContent"] == mcp_keyed["structuredContent"]
+        rest_retry = await http.post(f"/api/tasks/{task['id']}/classification",
+                                     json={"action": "set", "tag_id": tag_a}, headers=auth(writer, "rec-1"))
+        assert rest_retry.status_code == 200 and rest_retry.json() == mcp_keyed["structuredContent"]
+
+        mcp_conflict = await call_mcp({"task_id": task["id"], "action": "clear", "request_id": "rec-1"})
+        assert mcp_conflict["isError"]
+        rest_conflict = await http.post(f"/api/tasks/{task['id']}/classification",
+                                        json={"action": "clear"}, headers=auth(writer, "rec-1"))
+        assert rest_conflict.status_code == 400 and "already used" in rest_conflict.json()["error"]
+
+
+@pytest.mark.asyncio
 async def test_progress_long_poll(clean_db, bridge):
     _, read = connections.issue("observer", ["read"])
     _, writer = connections.issue("desk", ["manage"])
