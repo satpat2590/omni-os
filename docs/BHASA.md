@@ -71,7 +71,9 @@ reusable deterministic engines in code from **declarative, static YAML language 
 and audited offline from open-licensed datasets (KanjiVG, JMdict, Kaikki/Wiktionary, Tatoeba,
 and Universal Dependencies).
 
-Proof-of-engine v1 starter packs:
+Proof-of-engine language roadmaps (`bhasa/packs/<lang>/pack.yaml`, declaring human `language`
+display metadata and ordered `roadmap` stages and units; new languages added under `bhasa/packs/`
+automatically render their own step-by-step roadmap in the app):
 
 - **Japanese (`ja`)** — kana/kanji writing, pitch/listening, verb/adjective morphology, graded
   passages; aligns with existing Soul Tree nodes (`mental/languages/japanese/*`) and
@@ -85,8 +87,9 @@ Bhasa ships its own standalone, mobile-first React + Vite PWA in `bhasa/app/`, 1
 `web/`, following Omni's `<domain>/app/` + `/domains/<slug>/` bridge-mount pattern:
 
 - **Single Vite build (`base: "./"`):** `bhasa/app/dist/` uses relative asset and manifest paths
-  (`manifest.webmanifest`, `sw.js`, `icon.svg`) and hash routing (`#/packs`, `#/packs/:packId`,
-  `#/connect`, `#/about`) so the exact same bundle works when:
+  (`manifest.webmanifest`, `sw.js`, `icon.svg`) and hash routing (`#/languages`, `#/languages/:id`,
+  with `#/packs` and `#/packs/:packId` kept as compatible aliases, plus `#/connect` and `#/about`)
+  so the exact same bundle works when:
   1. **Mounted on Omni's host bridge at `/domains/bhasa/`** (`atma/mcp/local_server.py` serves
      `bhasa/app/dist/` via `AppFiles`), automatically detecting and reusing Omni's same-origin
      host session while keeping `web/` thin (`BhasaDomain.tsx` launcher card).

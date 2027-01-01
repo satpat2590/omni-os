@@ -1,17 +1,89 @@
 pack_id: hi
 locale: hi
 version: "1.1.0"
-title: Hindi Starter Pack
+title: Hindi
+language:
+  name: Hindi
+  native_name: हिन्दी
+  tagline: "Devanagari script · Everyday conversation, postpositions & graded stories"
 description: >-
-  Original proof-of-engine Hindi pack covering Devanagari script with
-  shirorekha stroke vectors, core vocabulary, verb/noun morphology rules,
-  postposition contrast clozes, graded A1 passages, and pitch-contour audio.
+  Structured Hindi learning roadmap from Devanagari vowels, consonants, and
+  shirorekha stroke order through habitual verbs, polite requests, oblique
+  noun agreement, graded stories, and spoken shadowing.
 levels: [a1, a2]
 scripts: [devanagari]
 attribution:
   license: CC0-1.0
   author: Omni OS Bhasa contributors
   attribution_file: ../ATTRIBUTION.md
+roadmap:
+  - stage_id: foundations_a1
+    level: a1
+    title: "Stage 1 · Foundations"
+    summary: "Read and trace core Devanagari characters, form habitual sentences and polite requests, and read everyday stories."
+    units:
+      - unit_id: hi_u1_devanagari
+        title: "Unit 1 · Devanagari Vowels, Consonants & Shirorekha"
+        summary: "Write and recognize core Devanagari letters (अ, आ, इ, क, न, म) finishing each character with its shirorekha top bar."
+        item_ids:
+          - deva.a
+          - deva.aa
+          - deva.i
+          - deva.ka
+          - deva.na
+          - deva.ma
+      - unit_id: hi_u2_morning_tea
+        title: "Unit 2 · Morning Tea & Habitual Actions"
+        summary: "Combine everyday home words with habitual -ता/-ती है verb forms, में/की postpositions, and spoken greetings."
+        item_ids:
+          - vocab.subah
+          - vocab.chai
+          - vocab.ghar
+          - vocab.paani
+          - morph.karna
+          - morph.khaana
+          - cloze.postposition_mein
+          - cloze.possessive_kii
+          - audio.namaste
+          - audio.chai_garam_hai
+      - unit_id: hi_u3_polite_speech
+        title: "Unit 3 · Core Consonants & Polite Speech"
+        summary: "Add ग, स, प, त letters, contrast में (in) vs. पर (on), and form polite -इए/-िए requests."
+        item_ids:
+          - deva.ga
+          - deva.sa
+          - deva.pa
+          - deva.ta
+          - vocab.kitaab
+          - vocab.mez
+          - vocab.naam
+          - morph.padhna
+          - morph.ladka
+          - cloze.postposition_par
+          - audio.dhanyavaad
+      - unit_id: hi_u4_first_stories
+        title: "Unit 4 · First Graded Stories"
+        summary: "Read two beginner Hindi passages with auto-hiding word glosses and save sentences for review."
+        item_ids:
+          - passage.subah_ki_chai
+          - passage.ghar_par_padhai
+  - stage_id: everyday_a2
+    level: a2
+    title: "Stage 2 · Everyday Conversation & Plans"
+    summary: "Inflect marked masculine nouns before postpositions (कमरा → कमरे में), talk about plans in the future tense, and read market stories."
+    units:
+      - unit_id: hi_u5_oblique_future
+        title: "Unit 5 · Oblique Postpositions & Future Plans"
+        summary: "Use oblique noun forms before में/पर, conjugate future -एगा verbs, and read a short market passage."
+        item_ids:
+          - morph.kamra
+          - vocab.kaam
+          - vocab.bazaar
+          - vocab.dost
+          - morph.bolna
+          - cloze.oblique_kamre_mein
+          - cloze.future_bazaar
+          - passage.bazaar_jaana
 lessons:
   - lesson_id: lesson_1
     title: "Lesson 1: Devanagari Foundations & Morning Tea"
@@ -123,6 +195,8 @@ items:
     payload:
       glyph: "अ"
       reading: "a"
+      phonetic_hint: "Short 'a' like the 'u' in 'but' or 'a' in 'about'."
+      example: "अमर (amar — immortal)"
       accepted: ["a", "अ"]
       strokes:
         - "M 18 32 C 42 22 48 42 32 50 C 50 56 46 82 18 72"
@@ -137,6 +211,8 @@ items:
     payload:
       glyph: "आ"
       reading: "aa"
+      phonetic_hint: "Long 'aa' like the 'a' in 'father'."
+      example: "आम (aam — mango)"
       accepted: ["aa", "ā", "आ"]
       strokes:
         - "M 14 32 C 36 22 42 42 28 50 C 44 56 40 82 14 72"
@@ -152,6 +228,8 @@ items:
     payload:
       glyph: "इ"
       reading: "i"
+      phonetic_hint: "Short 'i' like the 'i' in 'sit'."
+      example: "इमली (imli — tamarind)"
       accepted: ["i", "इ"]
       strokes:
         - "M 52 22 L 52 34 L 30 34 C 24 44 38 50 52 52 C 66 56 58 76 32 70 L 60 88"
@@ -164,6 +242,8 @@ items:
     payload:
       glyph: "क"
       reading: "ka"
+      phonetic_hint: "Unaspirated 'k' + short 'a', like 'sk' in 'skip'."
+      example: "कमरा (kamra — room)"
       accepted: ["ka", "k", "क"]
       strokes:
         - "M 50 22 L 50 84"
@@ -177,6 +257,8 @@ items:
     payload:
       glyph: "ग"
       reading: "ga"
+      phonetic_hint: "Hard 'g' + short 'a', like 'go' without rounding."
+      example: "गरम (garam — hot)"
       accepted: ["ga", "g", "ग"]
       strokes:
         - "M 36 22 L 36 62 C 36 74 20 72 24 58"
@@ -190,6 +272,8 @@ items:
     payload:
       glyph: "न"
       reading: "na"
+      phonetic_hint: "'n' + short 'a', tongue behind the upper teeth."
+      example: "नाम (naam — name)"
       accepted: ["na", "n", "न"]
       strokes:
         - "M 66 48 L 28 48 C 22 60 36 64 38 48"
@@ -203,6 +287,8 @@ items:
     payload:
       glyph: "म"
       reading: "ma"
+      phonetic_hint: "'m' + short 'a', as in 'mother'."
+      example: "मेज़ (mez — table)"
       accepted: ["ma", "m", "म"]
       strokes:
         - "M 32 22 L 32 66 L 22 54 L 68 54"
@@ -216,6 +302,8 @@ items:
     payload:
       glyph: "स"
       reading: "sa"
+      phonetic_hint: "'s' + short 'a', as in 'sun'."
+      example: "सुबह (subah — morning)"
       accepted: ["sa", "s", "स"]
       strokes:
         - "M 22 30 C 44 28 42 56 22 54 L 46 84"
@@ -230,6 +318,8 @@ items:
     payload:
       glyph: "प"
       reading: "pa"
+      phonetic_hint: "Unaspirated 'p' + short 'a', like 'sp' in 'spin'."
+      example: "पानी (paani — water)"
       accepted: ["pa", "p", "प"]
       strokes:
         - "M 30 22 L 30 52 Q 32 64 66 56"
@@ -243,6 +333,8 @@ items:
     payload:
       glyph: "त"
       reading: "ta"
+      phonetic_hint: "Soft dental 't' + short 'a', tongue touching the upper teeth."
+      example: "ताला (taala — lock)"
       accepted: ["ta", "t", "त"]
       strokes:
         - "M 66 48 L 32 48 Q 22 62 34 82"
@@ -466,10 +558,10 @@ items:
       translation: "Hello, how are you?"
       accepted: ["hello how are you", "namaste how are you", "namaste"]
       audio_file: "audio/namaste.wav"
-      duration_ms: 1400
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1978
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.4, 0.6, 0.5, 0.6, 0.8, 0.5, 0.3]
 
   - item_id: audio.dhanyavaad
@@ -482,10 +574,10 @@ items:
       translation: "Thank you, I am fine."
       accepted: ["thank you i am fine", "dhanyavaad", "thank you"]
       audio_file: "audio/dhanyavaad.wav"
-      duration_ms: 1400
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1873
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.4, 0.6, 0.5, 0.4, 0.6, 0.7, 0.4]
 
   - item_id: audio.chai_garam_hai
@@ -498,8 +590,89 @@ items:
       translation: "The morning tea is hot."
       accepted: ["the morning tea is hot", "morning tea is hot", "subah ki chai garam hai"]
       audio_file: "audio/chai_garam_hai.wav"
-      duration_ms: 1400
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1780
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.4, 0.5, 0.7, 0.6, 0.5, 0.7, 0.4]
+
+  # --- Stage 2 (A2) Everyday Conversation & Plans ---
+  - item_id: vocab.kaam
+    kind: vocab
+    level: a2
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "काम"
+      reading: "kaam"
+      meaning: "work"
+      accepted: ["work", "task"]
+
+  - item_id: vocab.bazaar
+    kind: vocab
+    level: a2
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "बाज़ार"
+      reading: "bazaar"
+      meaning: "market"
+      accepted: ["market", "bazaar"]
+
+  - item_id: vocab.dost
+    kind: vocab
+    level: a2
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "दोस्त"
+      reading: "dost"
+      meaning: "friend"
+      accepted: ["friend"]
+
+  - item_id: morph.bolna
+    kind: morphology
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "बोलना"
+      reading: "bolna"
+      meaning: "to speak"
+      paradigm: hi.verb.regular
+      forms: [habitual_masc_sg, habitual_fem_sg, imperative_polite, future_masc_sg]
+
+  - item_id: cloze.oblique_kamre_mein
+    kind: cloze
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "___ में मेज़ है। (कमरा before में)"
+      accepted: ["कमरे", "kamre"]
+      translation: "There is a table in the room."
+
+  - item_id: cloze.future_bazaar
+    kind: cloze
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "कल दोस्त हिन्दी ___। (बोलना, future masc. sg.)"
+      accepted: ["बोलेगा", "bolega"]
+      translation: "Tomorrow my friend will speak Hindi."
+
+  - item_id: passage.bazaar_jaana
+    kind: passage
+    level: a2
+    soul_tree_node: mental/languages/hindi/reading
+    payload:
+      title: "Plans with a Friend"
+      translation: "There is work in the room. Tomorrow my friend goes to the market."
+      tokens:
+        - {surface: "कमरे", reading: "kamre", gloss: "room (oblique)", item_id: morph.kamra}
+        - {surface: "में", reading: "mein", gloss: "in", item_id: cloze.postposition_mein}
+        - {surface: "काम", reading: "kaam", gloss: "work", item_id: vocab.kaam}
+        - {surface: "है", reading: "hai", gloss: "is"}
+        - {surface: "।", reading: "।", gloss: ""}
+        - {surface: "कल", reading: "kal", gloss: "tomorrow"}
+        - {surface: "दोस्त", reading: "dost", gloss: "friend", item_id: vocab.dost}
+        - {surface: "बाज़ार", reading: "bazaar", gloss: "market", item_id: vocab.bazaar}
+        - {surface: "जाता है", reading: "jaata hai", gloss: "goes"}
+        - {surface: "।", reading: "।", gloss: ""}
+      questions:
+        - {prompt: "Where does the friend go tomorrow?", accepted: ["market", "bazaar", "बाज़ार"]}

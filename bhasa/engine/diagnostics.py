@@ -132,6 +132,18 @@ def build_error_profile(
     )
     known_item_ids = [str(r["item_id"]) for r in known_rows]
 
+    learned_rows = _rows(
+        conn,
+        f"""
+        select distinct item_id
+        from bhasa.fsrs_state
+        {where} and state = 'review'
+        order by item_id
+        """,
+        params,
+    )
+    learned_item_ids = [str(r["item_id"]) for r in learned_rows]
+
     due_rows = _rows(
         conn,
         f"""
@@ -165,7 +177,10 @@ def build_error_profile(
                count(distinct i.item_id)::integer as total_items,
                count(distinct case
                    when s.state = 'review' and s.stability >= %s then i.item_id
-               end)::integer as stable_items
+               end)::integer as stable_items,
+               count(distinct case
+                   when s.state = 'review' then i.item_id
+               end)::integer as learned_items
         from bhasa.items i
         left join bhasa.fsrs_state s
                on s.owner_id = %s
@@ -182,6 +197,7 @@ def build_error_profile(
     for r in readiness_rows:
         total_items = int(r["total_items"])
         stable_items = int(r["stable_items"])
+        learned_items = int(r["learned_items"])
         pct = round(100.0 * stable_items / total_items, 1) if total_items else 0.0
         ready = total_items > 0 and pct >= EXAM_READINESS_THRESHOLD
         note = (
@@ -195,6 +211,7 @@ def build_error_profile(
                 "level": r["level"],
                 "total_items": total_items,
                 "stable_items": stable_items,
+                "learned_items": learned_items,
                 "readiness_pct": pct,
                 "ready_for_atma_exam": ready,
                 "note": note,
@@ -209,6 +226,7 @@ def build_error_profile(
         "confused_pairs": confused_pairs,
         "weak_items": weak_items,
         "known_item_ids": known_item_ids,
+        "learned_item_ids": learned_item_ids,
         "due_count": due_count,
         "active_pins": active_pins,
         "exam_readiness_hint": exam_readiness_hint,

@@ -431,3 +431,38 @@ def test_router_keeps_the_errand_bank_in_the_index_cache(offline_router, monkeyp
     router.reset()
     assert router.errand_detector() is not None
     assert len(list(tmp_path.glob("errand-*.npy"))) == 2
+
+
+def test_cached_vectors_prunes_stale_entries_and_keeps_active_ones(tmp_path):
+    import numpy as np
+    from utils.classifiers.flat_fusion import cached_vectors
+
+    encoder = _CountingEncoder()
+    normalize = lambda rows: np.asarray(rows, dtype=np.float32)
+    unrelated = tmp_path / "other-0123456789abcdef01234567.npy"
+    unrelated.write_bytes(b"keep")
+    # Write 5 distinct entries with max_entries=2; touch the 4th on hit so it stays newest.
+    first_texts = ["bank zero"]
+    cached_vectors("flat", first_texts, encoder, tmp_path, normalize, max_entries=2)
+    first_file = next(tmp_path.glob("flat-*.npy"))
+    # Open the oldest file as a second reader before pruning unlinks it.
+    with first_file.open("rb") as reader:
+        for i in range(1, 5):
+            cached_vectors("flat", [f"bank {i}"], encoder, tmp_path, normalize, max_entries=2)
+        # Re-touch entry 3 via cache hit, then write entry 5: entry 3 and 5 must survive, not 4.
+        before_hits = encoder.encoded
+        cached_vectors("flat", ["bank 3"], encoder, tmp_path, normalize, max_entries=2)
+        assert encoder.encoded == before_hits
+        cached_vectors("flat", ["bank 5"], encoder, tmp_path, normalize, max_entries=2)
+        remaining = sorted(tmp_path.glob("flat-*.npy"))
+        assert len(remaining) == 2
+        assert not first_file.exists()
+        # The already-open file descriptor stays readable on POSIX.
+        assert np.load(reader, allow_pickle=False).shape[0] == 1
+    assert unrelated.exists()
+    # Entry 3 is still cached; entry 4 was pruned and re-encodes cleanly.
+    hits_before = encoder.encoded
+    cached_vectors("flat", ["bank 3"], encoder, tmp_path, normalize, max_entries=2)
+    assert encoder.encoded == hits_before
+    cached_vectors("flat", ["bank 4"], encoder, tmp_path, normalize, max_entries=2)
+    assert encoder.encoded == hits_before + 1

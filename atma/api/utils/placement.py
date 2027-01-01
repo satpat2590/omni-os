@@ -85,9 +85,11 @@ def placement_objective(node_id: str, pack_id: str, skill: str) -> str:
 
 def allocate_from_session(cur, owner_id: int, session_id: str, *,
                           now: Optional[datetime] = None) -> Dict[str, Any]:
-    """Map a finished placement/level exam onto mastery projections by skill node."""
+    """Map a finished placement exam onto mastery projections by skill node."""
     now = now or _now()
     session = exams._load(cur, owner_id, session_id)
+    if session["kind"] != "placement":
+        raise ValueError("Only a placement exam can be allocated")
     if session["status"] == "open":
         raise ValueError("Finish the placement exam first")
     pack = exams.pack_for(cur, session)

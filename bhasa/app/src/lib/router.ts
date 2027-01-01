@@ -8,13 +8,15 @@ export type Route =
 
 export function parseHashRoute(hash: string): Route {
   const cleaned = hash.replace(/^#\/?/, "").trim();
-  if (!cleaned || cleaned === "packs") return { name: "packs" };
+  if (!cleaned || cleaned === "packs" || cleaned === "languages") return { name: "packs" };
   if (cleaned === "connect") return { name: "connect" };
   if (cleaned === "about") return { name: "about" };
-  if (cleaned.startsWith("packs/")) {
-    const rawId = cleaned.slice("packs/".length).split("/")[0] ?? "";
-    const packId = decodeURIComponent(rawId).trim();
-    if (packId) return { name: "pack", packId };
+  for (const prefix of ["languages/", "packs/"]) {
+    if (cleaned.startsWith(prefix)) {
+      const rawId = cleaned.slice(prefix.length).split("/")[0] ?? "";
+      const packId = decodeURIComponent(rawId).trim();
+      if (packId) return { name: "pack", packId };
+    }
   }
   return { name: "packs" };
 }
@@ -22,9 +24,9 @@ export function parseHashRoute(hash: string): Route {
 export function hashForRoute(route: Route): string {
   switch (route.name) {
     case "packs":
-      return "#/packs";
+      return "#/languages";
     case "pack":
-      return `#/packs/${encodeURIComponent(route.packId)}`;
+      return `#/languages/${encodeURIComponent(route.packId)}`;
     case "connect":
       return "#/connect";
     case "about":

@@ -25,10 +25,11 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def start(cur, owner_id: int, objective_id: str, *, curriculum_id: str = "ja",
+def start(cur, owner_id: int, objective_id: str, *, curriculum_id: Optional[str] = None,
           modality: Optional[str] = None) -> Dict[str, Any]:
-    pack, obj = mastery.load_objective(objective_id, curriculum_id)
-    unlocked = mastery.objective_unlocked(cur, owner_id, objective_id, curriculum_id=curriculum_id)
+    resolved_cid = curriculum_id or curricula.for_objective(objective_id) or "ja"
+    pack, obj = mastery.load_objective(objective_id, resolved_cid)
+    unlocked = mastery.objective_unlocked(cur, owner_id, objective_id, curriculum_id=resolved_cid)
     if not unlocked["unlocked"] and obj.get("prerequisites"):
         # Recommendations stay available; milestone gates are rechecked at grading.
         if obj.get("milestone"):

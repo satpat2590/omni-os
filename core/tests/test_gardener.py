@@ -1078,3 +1078,110 @@ console.log(JSON.stringify({ error }));
 """, TEST_TOOL="gardener_sync_odin" if sync else "soul_tree_audit_subagent")
     assert ("Review failed or stale" if sync else "Files changed during audit") in result["error"]
     assert not (tmp_path / "sync-args").exists()
+
+
+def _init_gardener_checkout(path: Path, branch: str = "main") -> None:
+    subprocess.run(["git", "init", "-q", "-b", branch, str(path)], check=True)
+    for rel in ("scripts/gardener", ".pi/extensions/gardener.ts", ".pi/extensions/omni-scope-fence.ts"):
+        dst = path / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO_ROOT / rel, dst)
+    (path / "atma/soul_tree").mkdir(parents=True, exist_ok=True)
+    (path / "atma/soul_tree/omni_soul_tree.yaml").write_text("nodes: []\n", encoding="utf-8")
+    board = path / "core/bin/omni-board"
+    board.parent.mkdir(parents=True, exist_ok=True)
+    board.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    board.chmod(0o755)
+    subprocess.run(["git", "-C", str(path), "add", "."], check=True)
+    subprocess.run(
+        ["git", "-C", str(path), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+         "commit", "-q", "-m", "init"],
+        check=True,
+    )
+
+
+def test_gardener_launcher_derives_dev_root_without_home_fallback(tmp_path):
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    # A decoy ~/omni-main must never be touched when scripts/gardener is run from another checkout.
+    decoy = fake_home / "omni-main"
+    decoy.mkdir()
+    base = tmp_path / "derived-base"
+    _init_gardener_checkout(base, branch="main")
+    link = tmp_path / "bin/gardener"
+    link.parent.mkdir()
+    link.symlink_to(base / "scripts/gardener")
+
+    fake_pi = tmp_path / "pi"
+    fake_pi.write_text('#!/bin/sh\nprintf "DEV_ROOT=%s\\nPWD=%s\\n" "$OMNI_DEV_ROOT" "$PWD"\n', encoding="utf-8")
+    fake_pi.chmod(0o755)
+
+    env = {k: v for k, v in os.environ.items() if k not in {"OMNI_DEV_ROOT", "OMNI_WORKTREES_DIR", "OMNI_GARDENER_WORKTREE", "OMNI_ROOT"}}
+    env.update(HOME=str(fake_home), OMNI_HOST_ENV=str(tmp_path / "missing"), PI_BIN=str(fake_pi))
+    res = subprocess.run([str(link), "-p", "hi"], env=env, capture_output=True, text=True, check=True)
+    assert f"DEV_ROOT={base.resolve()}" in res.stdout
+    assert f"PWD={(tmp_path / 'omni-worktrees/gardener').resolve()}" in res.stdout
+    assert not (decoy / ".git").exists()
+
+
+def test_gardener_launcher_refuses_instance_and_omni_root_checkouts(tmp_path):
+    inst = tmp_path / "live-instance"
+    _init_gardener_checkout(inst, branch="instance/prod")
+    fake_pi = tmp_path / "pi"
+    fake_pi.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_pi.chmod(0o755)
+
+    env = {k: v for k, v in os.environ.items() if k not in {"OMNI_DEV_ROOT", "OMNI_WORKTREES_DIR", "OMNI_GARDENER_WORKTREE", "OMNI_ROOT"}}
+    env.update(OMNI_HOST_ENV=str(tmp_path / "missing"), PI_BIN=str(fake_pi))
+
+    # 1. Refuses checkout on an instance/* branch.
+    res = subprocess.run([str(inst / "scripts/gardener"), "-p", "hi"], env=env, capture_output=True, text=True)
+    assert res.returncode == 2
+    assert "instance checkout" in res.stderr and "OMNI_DEV_ROOT" in res.stderr
+
+    # 2. Refuses checkout matching OMNI_ROOT even if on main.
+    base = tmp_path / "omni-live"
+    _init_gardener_checkout(base, branch="main")
+    res_root = subprocess.run(
+        [str(base / "scripts/gardener"), "-p", "hi"],
+        env={**env, "OMNI_ROOT": str(base)},
+        capture_output=True,
+        text=True,
+    )
+    assert res_root.returncode == 2
+    assert "OMNI_ROOT" in res_root.stderr
+
+
+def test_gardener_sync_board_path_uses_explicit_or_derived_root_and_refuses_unsafe(tmp_path, monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("gardener_sync_test", REPO_ROOT / "scripts/gardener_sync.py")
+    assert spec and spec.loader
+    gardener_sync = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gardener_sync)
+
+    # 1. Explicit OMNI_DEV_ROOT override works for a valid base checkout.
+    explicit = tmp_path / "explicit-base"
+    _init_gardener_checkout(explicit, branch="main")
+    monkeypatch.setenv("OMNI_DEV_ROOT", str(explicit))
+    monkeypatch.delenv("OMNI_ROOT", raising=False)
+    assert gardener_sync.board_path() == (explicit / "core/bin/omni-board").resolve()
+
+    # 2. Explicit OMNI_DEV_ROOT on an instance/* branch is refused.
+    inst = tmp_path / "inst-checkout"
+    _init_gardener_checkout(inst, branch="instance/prod")
+    monkeypatch.setenv("OMNI_DEV_ROOT", str(inst))
+    with pytest.raises(ValueError, match="instance checkout"):
+        gardener_sync.board_path()
+
+    # 3. Missing checkout fails with an actionable error instead of falling back to ~/omni-main.
+    monkeypatch.setenv("OMNI_DEV_ROOT", str(tmp_path / "nonexistent"))
+    with pytest.raises(ValueError, match="OMNI_DEV_ROOT"):
+        gardener_sync.board_path()
+
+    # 4. Unset OMNI_DEV_ROOT derives the base from this checkout, not HOME/omni-main.
+    monkeypatch.delenv("OMNI_DEV_ROOT", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "empty-home"))
+    derived = gardener_sync.board_path()
+    assert derived.name == "omni-board" and derived.exists()
+    assert str(tmp_path / "empty-home") not in str(derived)

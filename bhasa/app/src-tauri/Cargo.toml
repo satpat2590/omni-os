@@ -1,6 +1,6 @@
 [package]
 name = "bhasa-desktop"
-version = "0.0.22"
+version = "0.0.24"
 edition = "2021"
 description = "Bhasa Desktop shell (Tauri 2)"
 

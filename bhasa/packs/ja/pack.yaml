@@ -1,17 +1,104 @@
 pack_id: ja
 locale: ja
 version: "1.1.0"
-title: Japanese Starter Pack
+title: Japanese
+language:
+  name: Japanese
+  native_name: 日本語
+  tagline: "Hiragana, Katakana & Kanji · Everyday grammar, graded stories & pitch accent"
 description: >-
-  Original proof-of-engine Japanese pack covering kana, core kanji with stroke
-  vectors, radicals, vocabulary, ichidan/godan/i-adjective morphology rules,
-  particle contrast clozes, graded N5 passages, and pitch-contour audio.
+  Structured Japanese learning roadmap from core kana and first kanji through
+  polite and plain verb/adjective forms, particle contrasts, graded stories,
+  and pitch-accent shadowing.
 levels: [n5, n4]
 scripts: [hiragana, katakana, kanji]
 attribution:
   license: CC0-1.0
   author: Omni OS Bhasa contributors
   attribution_file: ../ATTRIBUTION.md
+roadmap:
+  - stage_id: foundations_n5
+    level: n5
+    title: "Stage 1 · Foundations"
+    summary: "Master core kana & first kanji strokes, polite everyday verbs, destination/location particles, and short graded stories."
+    units:
+      - unit_id: ja_u1_vowels
+        title: "Unit 1 · Hiragana Vowels & Stroke Order"
+        summary: "Read and trace the five foundational vowel sounds (あ・い・う・え・お) that anchor every Japanese syllable."
+        item_ids:
+          - hira.a
+          - hira.i
+          - hira.u
+          - hira.e
+          - hira.o
+      - unit_id: ja_u2_morning
+        title: "Unit 2 · Morning Routine & Polite Verbs"
+        summary: "Build your first daily sentences with morning words, polite -ます verb forms, に destination, and spoken greetings."
+        item_ids:
+          - vocab.asagohan
+          - vocab.mizu
+          - vocab.gakkou
+          - morph.taberu
+          - morph.nomu
+          - morph.iku
+          - cloze.destination_ni
+          - audio.ohayou
+          - audio.gakkou_ikimasu
+      - unit_id: ja_u3_scripts_kanji
+        title: "Unit 3 · Contrast Kana & First Kanji"
+        summary: "Tell look-alike kana apart (し/つ, シ/ツ, ソ/ン) and write seven foundational kanji for days, nature, people, and books."
+        item_ids:
+          - hira.shi
+          - hira.tsu
+          - kata.shi
+          - kata.tsu
+          - kata.so
+          - kata.n
+          - kanji.nichi
+          - kanji.getsu
+          - kanji.moku
+          - kanji.kawa
+          - kanji.yama
+          - kanji.hito
+          - kanji.hon
+      - unit_id: ja_u4_study_grammar
+        title: "Unit 4 · Study Life, Adjectives & Particles"
+        summary: "Describe places and qualities with い-adjectives (including irregular いい), godan verbs, and に vs. で vs. は."
+        item_ids:
+          - vocab.toshokan
+          - vocab.hon
+          - vocab.sensei
+          - morph.kaku
+          - morph.takai
+          - morph.ii
+          - cloze.ni_vs_de
+          - cloze.topic_wa
+          - audio.arigatou
+      - unit_id: ja_u5_first_stories
+        title: "Unit 5 · First Graded Stories"
+        summary: "Read two full beginner passages with auto-hiding word glosses and mine sentences for review."
+        item_ids:
+          - passage.asagohan
+          - passage.toshokan_benkyou
+  - stage_id: everyday_n4
+    level: n4
+    title: "Stage 2 · Everyday Actions & Kanji Components"
+    summary: "Use radicals to distinguish look-alike kanji (待 vs. 持), form -て connections, and read commute stories."
+    units:
+      - unit_id: ja_u6_radicals_actions
+        title: "Unit 6 · Radicals, Look-Alike Kanji & Te-Form"
+        summary: "Spot 彳 (going) vs. 扌 (hand) in 待 (wait) and 持 (hold), conjugate -て forms, and read a station passage."
+        item_ids:
+          - rad.gyouninben
+          - rad.tehen
+          - kanji.matsu
+          - kanji.motsu
+          - vocab.densha
+          - vocab.jikan
+          - morph.matsu
+          - morph.motsu
+          - cloze.te_form_wait
+          - passage.eki_de_matsu
 lessons:
   - lesson_id: lesson_1
     title: "Lesson 1: Morning Routine & First Kana"
@@ -196,6 +283,8 @@ items:
     payload:
       glyph: "あ"
       reading: "a"
+      phonetic_hint: "Open 'a' like the 'a' in 'father', kept short."
+      example: "あさごはん (asagohan — breakfast)"
       accepted: ["a", "あ"]
       strokes:
         - "M 22 30 Q 50 28 76 26"
@@ -209,6 +298,8 @@ items:
     payload:
       glyph: "い"
       reading: "i"
+      phonetic_hint: "Crisp 'ee' sound like 'ee' in 'see', kept short."
+      example: "いい (ii — good)"
       accepted: ["i", "い"]
       strokes:
         - "M 24 22 C 20 50 26 78 40 72"
@@ -221,6 +312,8 @@ items:
     payload:
       glyph: "う"
       reading: "u"
+      phonetic_hint: "Relaxed 'oo' like 'oo' in 'soon' without rounding your lips."
+      example: "うみ (umi — sea)"
       accepted: ["u", "う"]
       strokes:
         - "M 36 16 Q 52 20 64 26"
@@ -233,6 +326,8 @@ items:
     payload:
       glyph: "え"
       reading: "e"
+      phonetic_hint: "Clean 'eh' sound like 'e' in 'bet'."
+      example: "えき (eki — station)"
       accepted: ["e", "え"]
       strokes:
         - "M 38 14 Q 52 18 62 22"
@@ -245,6 +340,8 @@ items:
     payload:
       glyph: "お"
       reading: "o"
+      phonetic_hint: "Pure 'oh' sound like 'o' in 'or', without gliding to 'w'."
+      example: "おはよう (ohayou — good morning)"
       accepted: ["o", "お"]
       strokes:
         - "M 22 32 L 58 28"
@@ -258,6 +355,8 @@ items:
     payload:
       glyph: "し"
       reading: "shi"
+      phonetic_hint: "Soft 'sh' + 'ee' (shaped like a vertical fishhook)."
+      example: "しごと (shigoto — work)"
       accepted: ["shi", "si", "し"]
       strokes:
         - "M 36 16 L 34 68 C 34 86 64 88 78 66"
@@ -269,6 +368,8 @@ items:
     payload:
       glyph: "つ"
       reading: "tsu"
+      phonetic_hint: "'ts' as in 'cats' + 'u' (curved horizontal wave)."
+      example: "つき (tsuki — moon)"
       accepted: ["tsu", "tu", "つ"]
       strokes:
         - "M 16 42 C 46 24 86 30 82 56 C 78 72 60 82 42 86"
@@ -281,6 +382,8 @@ items:
     payload:
       glyph: "シ"
       reading: "shi"
+      phonetic_hint: "Katakana 'shi': two stacked horizontal dashes, long stroke sweeps UP."
+      example: "シャツ (shatsu — shirt)"
       accepted: ["shi", "si", "シ"]
       confusables: [kata.tsu]
       strokes:
@@ -295,6 +398,8 @@ items:
     payload:
       glyph: "ツ"
       reading: "tsu"
+      phonetic_hint: "Katakana 'tsu': two side-by-side vertical dashes, long stroke sweeps DOWN."
+      example: "ツアー (tsuaa — tour)"
       accepted: ["tsu", "tu", "ツ"]
       confusables: [kata.shi]
       strokes:
@@ -309,6 +414,8 @@ items:
     payload:
       glyph: "ソ"
       reading: "so"
+      phonetic_hint: "Katakana 'so': steep downward dash, long stroke sweeps DOWN from top-right."
+      example: "ソファー (sofaa — sofa)"
       accepted: ["so", "ソ"]
       confusables: [kata.n]
       strokes:
@@ -322,6 +429,8 @@ items:
     payload:
       glyph: "ン"
       reading: "n"
+      phonetic_hint: "Katakana 'n': flat dash, long stroke sweeps UP from bottom-left."
+      example: "パン (pan — bread)"
       accepted: ["n", "nn", "ン"]
       confusables: [kata.so]
       strokes:
@@ -719,10 +828,10 @@ items:
       translation: "Good morning (polite)"
       accepted: ["good morning", "ohayou gozaimasu", "ohayo gozaimasu"]
       audio_file: "audio/ohayou.wav"
-      duration_ms: 1440
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1285
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.8, 0.8, 0.4, 0.3]
 
   - item_id: audio.arigatou
@@ -735,10 +844,10 @@ items:
       translation: "Thank you (polite)"
       accepted: ["thank you", "arigatou gozaimasu", "arigato gozaimasu"]
       audio_file: "audio/arigatou.wav"
-      duration_ms: 1440
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1430
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.4, 0.3, 0.3, 0.7, 0.7, 0.4, 0.3]
 
   - item_id: audio.gakkou_ikimasu
@@ -751,8 +860,82 @@ items:
       translation: "I go to school."
       accepted: ["i go to school", "gakkou ni ikimasu", "gakko ni ikimasu"]
       audio_file: "audio/gakkou_ikimasu.wav"
-      duration_ms: 1440
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1337
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.4, 0.7, 0.7, 0.4]
+
+  # --- Stage 2 (N4) Everyday Actions & Commute ---
+  - item_id: vocab.densha
+    kind: vocab
+    level: n4
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "電車"
+      reading: "でんしゃ"
+      meaning: "train"
+      accepted: ["train", "electric train"]
+
+  - item_id: vocab.jikan
+    kind: vocab
+    level: n4
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "時間"
+      reading: "じかん"
+      meaning: "time / hour"
+      accepted: ["time", "hour"]
+
+  - item_id: morph.matsu
+    kind: morphology
+    level: n4
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "待つ"
+      reading: "まつ"
+      meaning: "to wait"
+      paradigm: ja.verb.godan
+      forms: [te_form, polite, past, negative]
+
+  - item_id: morph.motsu
+    kind: morphology
+    level: n4
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "持つ"
+      reading: "もつ"
+      meaning: "to hold / carry"
+      paradigm: ja.verb.godan
+      forms: [te_form, polite, past, negative]
+
+  - item_id: cloze.te_form_wait
+    kind: cloze
+    level: n4
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "ちょっと ___ ください。(待つ in te-form)"
+      accepted: ["待って", "まって"]
+      translation: "Please wait a moment."
+
+  - item_id: passage.eki_de_matsu
+    kind: passage
+    level: n4
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "Waiting for the Train"
+      translation: "I hold a book and wait for the train. I have time."
+      tokens:
+        - {surface: "本", reading: "ほん", gloss: "book", item_id: vocab.hon}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "持って", reading: "もって", gloss: "holding", item_id: morph.motsu}
+        - {surface: "電車", reading: "でんしゃ", gloss: "train", item_id: vocab.densha}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "待ちます", reading: "まちます", gloss: "wait", item_id: morph.matsu}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "時間", reading: "じかん", gloss: "time", item_id: vocab.jikan}
+        - {surface: "が", reading: "が", gloss: "subject marker"}
+        - {surface: "あります", reading: "あります", gloss: "have / exists"}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "What is the speaker waiting for?", accepted: ["train", "densha", "でんしゃ", "電車"]}

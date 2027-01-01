@@ -26,8 +26,43 @@ if [ -f "$HOST_ENV" ]; then
     fi
 fi
 
-DEV_ROOT="${OMNI_DEV_ROOT:-$HOME/omni-main}"
-WORKTREES_DIR="${OMNI_WORKTREES_DIR:-$HOME/omni-worktrees}"
+# Resolve the installed launcher even when linked into ~/.local/bin.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    target="$(readlink "$SOURCE")"
+    case "$target" in
+        /*) SOURCE="$target" ;;
+        *) SOURCE="$(dirname "$SOURCE")/$target" ;;
+    esac
+done
+SCRIPT_DIR="$(cd "$(dirname "$SOURCE")" && pwd -P)"
+
+resolve_dev_root() {
+    if [ -n "${OMNI_DEV_ROOT:-}" ]; then
+        printf '%s\n' "$OMNI_DEV_ROOT"
+        return 0
+    fi
+    local candidate common
+    candidate="$(cd "$SCRIPT_DIR/.." 2>/dev/null && pwd -P)" || return 1
+    common="$(git -C "$candidate" rev-parse --git-common-dir 2>/dev/null)" || return 1
+    case "$common" in
+        /*) ;;
+        *) common="$candidate/$common" ;;
+    esac
+    common="$(cd "$common" 2>/dev/null && pwd -P)" || return 1
+    if [ "$(basename "$common")" = ".git" ]; then
+        dirname "$common"
+        return 0
+    fi
+    git -C "$candidate" rev-parse --show-toplevel 2>/dev/null
+}
+
+DEV_ROOT="$(resolve_dev_root || true)"
+if [ -z "$DEV_ROOT" ]; then
+    echo "gardener: could not derive a base checkout from $SCRIPT_DIR (set OMNI_DEV_ROOT to a base checkout)." >&2
+    exit 2
+fi
+WORKTREES_DIR="${OMNI_WORKTREES_DIR:-$(dirname "$DEV_ROOT")/omni-worktrees}"
 WORKTREE="${OMNI_GARDENER_WORKTREE:-$WORKTREES_DIR/gardener}"
 BRANCH="${OMNI_GARDENER_BRANCH:-agent/pi/gardener-soul-tree}"
 
@@ -62,16 +97,6 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-# Resolve the installed launcher even when linked into ~/.local/bin.
-SOURCE="${BASH_SOURCE[0]}"
-while [ -L "$SOURCE" ]; do
-    target="$(readlink "$SOURCE")"
-    case "$target" in
-        /*) SOURCE="$target" ;;
-        *) SOURCE="$(dirname "$SOURCE")/$target" ;;
-    esac
-done
-SCRIPT_DIR="$(cd "$(dirname "$SOURCE")" && pwd -P)"
 export OMNI_GARDENER_TELEMETRY_DIR="${OMNI_GARDENER_TELEMETRY_DIR:-$HOME/.local/share/omni/gardener/traces}"
 
 # Subcommand: gardener trace [latest|list|stats|<file>] [--json]
@@ -98,7 +123,19 @@ if [ "${#PASSTHROUGH[@]}" -gt 0 ] && [ "${PASSTHROUGH[0]}" = "trace" ]; then
 fi
 
 if [ ! -d "$DEV_ROOT/.git" ] && [ ! -f "$DEV_ROOT/.git" ]; then
-    echo "gardener: base checkout not found at $DEV_ROOT (set OMNI_DEV_ROOT)." >&2
+    echo "gardener: base checkout not found at $DEV_ROOT (set OMNI_DEV_ROOT to a base checkout)." >&2
+    exit 2
+fi
+
+DEV_BRANCH="$(git -C "$DEV_ROOT" branch --show-current 2>/dev/null || true)"
+case "$DEV_BRANCH" in
+    instance/*)
+        echo "gardener: refusing to use instance checkout '$DEV_ROOT' on branch '$DEV_BRANCH' (set OMNI_DEV_ROOT to a base checkout)." >&2
+        exit 2
+        ;;
+esac
+if [ -n "${OMNI_ROOT:-}" ] && [ -d "$OMNI_ROOT" ] && [ "$(cd "$DEV_ROOT" && pwd -P)" = "$(cd "$OMNI_ROOT" && pwd -P)" ]; then
+    echo "gardener: refusing to use live instance checkout OMNI_ROOT='$OMNI_ROOT' (set OMNI_DEV_ROOT to a base checkout)." >&2
     exit 2
 fi
 
@@ -207,6 +244,8 @@ if [ "$NO_MENU" -eq 1 ] || [ "$IS_PRINT" -eq 1 ]; then
     export OMNI_GARDENER_NO_MENU="1"
 fi
 
+# Pi's --approve grants project trust for this run so headless Gardener loads repo extensions;
+# it is not a per-tool-call approval gate or OS sandbox.
 PI_ARGS=(--approve --no-extensions -e "$EXT/omni-scope-fence.ts" -e "$EXT/gardener.ts" --no-mcp)
 
 THEME_FILE="$EXT/../themes/gardener.json"

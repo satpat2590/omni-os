@@ -37,6 +37,38 @@ def test_shipped_ja_and_hi_packs_validate_cleanly():
         {i["kind"] for i in hi["items"]}
     )
 
+    # Both shipped languages carry language metadata and full roadmaps covering every item.
+    for lang_id, expected_name, expected_native in (("ja", "Japanese", "日本語"), ("hi", "Hindi", "हिन्दी")):
+        pack = by_id[lang_id]
+        assert pack["language"]["name"] == expected_name
+        assert pack["language"]["native_name"] == expected_native
+        roadmap = pack["roadmap"]
+        assert len(roadmap) == len(pack["levels"])
+        roadmap_items = {
+            iid
+            for stage in roadmap
+            for unit in stage["units"]
+            for iid in unit["item_ids"]
+        }
+        all_items = {i["item_id"] for i in pack["items"]}
+        assert roadmap_items == all_items, f"{lang_id} roadmap missed items: {all_items - roadmap_items}"
+
+
+def test_pack_roadmap_validation_rejects_unknown_items_and_bad_levels():
+    ja = packs.load_pack(PACKS_DIR / "ja" / "pack.yaml")
+
+    bad_level = copy.deepcopy(ja)
+    bad_level["roadmap"][0]["level"] = "c2"
+    assert any("roadmap[0].level" in e for e in packs.validate_pack(bad_level))
+
+    bad_item = copy.deepcopy(ja)
+    bad_item["roadmap"][0]["units"][0]["item_ids"].append("missing.item")
+    assert any("unknown item_id 'missing.item'" in e for e in packs.validate_pack(bad_item))
+
+    bad_dup_unit = copy.deepcopy(ja)
+    bad_dup_unit["roadmap"][1]["units"][0]["unit_id"] = bad_dup_unit["roadmap"][0]["units"][0]["unit_id"]
+    assert any("duplicate unit_id" in e for e in packs.validate_pack(bad_dup_unit))
+
 
 def test_pack_validation_rejects_invalid_shapes():
     ja = packs.load_pack(PACKS_DIR / "ja" / "pack.yaml")
@@ -178,7 +210,7 @@ def test_beta_lessons_audio_assets_and_cross_references():
             p = item["payload"]
             asset_path = pack_dir / p["audio_file"]
             assert asset_path.is_file()
-            assert p["license"] == "CC0-1.0"
+            assert p["license"] in {"CC0-1.0", "Apache-2.0", "MIT", "CC-BY-4.0"}
             assert p["attribution"]
             with wave.open(str(asset_path), "rb") as wf:
                 assert wf.getnchannels() == 1

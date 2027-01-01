@@ -1,6 +1,6 @@
 [package]
 name = "omni-desktop"
-version = "0.0.22"
+version = "0.0.24"
 edition = "2021"
 description = "Omni Desktop shell (Tauri 2)"
 
