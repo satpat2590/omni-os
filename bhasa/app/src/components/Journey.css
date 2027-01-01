@@ -1,0 +1,329 @@
+.journey {
+  --chapter: #ffa39a;
+  max-width: 54rem;
+  margin: auto;
+}
+.journey[data-pack="hi"] {
+  --chapter: #ffbf61;
+}
+.journey-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  padding: 0.75rem 0.25rem;
+  background: var(--bg);
+  z-index: 4;
+}
+.journey-summary > div {
+  max-width: 100%;
+}
+.journey-summary button {
+  overflow-wrap: anywhere;
+}
+.journey progress {
+  flex: 1;
+  width: 5rem;
+  min-width: 3rem;
+  height: 7px;
+  border: 0;
+  border-radius: 1rem;
+  background: #ffffff19;
+  overflow: hidden;
+  accent-color: var(--lime);
+}
+.journey progress::-webkit-progress-bar {
+  background: transparent;
+}
+.journey progress::-webkit-progress-value {
+  background: var(--lime);
+  border-radius: 1rem;
+}
+.chapter-section:nth-child(even) {
+  --chapter: #96d9d3;
+}
+.chapter {
+  position: relative;
+  overflow: hidden;
+  padding: 1.3rem 1.6rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(110deg, #20222d 20%, color-mix(in srgb, var(--chapter) 32%, #17192a));
+  border: 1px solid color-mix(in srgb, var(--chapter) 18%, transparent);
+}
+.chapter-art {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 44%;
+  color: var(--chapter);
+}
+.chapter > div {
+  max-width: 58%;
+  text-wrap: pretty;
+}
+.chapter > div > div:first-child {
+  color: var(--chapter);
+}
+.chapter > div > div:first-child span {
+  border: 1px solid;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.5rem;
+}
+.chapter p {
+  color: #e0dee4;
+}
+.chapter progress {
+  max-width: 12rem;
+}
+.chapter progress::-webkit-progress-value {
+  background: var(--chapter);
+}
+.trail {
+  position: relative;
+  width: min(100%, 40rem);
+  margin: auto;
+  padding-top: 4rem;
+  isolation: isolate;
+}
+.trail-row {
+  position: relative;
+  min-height: 10.5rem;
+  padding-bottom: 3.3rem;
+}
+.trail-link {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 2.4rem;
+  left: 0;
+  z-index: -1;
+  overflow: visible;
+}
+.trail-link path {
+  fill: none;
+  stroke: #444b45;
+  stroke-width: 5;
+  stroke-dasharray: 3 12;
+  stroke-linecap: round;
+}
+[data-status="completed"] .trail-link path {
+  stroke: var(--lime);
+  stroke-dasharray: none;
+}
+.stone {
+  position: relative;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  width: min(49%, 14rem);
+  gap: 0.65rem;
+  cursor: pointer;
+  border-radius: 1.25rem;
+  scroll-margin: 10rem;
+}
+.medal {
+  width: 4.75rem;
+  height: 4.75rem;
+  display: grid;
+  place-items: center;
+  position: relative;
+  font-size: 1.8rem;
+  color: #c6cfc8;
+  background: linear-gradient(#353936, #242824);
+  border-radius: 50%;
+  box-shadow:
+    0 5px #080908,
+    inset 0 0 0 7px var(--bg);
+}
+.medal > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: #424943;
+  stroke-width: 4;
+}
+.medal circle + circle {
+  stroke: var(--lime);
+}
+[data-status="current"] .medal,
+[data-status="completed"] .medal {
+  color: #152613;
+  background: linear-gradient(145deg, #c0fa9d, #8fdb61);
+  box-shadow:
+    0 6px #41702f,
+    inset 0 0 0 7px var(--bg),
+    0 0 35px #9fe87030;
+}
+[data-status="current"] .medal circle:first-child {
+  stroke: #517345;
+}
+.tick {
+  position: absolute;
+  right: -2px;
+  bottom: 0;
+  background: var(--lime);
+  color: #142316;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  padding: 0.2rem;
+}
+.callout {
+  position: absolute;
+  top: -2.5rem;
+  color: var(--bg);
+  background: var(--lime);
+  padding: 0.32rem 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.6rem;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-size: 0.7rem;
+}
+.callout::after {
+  content: "";
+  position: absolute;
+  bottom: -0.24rem;
+  left: calc(50% - 0.3rem);
+  width: 0.6rem;
+  height: 0.6rem;
+  transform: rotate(45deg);
+  background: inherit;
+}
+.stone-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: var(--bg);
+  padding: 0.18rem 0.4rem;
+  border-radius: 0.5rem;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+[data-status="upcoming"] .stone-title {
+  color: #b1bbb3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .medal {
+    transition: transform 0.2s ease;
+  }
+  .stone:is(:hover, :focus-visible) .medal {
+    transform: translateY(-4px);
+  }
+  .callout {
+    animation: invite 2.6s ease-in-out infinite alternate;
+  }
+  @keyframes invite {
+    to {
+      transform: translateY(-5px);
+    }
+  }
+}
+.milestone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  text-align: center;
+  padding-bottom: 1.75rem;
+}
+.journey .milestone > svg:first-child {
+  background: var(--surface-2);
+  color: var(--chapter);
+  width: 5rem;
+  height: 5rem;
+  padding: 1.1rem;
+  border: 2px solid var(--chapter);
+  border-radius: 40% 40% 55% 55%;
+  box-shadow: 0 0 28px #ffc45b17;
+}
+.unit-sheet {
+  color: var(--ink);
+  background: var(--surface-1);
+  padding: 1.4rem;
+  border-radius: 1.4rem;
+  box-shadow: 0 16px 65px #000a;
+  border: 1px solid #ffffff29;
+  width: min(24rem, 96vw);
+  max-height: 80dvh;
+  margin: auto;
+  overflow: auto;
+}
+.unit-sheet::backdrop {
+  background: #060a0a80;
+}
+.unit-sheet li {
+  font-size: 0.86rem;
+  background: var(--surface-2);
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.unit-sheet small {
+  color: var(--ink-muted);
+}
+.unit-sheet li:is([data-state="learned"], [data-state="stabilized"]) {
+  background: #9fe87020;
+  color: var(--lime);
+}
+.unit-sheet button {
+  cursor: pointer;
+}
+@supports (position-area: right) {
+  @media (min-width: 65rem) {
+    .unit-sheet {
+      inset: auto;
+      position-area: right span-all;
+      align-self: center;
+      position-try-fallbacks: flip-inline;
+      margin: 0 0.75rem;
+    }
+    .trail-row:nth-child(4n) .unit-sheet {
+      position-area: left span-all;
+    }
+  }
+}
+@media (max-width: 45rem) {
+  .chapter {
+    padding: 1rem 1rem 4rem;
+  }
+  .chapter > div {
+    max-width: 100%;
+  }
+  .chapter-art {
+    width: 49%;
+  }
+  .chapter progress {
+    max-width: 32%;
+  }
+  .stone-title {
+    font-size: 0.8rem;
+  }
+  .trail-row {
+    min-height: 11.4rem;
+  }
+  .unit-sheet {
+    inset: auto 0 0;
+    width: 100%;
+    border-radius: 1.5rem 1.5rem 0 0;
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+.paper-flight {
+  pointer-events: none;
+  position: absolute;
+  top: -15%;
+  width: 24%;
+  right: 5%;
+  color: var(--chapter);
+  opacity: 0.85;
+  filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--chapter) 18%, transparent));
+}
