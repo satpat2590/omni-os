@@ -15,9 +15,19 @@ concurrency:
   group: soul-tree-ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Where the jobs run. Each job takes its runner from a repository variable, so a machine can
+# point CI at its own runners without editing this file, and leaving the variables unset keeps
+# everything on GitHub-hosted runners.
+#
+#   OMNI_CI_RUNNER_LINUX  JSON array of labels, e.g. ["self-hosted","linux","x64","omni-ci"]
+#                         default ["ubuntu-latest"]
+#
+# A pull request whose head branch is in another repository always runs on the hosted default,
+# so a fork pull request cannot reach a self-hosted runner whatever the variables say.
+
 jobs:
   soul-tree-gate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     env:
       PYTHON_DOTENV_DISABLED: "1"

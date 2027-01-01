@@ -139,6 +139,44 @@ CI is `.github/workflows/ci.yml` (tests, web, path-gated `raga-desktop`, hygiene
 `.github/workflows/soul-tree-ci.yml` (Soul Tree validate, audit, drift, expand-check). Both run
 on every pull request and every push to `main`.
 
+### Where CI runs
+
+The long jobs (`atma-api` shards, `tests`, `web`) take their runner from a repository variable,
+so a machine can point them at its own runners without editing a workflow; leaving the variables
+unset keeps everything on GitHub. The quick gate jobs (`hygiene`, `traceability`, `review-tier`,
+`raga-changes`, `bhasa-changes`, `bhasa-app`) always stay hosted: they take seconds there and
+would only queue behind the long jobs on a small self-hosted pool.
+
+| variable | value | unset means |
+|---|---|---|
+| `OMNI_CI_RUNNER_ATMA` | JSON labels, e.g. `["self-hosted","omni-ci"]` — Linux and macOS runners both take shards | `["ubuntu-latest"]` |
+| `OMNI_CI_RUNNER_LINUX` | JSON labels, e.g. `["self-hosted","linux","x64","omni-ci"]` — `tests` and `web` need a Postgres service container, so Linux only | `["ubuntu-latest"]` |
+| `OMNI_CI_RUNNER_MACOS` | JSON labels, e.g. `["self-hosted","macOS","ARM64","omni-ci"]` | `["macos-latest"]` |
+| `OMNI_CI_PYTEST_WORKERS` | xdist workers per `atma-api` shard, e.g. `4` | `auto` |
+
+`atma-api` starts its own Postgres so that both operating systems can run it: docker `postgres:16`
+on Linux, Homebrew's `postgresql@16` on macOS (`initdb` into the runner temp directory, a free
+port, stopped at the end of the job). Give a macOS runner a label that matches `OMNI_CI_RUNNER_ATMA`
+as well as `OMNI_CI_RUNNER_MACOS` and it takes shards between `raga-desktop` runs.
+
+A pull request whose head branch is in another repository always runs on the hosted default,
+whatever the variables say.
+
+A runner joins a label by registering with it:
+
+```bash
+./config.sh --url https://github.com/satpat2590/omni-os --token <registration-token> \
+  --name <runner-name> --labels self-hosted,linux,x64,omni-ci --work _work --unattended
+sudo ./svc.sh install && sudo ./svc.sh start
+```
+
+The macOS runner installs the same way with the `osx-arm64` package and `macOS,ARM64,omni-ci`
+in place of `linux,x64,omni-ci`.
+
+`ci.yml` also splits the Atma API suite over four shards (`atma-api` matrix); `tests` needs it,
+so the required `tests` check still covers every shard. Run a branch by hand with
+`gh workflow run ci.yml --ref <branch>`.
+
 A headless Pi or OpenCode job on an instance is a registry entry with a spend cap. Instance jobs are not board clients. `monthly_usd` caps that Core job only. External agents and the Atma host gateway keep their own budgets.
 
 ```yaml
