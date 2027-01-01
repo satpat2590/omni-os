@@ -7,7 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  Link2,
+  Map as JourneyIcon,
   Mic,
   PenTool,
   Play,
@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Handwriting } from "../components/Handwriting";
 import { Lesson } from "../components/Lesson";
+import { LearningTools } from "../components/NavShell";
 import { Reader } from "../components/Reader";
 import { Shadowing } from "../components/Shadowing";
 import { SkillTest } from "../components/SkillTest";
@@ -252,17 +253,73 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
     );
   }
 
+  const tools = (
+    <LearningTools>
+      <button
+        type="button"
+        aria-pressed={!studioPanel}
+        onClick={() => {
+          setStudioPanel(null);
+          window.scrollTo(0, 0);
+        }}
+      >
+        <JourneyIcon size={16} />
+        Journey
+      </button>
+      <button type="button" aria-pressed={studioPanel === "reader"} onClick={() => setStudioPanel("reader")}>
+        <BookOpen size={16} />
+        Storytime
+      </button>
+      <button
+        type="button"
+        popoverTarget="practice-menu"
+        aria-pressed={!!studioPanel && studioPanel !== "reader"}
+      >
+        <PenTool size={16} />
+        Practice
+        <ChevronDown size={13} />
+      </button>
+      {dueCount > 0 && (
+        <button type="button" onClick={() => setStudioPanel("lesson")}>
+          Review ({dueCount})
+        </button>
+      )}
+      <nav popover="auto" id="practice-menu" className="studio-menu" aria-label="Practice">
+        <button
+          type="button"
+          popoverTarget="practice-menu"
+          popoverTargetAction="hide"
+          onClick={() => setStudioPanel("handwriting")}
+        >
+          <PenTool size={16} />
+          Character Pad
+        </button>
+        <button
+          type="button"
+          popoverTarget="practice-menu"
+          popoverTargetAction="hide"
+          onClick={() => setStudioPanel("shadowing")}
+        >
+          <Mic size={16} />
+          Pronunciation Lab
+        </button>
+        <button
+          type="button"
+          popoverTarget="practice-menu"
+          popoverTargetAction="hide"
+          onClick={() => setStudioPanel("lesson")}
+        >
+          <Play size={16} />
+          Quick Review
+        </button>
+      </nav>
+    </LearningTools>
+  );
+
   if (studioPanel && conn) {
     return (
-      <section aria-labelledby="language-roadmap-title" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setStudioPanel(null)}>
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to {lang.name} map
-          </button>
-          <span className="bhasa-cap">{lang.name} · Practice Studio</span>
-        </div>
-
+      <section aria-label={`${lang.name} practice`} className="space-y-4">
+        {tools}
         {studioPanel === "lesson" && (
           <Lesson
             conn={conn}
@@ -312,19 +369,9 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
 
   return (
     <section aria-labelledby="language-roadmap-title" className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <a href={hashForRoute({ name: "packs" })} className="bhasa-btn-ghost text-xs">
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          All languages
-        </a>
-
-        {/* Compact Omni & Soul Tree / Local Mode Chip */}
-        {local ? (
-          <a href={hashForRoute({ name: "connect" })} className="bhasa-btn-ghost text-xs">
-            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Local mode · Connect Omni
-          </a>
-        ) : (
+      {tools}
+      {!local && (
+        <div className="flex justify-end">
           <button
             type="button"
             className="bhasa-btn-ghost text-xs"
@@ -345,8 +392,8 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Compact Language Map Header */}
       <header className="bhasa-card space-y-4 p-5">
@@ -395,15 +442,6 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
                 Start Practice
-              </button>
-            )}
-            {dueCount > 0 && (
-              <button
-                type="button"
-                className="bhasa-btn-ghost text-sm"
-                onClick={() => setStudioPanel("lesson")}
-              >
-                Review Due ({dueCount})
               </button>
             )}
           </div>
@@ -725,37 +763,6 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           })}
         </div>
       ) : null}
-
-      {/* Tucked Practice Studio Strip */}
-      <div className="bhasa-card space-y-2.5 p-4">
-        <span className="bhasa-cap">Practice Studio · Free Practice</span>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="bhasa-btn-ghost text-xs"
-            onClick={() => setStudioPanel("handwriting")}
-          >
-            <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-            Character Pad
-          </button>
-          <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setStudioPanel("reader")}>
-            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            Story Library
-          </button>
-          <button
-            type="button"
-            className="bhasa-btn-ghost text-xs"
-            onClick={() => setStudioPanel("shadowing")}
-          >
-            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-            Pronunciation Lab
-          </button>
-          <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setStudioPanel("lesson")}>
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            Quick Review
-          </button>
-        </div>
-      </div>
     </section>
   );
 }

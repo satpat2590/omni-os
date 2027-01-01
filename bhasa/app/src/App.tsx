@@ -48,6 +48,7 @@ export function App() {
 
   return (
     <NavShell
+      packs={session.packs}
       route={route}
       phase={session.phase}
       mounted={session.mounted}
@@ -60,7 +61,7 @@ export function App() {
     >
       {route.name === "packs" && <PacksScreen session={session} onRetry={() => void refresh()} />}
       {route.name === "pack" && (
-        <PackDetailScreen onSaved={refresh} packId={route.packId} session={session} />
+        <PackDetailScreen key={route.packId} onSaved={refresh} packId={route.packId} session={session} />
       )}
       {route.name === "unit" && (
         <UnitSession
