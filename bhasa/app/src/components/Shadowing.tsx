@@ -62,6 +62,7 @@ export function Shadowing({
   const [progress, setProgress] = useState(0);
   const [comparison, setComparison] = useState<PitchComparison | null>(null);
   const [savedClipIds, setSavedClipIds] = useState<Record<string, boolean>>({});
+  const [revealed, setRevealed] = useState(false);
   const [meaningAnswer, setMeaningAnswer] = useState("");
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
@@ -109,6 +110,7 @@ export function Shadowing({
       setAllClips(available);
       setIndex(0);
       setComparison(null);
+      setRevealed(false);
       setMessage(available.length ? "" : "No pitch clips in this language yet.");
     } catch {
       setMessage("Cannot load audio. Check your host connection.");
@@ -257,6 +259,7 @@ export function Shadowing({
       );
       if (ok) {
         setSavedClipIds((prev) => ({ ...prev, [clip.item_id]: true }));
+        setRevealed(true);
         setMeaningAnswer("");
         onSaved?.();
       }
@@ -271,6 +274,7 @@ export function Shadowing({
   const observedPoints = comparison?.observedNormalized.length
     ? contourPoints(comparison.observedNormalized, 260, 72)
     : "";
+  const showTranscript = clip ? revealed || Boolean(savedClipIds[clip.item_id]) : false;
 
   return (
     <section className="bhasa-card space-y-4 p-6" aria-label="Listening">
@@ -298,80 +302,100 @@ export function Shadowing({
             onChange={(e) => {
               setIndex(Number(e.target.value));
               setComparison(null);
+              setRevealed(false);
               setMeaningAnswer("");
               setMessage("");
             }}
           >
             {clips.map((c, i) => (
               <option key={c.item_id} value={i}>
-                {c.payload.text}
+                {revealed || savedClipIds[c.item_id] ? c.payload.text : `Phrase ${i + 1} of ${clips.length}`}
               </option>
             ))}
           </select>
 
-          <div className="space-y-1">
-            <p className="text-lg font-medium" lang={pack}>
-              {clip.payload.text}
-            </p>
-            <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
-              {clip.payload.reading} · {clip.payload.translation}
-            </p>
-          </div>
+          {showTranscript ? (
+            <>
+              <div className="space-y-1">
+                <p className="text-lg font-medium" lang={pack}>
+                  {clip.payload.text}
+                </p>
+                <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
+                  {clip.payload.reading} · {clip.payload.translation}
+                </p>
+              </div>
 
-          {/* Visual Pitch Contour Chart */}
-          <div
-            className="rounded-xl border p-3"
-            style={{ background: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
-          >
+              {/* Visual Pitch Contour Chart */}
+              <div
+                className="rounded-xl border p-3"
+                style={{ background: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
+              >
+                <div
+                  className="mb-1 flex items-center justify-between font-mono text-[11px]"
+                  style={{ color: "var(--ink-muted)" }}
+                >
+                  <span>Pitch contour (Low → High)</span>
+                  {comparison?.observedNormalized.length ? (
+                    <span style={{ color: comparison.matched ? "var(--lime)" : "var(--accent-amber)" }}>
+                      Your pitch · {comparison.score}% match
+                    </span>
+                  ) : (
+                    <span>Reference guide</span>
+                  )}
+                </div>
+                <svg
+                  viewBox="0 0 260 72"
+                  className="h-18 w-full"
+                  role="img"
+                  aria-label="Pitch contour comparison chart"
+                >
+                  <line
+                    x1="12"
+                    y1="36"
+                    x2="248"
+                    y2="36"
+                    stroke="currentColor"
+                    strokeOpacity="0.12"
+                    strokeDasharray="3 3"
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="#9fe870"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={targetPoints}
+                  />
+                  {observedPoints && (
+                    <polyline
+                      fill="none"
+                      stroke="#f6c453"
+                      strokeWidth="2"
+                      strokeDasharray="4 2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={observedPoints}
+                    />
+                  )}
+                </svg>
+              </div>
+            </>
+          ) : (
             <div
-              className="mb-1 flex items-center justify-between font-mono text-[11px]"
-              style={{ color: "var(--ink-muted)" }}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
+              style={{ background: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
             >
-              <span>Pitch contour (Low → High)</span>
-              {comparison?.observedNormalized.length ? (
-                <span style={{ color: comparison.matched ? "var(--lime)" : "var(--accent-amber)" }}>
-                  Your pitch · {comparison.score}% match
-                </span>
-              ) : (
-                <span>Reference guide</span>
-              )}
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">Listen first</p>
+                <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+                  Play the spoken phrase and enter what you heard before revealing the script.
+                </p>
+              </div>
+              <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setRevealed(true)}>
+                Reveal transcript &amp; shadow
+              </button>
             </div>
-            <svg
-              viewBox="0 0 260 72"
-              className="h-18 w-full"
-              role="img"
-              aria-label="Pitch contour comparison chart"
-            >
-              <line
-                x1="12"
-                y1="36"
-                x2="248"
-                y2="36"
-                stroke="currentColor"
-                strokeOpacity="0.12"
-                strokeDasharray="3 3"
-              />
-              <polyline
-                fill="none"
-                stroke="#9fe870"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={targetPoints}
-              />
-              {observedPoints && (
-                <polyline
-                  fill="none"
-                  stroke="#f6c453"
-                  strokeWidth="2"
-                  strokeDasharray="4 2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={observedPoints}
-                />
-              )}
-            </svg>
-          </div>
+          )}
 
           {/* Spoken Playback + Pitch Melody Guide */}
           <div className="flex flex-wrap gap-2">
