@@ -305,11 +305,11 @@ const TITLE_RULES = [
 function writeCases(cwd: string, topics: object[], signal?: AbortSignal) {
   return askPi(cwd, [
     TITLE_RULES,
-    "For each topic below write 12 titles that someone would type when they mean that topic.",
-    "Think of 12 different people and situations. Most titles should be about something the description does not mention.",
-    "Each must clearly belong to its topic and to none of its not_these. Use the topic's own name in at most two.",
+    "For each topic below write titles that someone would type when they mean that topic, in two lists.",
+    "plain: 8 titles that simply say they are doing the activity, in everyday words. specific: 8 titles by 8 different people, each about one real part of it, preferably one the description does not mention. Someone reading only the title must still be able to tell the topic.",
+    "Each must clearly belong to its topic and to none of its not_these. Use the topic's exact name in at most two.",
     "If it has children, its titles must be about the topic as a whole and fit no single child.",
-    'Format: [{"node": "<node>", "titles": ["...", "..."]}]',
+    'Format: [{"node": "<node>", "plain": ["..."], "specific": ["..."]}]',
     JSON.stringify(topics),
   ].join("\n"), ["--no-tools", "--thinking", "low"], signal);
 }
@@ -404,7 +404,7 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
     "Translate personal requests into reusable skills for many users. Keep private details out of examples. Read atma/soul_tree/AGENTS.md and the Soul Tree manifest first. Validate every batch.",
     "- **Growing the tree:** Work in rounds. (1) Pick a theme: what the owner named, unclassified Dharma tasks, or a thin branch. (2) Run `soul_tree_gaps` on it. (3) Look up each group of gaps with `soul_tree_inspect` and choose: an existing node only needs an example, a node is missing, or neither. (4) Add 4 to 10 nodes with `soul_tree_add_nodes`, and send again only the nodes it names a problem for. After two failed tries drop the node; never bend a description just to pass. (5) Go on to the next theme until a round finds nothing worth a node. Say which gaps you left and why.",
     "- **What deserves a node:** a skill or practice someone returns to for months. Not one task, a brand, or a finer cut of a node that already takes those tasks well. Housework, shopping and admin are errands: they earn nothing and never get a node, however often they show up as gaps. New children come in twos or more.",
-    "- **Examples decide the routing:** write at least 6, each as a person would type it, each with a word only this node would use. Short general ones (`Go to the gym`) pull in tasks from other nodes. When you add children, move the parent's specific examples down to them and keep the parent's general.",
+    "- **Examples decide the routing:** write 8 to 12, each as a person would type it. Start with at least four plain ways to say the activity itself (`Coach the under-9s football team`, `help coach my son's basketball`), since that is what most people type, then specific ones from different corners. Do not fill a node with odd titles copied from `soul_tree_gaps`. A title that fits several nodes (`Go to the gym`, `Read it again`) pulls tasks away from them. When you add children, move the parent's specific examples down to them and keep the parent's general.",
     "- **Two roots, one node:** an activity gets one node, in the root of what it builds in the person doing it, not of its subject: yoga is physical, but coaching a football team builds people skills, so it is social. If nearly every ordinary task on it also builds a skill in another root, name that one node in `also_in`; tasks are then tagged with both and their points are shared. Test it: write five ordinary tasks, and at least four must build both. If it depends on the task (dinner for friends, a charity run), leave it out. Studying an activity (yoga philosophy) is a different node with no second home. Children inherit it, so test their tasks too, and if only some fit, name it on those. Never make a node for the same activity under two roots.",
     "- **Goals and proof:** When the owner names a goal, first ask what they already know and how far they want to take it, unless they said. Answer from the live tree, not with a general study plan: search every topic of the goal with `soul_tree_inspect`, under all four roots, before you call a node missing. Then report the nodes that already fit, the nodes missing, and the `proof` the tool shows for each. Proof lives in `atma/soul_tree/dokim_groups.yaml` (which nodes share a proof) and `atma/exams/*.yaml` (question packs; follow `atma/exams/README.md`). Name the nodes whose proof is `none` as the gaps to pad out next.",
     "- **Padding out proof:** Link existing proof in dokim_groups.yaml. Report missing question packs for separate review. Never weaken a pass mark or rule. Run test_exams.py and test_dokim_groups.py after group edits.",
@@ -1995,7 +1995,7 @@ export default function (pi: ExtensionAPI) {
     name: "soul_tree_add_nodes",
     label: "Add Soul Tree Nodes",
     description:
-      "Add a batch of nodes with their test cases, whole or not at all. A separate writer makes the cases. The batch must pass schema, duplicate and rubric checks, its tasks must reach the new nodes, and no task that was right may move to one. The draft is kept between calls: send again only the nodes you change, `drop` the ones you give up, or call with neither to try again.",
+      "Add a batch of nodes with their test cases, whole or not at all. A separate writer makes the cases. The batch must pass schema, duplicate and rubric checks, its tasks must reach the new nodes, and no task that was right may move to one. The draft is kept between calls: send again only the nodes you change, `drop` the ones you give up (also a node you added since the last commit), or call with neither to try again.",
     parameters: Type.Object({
       nodes: Type.Optional(Type.Array(Type.Object({
         name: Type.String({ description: "At most 50 characters. The id is the parent's id plus this name." }),
@@ -2005,11 +2005,11 @@ export default function (pi: ExtensionAPI) {
         outcome: Type.String({ description: "First person: I intend to ..." }),
         includes: Type.Array(Type.String(), { description: "2 or 3 concrete things in scope" }),
         excludes: Type.Array(Type.String(), { description: "2 or 3 boundaries, each ending (use <node id>)" }),
-        examples: Type.Array(Type.String(), { description: "At least 6 varied, realistic task titles" }),
+        examples: Type.Array(Type.String(), { description: "8 to 12 task titles: at least 4 plain ways to say the activity, then specific ones" }),
         also_in: Type.Optional(Type.Array(Type.String(), { description: "One node id in another root, if nearly every task builds both" })),
         tag_dependencies: Type.Optional(Type.Array(Type.String(), { description: "Node ids to learn first" })),
       }))),
-      drop: Type.Optional(Type.Array(Type.String(), { description: "Draft node ids to give up on" })),
+      drop: Type.Optional(Type.Array(Type.String(), { description: "Node ids to take back, from the draft or added since the last commit" })),
     }),
     async execute(_id, params, signal, onUpdate, ctx) {
       const cwd = findRepoRoot(ctx.cwd || process.cwd());
@@ -2017,7 +2017,7 @@ export default function (pi: ExtensionAPI) {
       const show = (result: { ok: boolean }) =>
         ({ content: [{ type: "text" as const, text: JSON.stringify(result, null, 1) }], details: { ok: result.ok } });
       const { need_cases: topics, ...checked } = await batch(cwd, "draft", { nodes: params.nodes || [], drop: params.drop || [] }, signal);
-      if (!checked.ok) return show(checked);
+      if (!checked.ok || !checked.draft.length) return show(checked);
       onUpdate?.({ content: [{ type: "text", text: "The nodes pass. Getting test cases and checking where tasks go." }], details: {} });
       const written = topics.length ? await writeCases(cwd, topics, signal) : "";
       const result = await batch(cwd, "add", { written }, signal);

@@ -1064,7 +1064,7 @@ if command == "route":
 elif command == "draft" and not request["nodes"]:
     print(json.dumps({"ok": False, "problems": [{"code": "already_covered"}]}))
 elif command == "draft":
-    print(json.dumps({"ok": True, "problems": [], "need_cases": [{"node": "mental/a"}]}))
+    print(json.dumps({"ok": True, "draft": ["mental/a"], "problems": [], "need_cases": [{"node": "mental/a"}]}))
 else:
     print(json.dumps({"ok": True, "added": ["mental/a"]}))
 """)

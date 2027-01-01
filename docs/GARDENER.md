@@ -24,7 +24,8 @@ Each round uses two tools, both backed by `scripts/gardener_batch.py`:
    shows where Odin files each one today: nowhere, unsure, stops at a parent, or lands.
 2. `soul_tree_add_nodes` takes the nodes Gardener proposes and adds them whole or not at all.
    Another separate model writes four test tasks per node. It is told what the node is, not its
-   examples, and Gardener never sees the two that go to holdout. The batch is refused when:
+   examples, and Gardener never sees the two that go to holdout. Reworded copies of an example are
+   thrown away. The batch is refused when:
    - it breaks a schema, rubric or duplicate rule;
    - another branch already answers for most of a node's examples;
    - none of a node's development tasks reach it;

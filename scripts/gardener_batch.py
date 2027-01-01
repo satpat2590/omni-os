@@ -123,20 +123,44 @@ def wrong_topics(nodes, routes):
     return problems
 
 
+def undo(nid):
+    """Take back a node that was added but never committed, with its cases."""
+    from atma.soul_tree.importer import write_batch
+    from atma.soul_tree.schema import load_tree, remove_node
+
+    committed = json.loads(subprocess.run(["git", "show", f"HEAD:{BENCH}"], text=True, capture_output=True,
+                                          check=True).stdout)
+    old, benchmark = {c["id"] for c in committed["cases"]}, json.loads(BENCH.read_text())
+    mine = {c["id"] for c in benchmark["cases"] if _case_ids(nid).fullmatch(c["id"])}
+    if not mine or mine & old:
+        raise ValueError(f"{nid} is not in the draft and was not added since the last commit, so it stays.")
+    tree = load_tree(TREE)
+    tree = remove_node(tree, nid)
+    benchmark["cases"] = [c for c in benchmark["cases"] if c["id"] not in mine]
+    write_batch(tree, TREE, benchmark, BENCH)
+
+
+def _case_ids(nid):
+    return re.compile(rf"gardener-{re.escape('-'.join(nid.split('/')[1:]))}-\d+")
+
+
 def draft(nodes, drop=()):
     from atma.soul_tree.importer import import_batch
     from atma.soul_tree.schema import load_tree
 
     state = load_state()
     for nid in drop:
-        state["nodes"].pop(nid, None)
+        if state["nodes"].pop(nid, None) is None:
+            undo(nid)
         state["cases"].pop(nid, None)
     for raw in nodes:
         raw = {k: v for k, v in raw.items() if v not in (None, [], "") and k != "id"}
         state["nodes"][node_id(raw)] = raw
     save_state(state)
     if not state["nodes"]:
-        raise ValueError("The draft is empty. Send at least one node.")
+        if not drop:
+            raise ValueError("The draft is empty. Send at least one node.")
+        return {"ok": True, "dropped": list(drop), "draft": [], "need_cases": []}
 
     problems = [
         {"code": "one_second_home", "node_id": nid, "message": f"{nid}: a node can have only one second home."}
@@ -182,24 +206,28 @@ def make_cases(written, nodes, benchmark):
     taken = {" ".join(c["title"].casefold().split()) for c in benchmark["cases"]}
     used_ids = {c["id"] for c in benchmark["cases"]}
     cases, short = {}, []
-    titles_by_node = {row.get("node"): row.get("titles") or [] for row in written if isinstance(row, dict)}
+    by_node = {row.get("node"): row for row in written if isinstance(row, dict)}
     for nid in nodes:
-        kept = []
-        for title in titles_by_node.get(nid, []):
-            title = " ".join(str(title).split())
-            key = title.casefold()
-            if not 3 <= len(title) <= 140 or key in taken:
-                continue
-            if any(same_task(title, other) for other in (*nodes[nid].get("examples", []), *kept)):
-                continue
-            taken.add(key)
-            kept.append(title)
+        usable = {"plain": [], "specific": []}
+        for kind, found in usable.items():
+            for title in by_node.get(nid, {}).get(kind) or []:
+                title = " ".join(str(title).split())
+                if not 3 <= len(title) <= 140 or title.casefold() in taken:
+                    continue
+                known = (*nodes[nid].get("examples", []), *usable["plain"], *usable["specific"])
+                if not any(same_task(title, other) for other in known):
+                    found.append(title)
+        # Both splits get one of each kind, as far as there are enough.
+        plain, specific = usable.values()
+        spare = plain[2:] + specific[2:]
+        kept = (plain[:2] + specific[:2] + spare)[:CASES_PER_NODE]
         if len(kept) < CASES_PER_NODE:
             short.append(nid)
             continue
+        taken.update(title.casefold() for title in kept)
         slug = "-".join(nid.split("/")[1:])
         cases[nid] = []
-        for index, title in enumerate(kept[:CASES_PER_NODE], 1):
+        for index, title in enumerate(kept, 1):
             case_id = f"gardener-{slug}-{index}"
             if case_id in used_ids:
                 raise ValueError(f"Case id {case_id} is already in the benchmark.")
@@ -223,17 +251,23 @@ def _score(tree, cases):
 
 
 def _baseline(tree, cases):
-    """Scores before the batch, kept until the tree or the benchmark changes."""
-    from atma.soul_tree.drift import build_snapshot
-
-    key = hashlib.sha256((build_snapshot(tree)["content_hash"] + BENCH.read_text()).encode()).hexdigest()
+    """Scores of the tree as it is, kept until the tree or its development cases change."""
     cache = state_path().with_name("gardener-baseline.json")
-    if cache.is_file():
-        saved = json.loads(cache.read_text())
-        if saved["key"] == key:
-            return saved["scores"]
-    scores = _score(tree, cases)
-    cache.write_text(json.dumps({"key": key, "scores": scores}))
+    saved = json.loads(cache.read_text()) if cache.is_file() else {}
+    if saved.get("key") == _baseline_key(tree, cases):
+        return saved["scores"]
+    return _keep_baseline(tree, cases, _score(tree, cases))
+
+
+def _baseline_key(tree, cases):
+    from atma.soul_tree.drift import compute_content_hash
+
+    return hashlib.sha256((compute_content_hash(tree) + json.dumps(cases, sort_keys=True)).encode()).hexdigest()
+
+
+def _keep_baseline(tree, cases, scores):
+    state_path().with_name("gardener-baseline.json").write_text(
+        json.dumps({"key": _baseline_key(tree, cases), "scores": scores}))
     return scores
 
 
@@ -295,11 +329,12 @@ def add(written_text=""):
     if not problems:
         old_dev = [c for c in benchmark["cases"] if c["split"] == "dev_cal"]
         new_dev = [c for c in new_bench["cases"] if c["split"] == "dev_cal"]
-        problems, notes = compare(_baseline(tree, old_dev), _score(new_tree, new_dev), new_dev,
-                                  set(report["added"]), batch_cases)
+        after = _score(new_tree, new_dev)
+        problems, notes = compare(_baseline(tree, old_dev), after, new_dev, set(report["added"]), batch_cases)
     if problems:
         return {"ok": False, "problems": problems, **notes}
     write_batch(new_tree, TREE, new_bench, BENCH)
+    _keep_baseline(new_tree, new_dev, after)
     state_path().unlink()
     return {"ok": True, "added": report["added"], "cases_added": report["cases_added"],
             "total_nodes": report["total_nodes"], **notes}

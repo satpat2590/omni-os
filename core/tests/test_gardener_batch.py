@@ -20,19 +20,20 @@ def _case(cid, title, split="dev_cal"):
 
 
 def test_cases_are_split_and_copies_are_dropped():
-    titles = ["solder headphone cables for my dad", "Known task", "fix a cold joint on my amp", "fix the amp's cold joints",
-              "practise drag soldering", "learn to desolder chips", "build a practice board kit"]
-    written = batch.read_titles("Here you go:\n" + json.dumps([{"node": SOLDER, "titles": titles}]) + "\nDone")
+    plain = ["solder headphone cables for my dad", "Known task", "practise drag soldering", "join wires with an iron", "melt tin"]
+    specific = ["fix a cold joint on my amp", "fix the amp's cold joints", "learn to desolder chips"]
+    written = batch.read_titles(
+        "Here you go:\n" + json.dumps([{"node": SOLDER, "plain": plain, "specific": specific}]) + "\nDone")
     cases, short = batch.make_cases(written, NODES, {"cases": [_case("old", "known task")]})
     assert short == []
     assert [c["title"] for c in cases[SOLDER]] == [
-        "fix a cold joint on my amp", "practise drag soldering", "learn to desolder chips", "build a practice board kit"]
+        "practise drag soldering", "join wires with an iron", "fix a cold joint on my amp", "learn to desolder chips"]
     assert [c["split"] for c in cases[SOLDER]] == ["dev_cal", "holdout"] * 2
     assert cases[SOLDER][0]["id"] == "gardener-crafts-soldering-1"
 
 
 def test_too_few_usable_titles_leaves_the_node_without_cases():
-    assert batch.make_cases([{"node": SOLDER, "titles": ["solder things"]}], NODES, {"cases": []}) == ({}, [SOLDER])
+    assert batch.make_cases([{"node": SOLDER, "plain": ["solder things"]}], NODES, {"cases": []}) == ({}, [SOLDER])
     with pytest.raises(ValueError, match="no list"):
         batch.read_titles("Sorry, I can't.")
 
@@ -92,3 +93,31 @@ def test_case_writer_is_not_shown_examples(monkeypatch):
     topic = batch._topic(SOLDER, nodes)
     assert topic["not_these"] == ["Jewelry: Rings"] and topic["children"] == ["Surface Mount"]
     assert "headphone" not in json.dumps(topic)
+
+
+def test_drop_takes_back_an_added_node_but_not_a_committed_one(tmp_path, monkeypatch):
+    from atma.soul_tree.schema import SoulNode, SoulTree, load_tree, save_tree
+
+    def node(nid, parent=None):
+        return SoulNode(id=nid, name=nid.split("/")[-1].title(), category="mental", parent=parent, description="d",
+                        outcome="I intend to", examples=["do it"])
+
+    monkeypatch.chdir(tmp_path)
+    for path in (batch.TREE, batch.BENCH):
+        path.parent.mkdir(parents=True)
+    tree = SoulTree(version=2, name="t", roots=["mental"], nodes=[node("mental/crafts"), node("mental/old")])
+    save_tree(tree, batch.TREE)
+    old = _case("gardener-old-1", "an old task")
+    batch.BENCH.write_text(json.dumps({"cases": [old]}))
+    for command in (["init", "-q"], ["add", "."], ["-c", "user.name=T", "-c", "user.email=t@example.invalid",
+                                                    "commit", "-qm", "base"]):
+        subprocess.run(["git", *command], check=True)
+    tree.nodes.append(node(SOLDER, "mental/crafts"))
+    save_tree(tree, batch.TREE)
+    batch.BENCH.write_text(json.dumps({"cases": [old, _case("gardener-crafts-soldering-1", "melt tin")]}))
+
+    assert batch.draft([], [SOLDER]) == {"ok": True, "dropped": [SOLDER], "draft": [], "need_cases": []}
+    assert SOLDER not in load_tree(batch.TREE).node_map()
+    assert json.loads(batch.BENCH.read_text())["cases"] == [old]
+    with pytest.raises(ValueError, match="so it stays"):
+        batch.draft([], ["mental/old"])
