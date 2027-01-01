@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Any, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 _SPACE_RE = re.compile(r"\s+")
 _EDGE_PUNCT = ".。?？!！,、"
@@ -230,6 +230,16 @@ def generate_drills(
             if limit is not None and len(drills) >= limit:
                 return drills
     return drills
+
+
+def offline_forms(pack: Mapping[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
+    """Each grammar item's forms with prompt and answers, for the app's offline lessons."""
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for drill in generate_drills(pack):
+        out.setdefault(drill.item_id, []).append(
+            {"form_id": drill.form_id, "prompt": drill.prompt, "accepted": drill.accepted}
+        )
+    return out
 
 
 def grade_answer(

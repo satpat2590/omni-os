@@ -386,6 +386,21 @@ def load_all_packs(packs_dir: Path = PACKS_DIR) -> List[Dict[str, Any]]:
     return [load_pack(p) for p in discover_packs(packs_dir)]
 
 
+def write_offline_forms(packs_dir: Path = PACKS_DIR, *, pack_id: Optional[str] = None) -> List[Path]:
+    """Write ``forms.json`` beside each pack with grammar items; the app bundles it for offline use."""
+    written: List[Path] = []
+    for path in discover_packs(packs_dir):
+        pack = load_pack(path)
+        if pack_id is not None and pack["pack_id"] != pack_id:
+            continue
+        forms = morphology.offline_forms(pack)
+        if forms:
+            target = path.with_name("forms.json")
+            target.write_text(json.dumps(forms, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            written.append(target)
+    return written
+
+
 def sync_pack_to_db(conn, pack: Mapping[str, Any]) -> Dict[str, Any]:
     """Idempotently upsert a validated pack and its items into ``bhasa.packs`` / ``bhasa.items``."""
     errors = validate_pack(pack)

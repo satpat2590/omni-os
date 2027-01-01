@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LOCAL_CONNECTION } from "./api";
+import { checkCardLocally, getLesson, type Receipt } from "./lesson";
 import {
   buildLocalCheckpointQuiz,
   getLocalDiagnostics,
@@ -7,6 +9,7 @@ import {
   listLocalPackSummaries,
   syncLocalSessionsToOmni,
 } from "./localEngine";
+import { buildLanguageRoadmap, type LanguageBundle } from "./roadmap";
 import { clearBhasaStorage, type HostConnection } from "./storage";
 
 describe("localEngine", () => {
@@ -87,3 +90,103 @@ it.each(["ja", "hi"])(
     }
   },
 );
+
+describe("offline grammar forms", () => {
+  beforeEach(async () => {
+    await clearBhasaStorage();
+  });
+
+  const bundle = (pack: string) => handleLocalBhasaRequest<LanguageBundle>("GET", `/api/bhasa/packs/${pack}`);
+
+  const grade = async (pack: string, item_id: string, form_id: string, response: string) => {
+    const receipt = await handleLocalBhasaRequest<Receipt>("POST", "/api/bhasa/sessions", {
+      session_id: `bhasa:${item_id}:${form_id}`,
+      pack_id: pack,
+      modality: "practice",
+      attempts: [{ item_id, form_id, response, hint_used: false }],
+    });
+    return receipt.results[0];
+  };
+
+  it.each(["ja", "hi"])("bundles a prompt and answers for every %s grammar form", async (pack) => {
+    const items = (await bundle(pack)).items.filter((i) => i.kind === "morphology");
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      const { forms } = item.payload as { forms: unknown[] };
+      for (const form of forms) {
+        expect(form).toEqual({
+          form_id: expect.any(String),
+          prompt: expect.stringContaining("->"),
+          accepted: expect.arrayContaining([expect.any(String)]),
+        });
+      }
+    }
+  });
+
+  it("previews and grades an ichidan verb", async () => {
+    const { queue } = await handleLocalBhasaRequest<{
+      queue: { item_id: string; drill_preview?: { form_id: string; prompt: string } }[];
+    }>("GET", "/api/bhasa/drill?pack=ja&modality=practice&limit=5000");
+    expect(queue.find((d) => d.item_id === "morph.taberu")?.drill_preview).toEqual({
+      form_id: "polite",
+      prompt: "食べる (to eat) -> polite present (-masu)",
+    });
+
+    expect(await grade("ja", "morph.taberu", "polite", "食べます")).toMatchObject({ correct: true });
+    expect(await grade("ja", "morph.taberu", "te_form", "たべて")).toMatchObject({ correct: true });
+    expect(await grade("ja", "morph.taberu", "past", "食べる")).toMatchObject({
+      correct: false,
+      expected: "食べた",
+    });
+  });
+
+  it("grades a godan irregular", async () => {
+    expect(await grade("ja", "morph.iku", "past", "行った")).toMatchObject({ correct: true });
+    expect(await grade("ja", "morph.iku", "te_form", "いって")).toMatchObject({ correct: true });
+    expect(await grade("ja", "morph.iku", "past", "行いた")).toMatchObject({
+      correct: false,
+      expected: "行った",
+    });
+  });
+
+  it("grades a Hindi noun in Devanagari or romanised", async () => {
+    expect(await grade("hi", "morph.ladka", "plural", "लड़के")).toMatchObject({ correct: true });
+    expect(await grade("hi", "morph.ladka", "oblique_pl", "ladkon")).toMatchObject({ correct: true });
+    expect(await grade("hi", "morph.ladka", "oblique_pl", "लड़के")).toMatchObject({
+      correct: false,
+      expected: "लड़कों",
+    });
+  });
+
+  it("quizzes and completes Japanese Unit 16", async () => {
+    const unit = async () => {
+      const units = buildLanguageRoadmap(await bundle("ja")).stages.flatMap((stage) => stage.units);
+      const found = units.find((u) => u.unitId === "ja_sent_breakfast");
+      if (!found) throw new Error("Expected the breakfast unit");
+      return found;
+    };
+    const { practiceItemIds } = await unit();
+    const cards = await getLesson(LOCAL_CONNECTION, "ja", { itemIds: practiceItemIds, level: "n5" });
+    expect(cards.map((c) => c.item_id).sort()).toEqual([...practiceItemIds].sort());
+
+    const attempts = cards.map((card) => {
+      const form = card.item.payload.forms?.[0];
+      const response =
+        typeof form === "object" ? (form.accepted[0] ?? "") : (card.item.payload.accepted?.[0] ?? "");
+      expect(checkCardLocally(card, response)).toMatchObject({ verifiable: true, correct: true });
+      expect(checkCardLocally(card, "x")).toMatchObject({ verifiable: true, correct: false });
+      return { item_id: card.item_id, form_id: card.drill_preview?.form_id, response, hint_used: false };
+    });
+    // A card needs three correct reviews before its unit counts it as learned.
+    for (const round of [1, 2, 3]) {
+      const receipt = await handleLocalBhasaRequest<Receipt>("POST", "/api/bhasa/sessions", {
+        session_id: `bhasa:unit16:${round}`,
+        pack_id: "ja",
+        modality: "practice",
+        attempts,
+      });
+      expect(receipt.correct_count).toBe(cards.length);
+    }
+    expect((await unit()).status).toBe("completed");
+  });
+});

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import json
+import shutil
 import wave
 from pathlib import Path
 
@@ -171,6 +173,28 @@ def test_hindi_morphology_inflections_and_irregulars():
     assert drills[("लड़का", "oblique_pl")].expected_surface == "लड़कों"
     assert drills[("कमरा", "oblique_sg")].expected_surface == "कमरे"
     assert drills[("कमरा", "oblique_pl")].expected_surface == "कमरों"
+
+
+def test_committed_offline_forms_match_the_engine():
+    """The app bundles ``forms.json``; regenerate it with ``bhasa packs forms``."""
+    for path in packs.discover_packs(PACKS_DIR):
+        expected = morphology.offline_forms(packs.load_pack(path))
+        target = path.with_name("forms.json")
+        committed = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
+        assert committed == expected, f"{target} is stale: run `bhasa/bin/bhasa packs forms`"
+
+
+def test_write_offline_forms_covers_irregulars(tmp_path: Path):
+    for pack_id in ("ja", "hi"):
+        target = tmp_path / pack_id
+        target.mkdir()
+        shutil.copy(PACKS_DIR / pack_id / "pack.yaml", target / "pack.yaml")
+        shutil.copytree(PACKS_DIR / pack_id / "audio", target / "audio")
+    written = packs.write_offline_forms(tmp_path, pack_id="ja")
+    assert written == [tmp_path / "ja" / "forms.json"]
+    forms = json.loads(written[0].read_text(encoding="utf-8"))
+    past = next(f for f in forms["morph.iku"] if f["form_id"] == "past")
+    assert past["accepted"] == ["行った", "いった"]
 
 
 def test_grade_answer_normalization_and_distractors():
