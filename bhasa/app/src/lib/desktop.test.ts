@@ -33,6 +33,12 @@ function installMockTauri(options: {
       case "bhasa_keychain_delete":
         keychain.delete(String(args?.accountId ?? ""));
         return undefined;
+      case "bhasa_fetch": {
+        // Stands in for the native client: the stubbed fetch plays the host.
+        const req = args?.req as { url: string; headers: Record<string, string> };
+        const res = await fetch(req.url, { headers: req.headers });
+        return { status: res.status, headers: {}, body_base64: btoa(await res.text()) };
+      }
       default:
         throw new Error(`Unexpected command: ${cmd}`);
     }

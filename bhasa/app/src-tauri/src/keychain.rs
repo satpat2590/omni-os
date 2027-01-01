@@ -143,7 +143,10 @@ mod tests {
         fn set(&self, account_id: &str, secret: &str) -> Result<(), String> {
             let id = validate_account_id(account_id)?;
             let val = validate_secret(secret)?;
-            self.0.lock().unwrap().insert(id.to_string(), val.to_string());
+            self.0
+                .lock()
+                .unwrap()
+                .insert(id.to_string(), val.to_string());
             Ok(())
         }
         fn delete(&self, account_id: &str) -> Result<(), String> {

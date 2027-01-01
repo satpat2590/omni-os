@@ -18,7 +18,7 @@ export function isTauriDesktop(): boolean {
   return typeof window !== "undefined" && typeof window.__TAURI_INTERNALS__?.invoke === "function";
 }
 
-function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+export function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const invoke = window.__TAURI_INTERNALS__?.invoke;
   if (!invoke) {
     return Promise.reject(new Error("Tauri desktop runtime is not active"));
