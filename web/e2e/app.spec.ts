@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { createWebUser, invite, passkeyInvite, requireOwnerFor } from "./fixture";
-import { BRIDGE_PORT, PREVIEW_PORT } from "./ports";
+
+// Workers inherit the actual listening ports from global setup.
+const { E2E_BRIDGE_PORT: BRIDGE_PORT, E2E_PREVIEW_PORT: PREVIEW_PORT } = process.env;
+test.use({ baseURL: `http://127.0.0.1:${BRIDGE_PORT}` });
 
 const unique = (browser: string, label: string) =>
   `${label} ${browser} ${Math.random().toString(36).slice(2, 7)}`;
