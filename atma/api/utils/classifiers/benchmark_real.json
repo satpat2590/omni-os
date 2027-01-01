@@ -26451,6 +26451,206 @@
       ],
       "expect_abstain": false,
       "split": "holdout"
+    },
+    {
+      "id": "gardener-communication-and-mentorship-mentoring-and-coaching-coaching-recreational-sports-1",
+      "title": "coach my kid's soccer team",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Mentoring and Coaching",
+        "Coaching Recreational Sports"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-communication-and-mentorship-mentoring-and-coaching-coaching-recreational-sports-2",
+      "title": "volunteer coach for youth t-ball",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Mentoring and Coaching",
+        "Coaching Recreational Sports"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "gardener-communication-and-mentorship-mentoring-and-coaching-coaching-recreational-sports-3",
+      "title": "plan a fun dribbling drill for U8 soccer",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Mentoring and Coaching",
+        "Coaching Recreational Sports"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-communication-and-mentorship-mentoring-and-coaching-coaching-recreational-sports-4",
+      "title": "set up portable goals before rec soccer practice",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Communication and Mentorship",
+        "Mentoring and Coaching",
+        "Coaching Recreational Sports"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "gardener-family-home-caregiving-for-a-sick-or-disabled-relative-1",
+      "title": "caring for my sick relative at home",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Home Caregiving for a Sick or Disabled Relative"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-family-home-caregiving-for-a-sick-or-disabled-relative-2",
+      "title": "daily caregiving for my sick wife at home",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Home Caregiving for a Sick or Disabled Relative"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "gardener-family-home-caregiving-for-a-sick-or-disabled-relative-3",
+      "title": "changing my brother's feeding tube and cleaning the stoma",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Home Caregiving for a Sick or Disabled Relative"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-family-home-caregiving-for-a-sick-or-disabled-relative-4",
+      "title": "turning my wife every two hours so she doesn't get bedsores",
+      "description": "",
+      "expected_category": "social",
+      "expected_path": [
+        "Family",
+        "Home Caregiving for a Sick or Disabled Relative"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "gardener-music-ensemble-playing-and-rehearsal-1",
+      "title": "band rehearsal tonight",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Ensemble Playing and Rehearsal"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-music-ensemble-playing-and-rehearsal-2",
+      "title": "practice with the choir",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Ensemble Playing and Rehearsal"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "gardener-music-ensemble-playing-and-rehearsal-3",
+      "title": "learning to watch the conductor for entries",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Ensemble Playing and Rehearsal"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-music-ensemble-playing-and-rehearsal-4",
+      "title": "page turns in the orchestra folder",
+      "description": "",
+      "expected_category": "mental",
+      "expected_path": [
+        "Music",
+        "Ensemble Playing and Rehearsal"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "gardener-movement-walking-group-walks-and-walking-clubs-1",
+      "title": "community walk meetup",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking",
+        "Group Walks and Walking Clubs"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-movement-walking-group-walks-and-walking-clubs-2",
+      "title": "weekly local group walk",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking",
+        "Group Walks and Walking Clubs"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
+    },
+    {
+      "id": "gardener-movement-walking-group-walks-and-walking-clubs-3",
+      "title": "volunteering to lead the thursday walk",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking",
+        "Group Walks and Walking Clubs"
+      ],
+      "expect_abstain": false,
+      "split": "dev_cal"
+    },
+    {
+      "id": "gardener-movement-walking-group-walks-and-walking-clubs-4",
+      "title": "dog-friendly monthly walk",
+      "description": "",
+      "expected_category": "physical",
+      "expected_path": [
+        "Movement",
+        "Walking",
+        "Group Walks and Walking Clubs"
+      ],
+      "expect_abstain": false,
+      "split": "holdout"
     }
   ]
 }
