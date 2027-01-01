@@ -28,7 +28,15 @@ interface Passage {
 }
 interface ComprehensionReceipt {
   correct_count: number;
-  results: { item_id: string; correct: boolean; expected: string }[];
+  results: { item_id: string; correct: boolean; expected: string | null }[];
+}
+
+function normalizeComprehensionAnswer(text: string): string {
+  return text
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/[。．.!?！？、,]+$/gu, "");
 }
 export interface Sentence {
   sentence: string;
@@ -191,8 +199,29 @@ export function Reader({
           response: (answers[qi] ?? "").trim(),
         })),
       });
-      setComprehension(receipt);
-      setMessage(`Reading check saved · ${receipt.correct_count} of ${receipt.results.length} correct.`);
+      let missingServerKey = false;
+      const normalizedResults = receipt.results.map((res, qi) => {
+        if (res.expected !== null && res.expected !== undefined) return res;
+        const accepted = questions[qi]?.accepted ?? [];
+        if (!accepted.length) return res;
+        missingServerKey = true;
+        const norm = normalizeComprehensionAnswer(answers[qi] ?? "");
+        const localCorrect = accepted.some((a) => normalizeComprehensionAnswer(a) === norm);
+        return {
+          ...res,
+          correct: localCorrect,
+          expected: accepted[0] ?? null,
+        };
+      });
+      const correctCount = missingServerKey
+        ? normalizedResults.filter((r) => r.correct).length
+        : receipt.correct_count;
+      setComprehension({ correct_count: correctCount, results: normalizedResults });
+      setMessage(
+        missingServerKey
+          ? `Checked locally (${correctCount} of ${normalizedResults.length} correct) — host bridge returned no answer key.`
+          : `Reading check saved · ${correctCount} of ${normalizedResults.length} correct.`,
+      );
       onSaved?.();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not save reading check.");
@@ -322,7 +351,11 @@ export function Reader({
                     />
                     {res && (
                       <span className="block text-xs">
-                        {res.correct ? "Correct" : `Expected: ${res.expected}`}
+                        {res.correct
+                          ? "Correct"
+                          : (res.expected ?? q.accepted?.[0])
+                            ? `Expected: ${res.expected ?? q.accepted?.[0]}`
+                            : "Answer key unavailable for this question."}
                       </span>
                     )}
                   </label>
