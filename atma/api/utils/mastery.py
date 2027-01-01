@@ -463,6 +463,8 @@ def refresh_node_projection(cur, owner_id: int, node_id: str, *, now: Optional[d
 def _assessment_id(cur, owner_id, node_id, modality, reduced, objective_id) -> int:
     """The latest assessment if it records this result, else a new one superseding it.
 
+    The node lock serializes inserts, but created_at reflects when each transaction
+    started, which can be the opposite order. Use the sequence assigned at insertion.
     ``current_score`` is not compared: it only moves with the clock once the other fields are fixed,
     and a read must not add history for that.
     """
@@ -473,7 +475,7 @@ def _assessment_id(cur, owner_id, node_id, modality, reduced, objective_id) -> i
                   freshness, source_attempt_ids
              FROM public.mastery_assessments
             WHERE owner_id = %s AND node_id = %s AND modality = %s
-            ORDER BY created_at DESC, id DESC LIMIT 1""",
+            ORDER BY id DESC LIMIT 1""",
         (int(owner_id), node_id, modality),
     )
     prev = cur.fetchone()

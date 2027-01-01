@@ -186,6 +186,64 @@ def test_daily_revisits_flat_fusion_task_when_fingerprint_is_stale(clean_db, off
     assert after["tree_hash"] == classification_fingerprint()["tree_hash"]
 
 
+def test_daily_api_mode_skips_local_router_while_hybrid_uses_it(clean_db, offline_router, monkeypatch):
+    tree = SoulTreeView.load_default()
+    local_node, api_node = _leaf_nodes(tree)[:2]
+    local_tag = _tag_for(clean_db, local_node.category, list(local_node.path))
+    api_tag = _tag_for(clean_db, api_node.category, list(api_node.path))
+
+    route_calls = []
+
+    def fake_route(text, description=None, hint=None):
+        route_calls.append(text)
+        return router.Route(
+            classifier="flat_fusion",
+            method="flat_fusion",
+            confidence=0.95,
+            paths=[{"category": local_node.category, "path": list(local_node.path),
+                    "node_id": local_node.id, "confidence": 0.95}],
+        )
+
+    provider_calls = []
+
+    def fake_complete(messages):
+        provider_calls.append(messages)
+        return json.dumps({
+            "source": "title",
+            "target": f"tag:{api_tag}",
+        })
+
+    monkeypatch.setattr(router, "route", fake_route)
+
+    # 1. mode="api" skips local router.route() for free-form tasks and sends them to complete(),
+    #    while still matching exact catalog entries locally and keeping declined tasks unlinked.
+    freeform_api = _add_task(clean_db, "Draft custom distributed consensus notes", None, None)
+    catalog_task = int(clean_db.query(
+        "INSERT INTO tasks(title, category) VALUES ('Go to the gym', 'unclassified') RETURNING id"
+    )[0]["id"])
+    stats_api = daily.run(complete=fake_complete, model="test-model", mode="api")
+    assert route_calls == []
+    assert stats_api["calls"] == 1
+    assert stats_api["classified"] == 2
+    api_after = clean_db.query("SELECT classification FROM tasks WHERE id=%s", (freeform_api,))[0]["classification"]
+    assert api_after["method"] == "provider"
+    assert api_after["tag_id"] == api_tag
+    assert api_after["model"] == "test-model"
+    cat_after = clean_db.query("SELECT classification FROM tasks WHERE id=%s", (catalog_task,))[0]["classification"]
+    assert cat_after["method"] == "catalog"
+    assert cat_after["path"] == ["Movement"]
+
+    # 2. mode="hybrid" runs local router.route() first and does not call complete() when confident.
+    freeform_hybrid = _add_task(clean_db, "Explore novel algebraic topology proofs", None, None)
+    stats_hybrid = daily.run(complete=fake_complete, model="test-model", mode="hybrid")
+    assert len(route_calls) == 1
+    assert stats_hybrid["calls"] == 0
+    assert stats_hybrid["classified"] == 1
+    hybrid_after = clean_db.query("SELECT classification FROM tasks WHERE id=%s", (freeform_hybrid,))[0]["classification"]
+    assert hybrid_after["method"] == "flat_fusion"
+    assert hybrid_after["tag_id"] == local_tag
+
+
 # ---------------------------------------------------------------------------
 # Audit buckets
 # ---------------------------------------------------------------------------

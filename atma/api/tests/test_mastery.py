@@ -361,6 +361,30 @@ def test_a_changed_result_appends_one_superseding_assessment(clean_db):
         assert after != before and cur.fetchone()["supersedes"] == before
 
 
+def test_assessment_history_follows_write_order_not_transaction_start(clean_db, atma_db):
+    node = "mental/languages/japanese/hiragana"
+    objective = "ja.hiragana.basic"
+    early = psycopg2.connect(atma_db, cursor_factory=RealDictCursor)
+    try:
+        with early, early.cursor() as cur:
+            cur.execute("SELECT 1")  # Start this transaction first, but let it write second.
+            with clean_db.cursor() as other:
+                mastery.replay_objective(other, 1, objective, now=NOW)
+                first = mastery.projection(other, 1, node)["assessment_id"]
+            result = _master_objective(cur, objective)
+            second = mastery.projection(cur, 1, node)["assessment_id"]
+            assert second > first
+    finally:
+        early.close()
+
+    with clean_db.cursor() as cur:
+        mastery.replay_objective(cur, 1, objective, now=result["last_assessed_at"])
+        assert mastery.projection(cur, 1, node)["assessment_id"] == second
+        cur.execute("SELECT id, supersedes FROM public.mastery_assessments "
+                    "WHERE owner_id = 1 AND node_id = %s AND modality = '' ORDER BY id", (node,))
+        assert [(r["id"], r["supersedes"]) for r in cur.fetchall()] == [(first, None), (second, first)]
+
+
 def test_clock_decay_alone_adds_no_assessment_history(clean_db, monkeypatch):
     with clean_db.cursor() as cur:
         stale_at = _master_objective(cur, "ja.hiragana.basic")["last_assessed_at"] + timedelta(days=20)
