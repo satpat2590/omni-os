@@ -33,19 +33,22 @@ def _load_file(path: str, mtime_ns: int) -> Dict[str, Any]:
     return dict(raw)
 
 
+_CURRICULUM_FILES = {"ja": "japanese", "hi": "hindi"}
+_STEM_TO_ID = {"japanese": "ja", "hindi": "hi"}
+
+
 def load(curriculum_id: str = "ja") -> Dict[str, Any]:
     folder = curricula_dir()
-    path = folder / f"{'japanese' if curriculum_id == 'ja' else curriculum_id}.yaml"
+    mapped = _CURRICULUM_FILES.get(curriculum_id, curriculum_id)
+    path = folder / f"{mapped}.yaml"
     if not path.is_file():
-        # Allow curriculum_id as the filename stem.
         alt = folder / f"{curriculum_id}.yaml"
         path = alt if alt.is_file() else path
     if not path.is_file():
         raise CurriculumError(f"Unknown curriculum {curriculum_id!r}")
     data = _load_file(str(path), path.stat().st_mtime_ns)
-    if str(data.get("curriculum_id")) != curriculum_id and not (
-        curriculum_id == "japanese" and str(data.get("curriculum_id")) == "ja"
-    ):
+    expected_id = _STEM_TO_ID.get(curriculum_id, curriculum_id)
+    if str(data.get("curriculum_id")) != expected_id:
         raise CurriculumError(f"{path} curriculum_id is {data.get('curriculum_id')!r}")
     _validate(data)
     return data
@@ -97,13 +100,27 @@ def _validate(data: Mapping[str, Any]) -> None:
 
 
 def for_subtree(subtree: str) -> Optional[str]:
-    """The first curriculum (by file name) with an objective in, or containing, ``subtree``."""
-    for path in sorted(curricula_dir().glob("*.yaml")):
-        curriculum_id = "ja" if path.stem == "japanese" else path.stem
+    """The curriculum with an objective in, or containing, ``subtree`` (preferring ja for shared roots)."""
+    paths = sorted(
+        curricula_dir().glob("*.yaml"),
+        key=lambda p: (0 if p.stem == "japanese" else 1, p.stem),
+    )
+    for path in paths:
+        curriculum_id = _STEM_TO_ID.get(path.stem, path.stem)
         for obj in load(curriculum_id).get("objectives") or []:
             node = str(obj.get("node") or "")
             below, above = f"{node}/".startswith(f"{subtree}/"), f"{subtree}/".startswith(f"{node}/")
             if node and (below or above):
+                return curriculum_id
+    return None
+
+
+def for_objective(objective_id: str) -> Optional[str]:
+    """Return the curriculum_id owning ``objective_id``, or None if not found."""
+    for path in sorted(curricula_dir().glob("*.yaml")):
+        curriculum_id = _STEM_TO_ID.get(path.stem, path.stem)
+        for obj in load(curriculum_id).get("objectives") or []:
+            if str(obj.get("id") or "") == objective_id:
                 return curriculum_id
     return None
 

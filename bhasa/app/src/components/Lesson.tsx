@@ -85,6 +85,8 @@ export function Lesson({
   const [error, setError] = useState("");
   const [empty, setEmpty] = useState(false);
   const [hint, setHint] = useState(false);
+  const [teachCards, setTeachCards] = useState<Drill[]>([]);
+  const [teachIndex, setTeachIndex] = useState(0);
   const composing = useRef(false);
   const autoStartedRef = useRef(false);
   const index = draft?.body.attempts.length ?? 0;
@@ -139,9 +141,18 @@ export function Lesson({
         setReceipt(undefined);
         if (!cards.length) {
           remember(null);
+          setTeachCards([]);
+          setTeachIndex(0);
           setEmpty(true);
           return;
         }
+        const toTeach = cards.filter((c) => {
+          if (c.reason !== "new") return false;
+          const p = c.item.payload;
+          return Boolean(p.reading || p.phonetic_hint || p.example || p.meaning || p.translation);
+        });
+        setTeachCards(toTeach);
+        setTeachIndex(0);
         remember({
           cards,
           body: {
@@ -242,11 +253,19 @@ export function Lesson({
     .sort()[0];
   const headingLabel = unit ? unit.title : "Quick lesson";
 
+  const activeTeachCard =
+    draft && !receipt && index === 0 && teachIndex < teachCards.length ? teachCards[teachIndex] : undefined;
+
   return (
     <section className="bhasa-card space-y-4 p-6" aria-label="Practice">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="bhasa-cap">
-          Practice · {card && draft ? `${index + 1} of ${draft.cards.length} · ${card.reason}` : headingLabel}
+          Practice ·{" "}
+          {activeTeachCard
+            ? `Meet new item · ${teachIndex + 1} of ${teachCards.length}`
+            : card && draft
+              ? `${index + 1} of ${draft.cards.length} · ${card.reason}`
+              : headingLabel}
         </h2>
         {linkedTaskTitle && (
           <span className="font-mono text-xs" style={{ color: "var(--lime)" }}>
@@ -255,7 +274,93 @@ export function Lesson({
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      {receipt && draft ? (
+      {activeTeachCard ? (
+        (() => {
+          const tp = activeTeachCard.item.payload;
+          const headline = tp.glyph ?? tp.written ?? tp.prompt ?? activeTeachCard.item_id;
+          return (
+            <section className="space-y-4" aria-label="Teach-first card">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="text-4xl font-semibold" lang={pack}>
+                  {headline}
+                </span>
+                {tp.reading && (
+                  <span
+                    className="rounded-lg px-3 py-1 font-mono text-base font-semibold"
+                    style={{ background: "var(--surface-active)", color: "var(--lime)" }}
+                  >
+                    {tp.reading}
+                  </span>
+                )}
+                {hasLocalVoiceForLocale(pack) && (
+                  <button
+                    type="button"
+                    aria-label="Speak item"
+                    className="bhasa-btn-ghost px-2 py-1 text-xs"
+                    onClick={() => speakLocalText(String(headline), pack)}
+                  >
+                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              {(tp.meaning || tp.translation) && (
+                <p className="text-base font-medium">{tp.meaning ?? tp.translation}</p>
+              )}
+              {tp.phonetic_hint && (
+                <p className="text-sm" style={{ color: "var(--ink)" }}>
+                  {tp.phonetic_hint}
+                </p>
+              )}
+              {tp.example && (
+                <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+                  Example: {tp.example}
+                </p>
+              )}
+              {tp.strokes && tp.strokes.length > 0 && (
+                <div className="flex items-center gap-3">
+                  <svg
+                    viewBox="0 0 100 100"
+                    className="h-16 w-16 rounded-lg bg-white p-1"
+                    role="img"
+                    aria-label={`Stroke preview for ${headline}`}
+                  >
+                    <g
+                      fill="none"
+                      stroke="#172e41"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      {tp.strokes.map((d) => (
+                        <path key={d} d={d} />
+                      ))}
+                    </g>
+                  </svg>
+                  <span className="text-xs" style={{ color: "var(--ink-muted)" }}>
+                    {tp.strokes.length} strokes
+                  </span>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  className="bhasa-btn-primary"
+                  onClick={() => setTeachIndex((prev) => prev + 1)}
+                >
+                  {teachIndex + 1 < teachCards.length ? "Got it →" : "Start quiz →"}
+                </button>
+                <button
+                  type="button"
+                  className="bhasa-btn-ghost text-xs"
+                  onClick={() => setTeachIndex(teachCards.length)}
+                >
+                  Skip intro — quiz me
+                </button>
+              </div>
+            </section>
+          );
+        })()
+      ) : receipt && draft ? (
         <div className="space-y-4" role="status">
           <h3 className="text-xl font-semibold">
             Saved · {receipt.correct_count} of {receipt.results.length} correct
