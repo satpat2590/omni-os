@@ -124,61 +124,142 @@ a:focus-visible {
   left: 0.75rem;
 }
 
-.bhasa-path-rail {
-  position: relative;
-  --rail-gutter: 2.25rem;
-  --node-size: 1.5rem;
-  padding-left: var(--rail-gutter);
-}
-
-.bhasa-path-rail::before {
-  content: "";
-  position: absolute;
-  left: calc(var(--node-size) / 2 - 1px);
-  top: 0.75rem;
-  bottom: 0.75rem;
-  width: 2px;
-  background: var(--border-subtle);
-}
-
-.bhasa-node-dot {
-  position: absolute;
-  left: calc(-1 * var(--rail-gutter));
-  top: 1.1rem;
-  width: var(--node-size);
-  height: var(--node-size);
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-  border: 2px solid var(--border-subtle);
+.studio-bar {
   background: var(--surface-1);
-  color: var(--ink-muted);
+  border-bottom: 1px solid var(--border-subtle);
 }
-
-.bhasa-node-dot-done {
-  border-color: var(--lime);
-  background: var(--lime);
-  color: #101110;
+.language-picker,
+.learning-tools > button,
+.studio-menu > * {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 0.8rem;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.16s;
 }
-
-.bhasa-node-dot-current {
-  border-color: var(--lime);
-  background: var(--surface-active);
-  color: var(--lime);
-  box-shadow: 0 0 0 4px rgba(159, 232, 112, 0.16);
-}
-
-.bhasa-unit-active {
-  background: linear-gradient(180deg, rgba(159, 232, 112, 0.08), var(--surface-1) 60%);
-  border: 1px solid rgba(159, 232, 112, 0.42);
-  border-radius: 0.875rem;
-}
-
-.bhasa-checkpoint-card {
+.language-picker {
+  position: relative;
   background: var(--surface-2);
-  border: 1px dashed rgba(159, 232, 112, 0.35);
-  border-radius: 0.75rem;
+  max-width: 32vw;
+  border: 1px solid var(--border-subtle);
+}
+.language-picker span[lang] {
+  color: var(--lime);
+}
+.language-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.language-picker:focus-within {
+  outline: 2px solid var(--lime);
+}
+.learning-tools {
+  display: flex;
+  margin-inline: auto;
+  overflow-x: auto;
+}
+.learning-tools:empty {
+  display: none;
+}
+.learning-tools > button:hover,
+.studio-menu > :hover {
+  background: var(--surface-active);
+}
+.learning-tools > button[aria-pressed="true"] {
+  background: #9fe8701c;
+  color: var(--lime);
+}
+.studio-menu {
+  position: fixed;
+  inset: 3.6rem max(1rem, calc(50% - 34.5rem)) auto auto;
+  margin: 0;
+  background: var(--surface-2);
+  color: var(--ink);
+  padding: 0.4rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 12px 40px #0007;
+  min-width: 12rem;
+}
+.studio-menu > * {
+  width: 100%;
+}
+#practice-menu {
+  right: calc(50% - 12rem);
+}
+@media (max-width: 63.99rem) {
+  .language-picker {
+    max-width: 50vw;
+  }
+  .learning-tools {
+    order: 3;
+    width: 100%;
+    justify-content: safe center;
+  }
+  .learning-tools > button {
+    padding: 0.65rem 0.55rem;
+    font-size: 0.78rem;
+  }
+  #practice-menu {
+    top: 6.6rem;
+    right: max(0.75rem, calc(50% - 10rem));
+  }
+}
+@media (max-width: 28rem) {
+  .language-picker span[lang] {
+    display: none;
+  }
+}
+
+.language-cover {
+  overflow: hidden;
+  --sky: #85cdc8;
+}
+[data-language="ja"] {
+  --sky: #ffa49f;
+}
+[data-language="hi"] {
+  --sky: #ffc45e;
+}
+.landscape {
+  color: var(--sky);
+  background: linear-gradient(120deg, var(--surface-1), color-mix(in srgb, var(--sky) 23%, var(--surface-1)));
+  width: calc(100% + 2.5rem);
+  margin: -1.25rem -1.25rem -0.75rem;
+}
+.language-cover:hover {
+  border-color: var(--sky);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landscape circle {
+    transition: transform 0.4s ease;
+  }
+  .language-cover:is(:hover, :focus-visible) circle {
+    transform: translateY(-9px);
+  }
+}
+.landscape {
+  position: relative;
+}
+.landscape > span {
+  position: absolute;
+  top: 16%;
+  left: 6%;
+  max-width: 55%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(1.2rem, 4vw, 2rem);
+  font-weight: 700;
+  color: var(--ink);
+  text-shadow: 0 2px 6px #000b;
 }
