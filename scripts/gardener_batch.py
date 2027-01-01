@@ -26,17 +26,23 @@ BENCH = Path("atma/api/utils/classifiers/benchmark_real.json")
 CASES_PER_NODE = 4       # two dev_cal, two holdout
 COVERED = 0.6            # share of a node's examples another node already answers for
 CHORES = 0.3             # share of a node's examples Atma files as errands
-NEAR_COPY = 0.75         # word overlap with an example that makes a case a copy
+COPY = 0.6               # share of the shorter title's words that makes two titles the same task
 SHOWN = 12
+FILLER = frozenset("a an and at before by do find for from get go have how in into is it its learn make my of on or "
+                   "out over plan practice practise set start that the this to up with work your".split())
 
 
 def _words(text):
-    return set(re.findall(r"[a-z0-9']+", text.casefold()))
+    """The words that say what a title is about, singular."""
+    words = re.findall(r"[a-z0-9]+", text.casefold().replace("'s", ""))
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words if w not in FILLER}
 
 
-def _overlap(a, b):
+def same_task(a, b):
+    """True for a reworded copy. Two titles may share one word: a topic has few names for itself."""
     a, b = _words(a), _words(b)
-    return len(a & b) / len(a | b) if a | b else 1.0
+    shared = len(a & b)
+    return a == b or (shared > 1 and shared >= COPY * min(len(a), len(b)))
 
 
 def _same_branch(a, b):
@@ -155,10 +161,12 @@ def _topic(nid, nodes):
     from atma.soul_tree.schema import load_tree
 
     raw = nodes[nid]
+    children = [r["name"] for r in nodes.values() if r.get("parent") == nid]
     near = [n.name + ": " + n.description for n in load_tree(TREE).nodes if n.parent == raw.get("parent")]
     near += [r["name"] + ": " + r["description"] for other, r in nodes.items()
              if other != nid and r.get("parent") == raw.get("parent")]
-    return {"node": nid, "name": raw["name"], "description": raw["description"], "not_these": near[:20]}
+    return {"node": nid, "name": raw["name"], "description": raw["description"], "not_these": near[:20],
+            "children": children}
 
 
 def read_titles(text):
@@ -182,7 +190,7 @@ def make_cases(written, nodes, benchmark):
             key = title.casefold()
             if not 3 <= len(title) <= 140 or key in taken:
                 continue
-            if any(_overlap(title, other) >= NEAR_COPY for other in (*nodes[nid].get("examples", []), *kept)):
+            if any(same_task(title, other) for other in (*nodes[nid].get("examples", []), *kept)):
                 continue
             taken.add(key)
             kept.append(title)

@@ -20,7 +20,7 @@ def _case(cid, title, split="dev_cal"):
 
 
 def test_cases_are_split_and_copies_are_dropped():
-    titles = ["solder a headphone  cable", "Known task", "fix a cold joint on my amp", "fix a cold joint on my amp!",
+    titles = ["solder headphone cables for my dad", "Known task", "fix a cold joint on my amp", "fix the amp's cold joints",
               "practise drag soldering", "learn to desolder chips", "build a practice board kit"]
     written = batch.read_titles("Here you go:\n" + json.dumps([{"node": SOLDER, "titles": titles}]) + "\nDone")
     cases, short = batch.make_cases(written, NODES, {"cases": [_case("old", "known task")]})
@@ -87,7 +87,8 @@ def test_case_writer_is_not_shown_examples(monkeypatch):
 
     monkeypatch.setattr(schema, "load_tree", lambda _: SimpleNamespace(nodes=[
         SimpleNamespace(name="Jewelry", description="Rings", parent="mental/crafts")]))
-    nodes = {SOLDER: {**NODES[SOLDER], "description": "Joining metal", "parent": "mental/crafts"}}
+    nodes = {SOLDER: {**NODES[SOLDER], "description": "Joining metal", "parent": "mental/crafts"},
+             SOLDER + "/smd": {"name": "Surface Mount", "description": "Tiny parts", "parent": SOLDER}}
     topic = batch._topic(SOLDER, nodes)
-    assert topic["not_these"] == ["Jewelry: Rings"]
+    assert topic["not_these"] == ["Jewelry: Rings"] and topic["children"] == ["Surface Mount"]
     assert "headphone" not in json.dumps(topic)

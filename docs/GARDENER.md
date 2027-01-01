@@ -36,7 +36,8 @@ automatically in `.omni-local/nlp` of the base checkout).
 
 ## Activities that belong to two roots
 
-Yoga is exercise and mental practice. It has **one node**, in the root of what the person is doing, and
+Yoga is exercise and mental practice. It has **one node**, in the root of what it mainly builds in the
+person doing it (coaching a football team builds people skills, so it is social, not physical), and
 names a **second home** in another root with `also_in`. Every task on it, or under it, is tagged with
 both. Use one only when nearly every ordinary task builds both (at least four of five you write down).
 When it depends on the task, as with dinner for friends, leave it out. Studying yoga philosophy is
