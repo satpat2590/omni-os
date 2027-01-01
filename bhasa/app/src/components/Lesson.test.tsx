@@ -163,3 +163,44 @@ it("scopes drill queries to modality=practice and advances via nextStep without 
   await user.click(nextBtn);
   expect(onContinue).toHaveBeenCalledOnce();
 });
+
+it("teaches new Devanagari script items with phonetic cue before quizzing", async () => {
+  const user = userEvent.setup();
+  const fetcher = vi.fn().mockResolvedValueOnce(
+    Response.json({
+      queue: [
+        {
+          kind: "script",
+          item_id: "deva.a",
+          reason: "new",
+          item: {
+            payload: {
+              glyph: "अ",
+              reading: "a",
+              phonetic_hint: "Short 'a' like the 'u' in 'but' or 'a' in 'about'.",
+              example: "अमर (amar — immortal)",
+              accepted: ["a", "अ"],
+              strokes: ["M 18 32 L 70 52"],
+            },
+          },
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal("fetch", fetcher);
+
+  render(<Lesson conn={conn} pack="hi" onSaved={vi.fn()} />);
+  await user.click(screen.getByText("Start lesson"));
+
+  // Teach-first card appears before quiz input
+  expect(await screen.findByLabelText("Teach-first card")).toBeVisible();
+  expect(screen.getByText(/Short 'a' like the 'u' in 'but'/)).toBeVisible();
+  expect(screen.getByText(/Example: अमर/)).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Start quiz →" }));
+  expect(await screen.findByRole("textbox")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Hint" }));
+  expect(screen.getByText(/Short 'a' like the 'u' in 'but'/)).toBeVisible();
+  expect(screen.queryByText(/1 strokes/)).toBeNull();
+});
