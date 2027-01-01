@@ -486,6 +486,7 @@ def test_picking_what_atma_predicted_is_a_confirmation_with_or_without_the_secon
         assert [c["kind"] for c in _history(clean_db, task["id"])] == ["confirmation"]
 
 
+@pytest.mark.asyncio
 async def test_rest_and_cli_can_leave_out_the_second_home(routing, clean_db, bridge):
     routing(_ByTitle(ROUTES))
     yoga = _tag(clean_db, "physical", *YOGA)
