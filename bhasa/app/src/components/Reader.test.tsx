@@ -106,3 +106,55 @@ it("restores a pending sentence after reopening a cached passage offline", async
   expect(await screen.findByText("Review saved sentences")).toBeVisible();
   expect(screen.getByText("Saved")).toBeDisabled();
 });
+
+it("submits passage comprehension checks under modality=reading", async () => {
+  const conn = {
+    bridge: "https://host.example",
+    connectionId: "one",
+    credential: "test",
+    name: "Device",
+    permissions: ["confirm"],
+    source: "bhasa" as const,
+  };
+  const user = userEvent.setup();
+  const onSaved = vi.fn();
+  const items = [
+    {
+      item_id: "passage.asagohan",
+      kind: "passage",
+      annotated: {
+        title: "朝ごはん",
+        translation: "In the morning I drink water.",
+        tokens: [{ surface: "水", reading: "みず", gloss: "water", show_gloss: true }],
+        questions: [{ prompt: "What does the speaker drink?", accepted: ["water"] }],
+      },
+    },
+  ];
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("/packs/")) return Response.json({ items });
+    if (url.includes("/mined-sentences")) return Response.json({ items: [] });
+    if (url.includes("/sessions") && init?.method === "POST") {
+      return Response.json({
+        correct_count: 1,
+        results: [{ item_id: "passage.asagohan", correct: true, expected: "water" }],
+      });
+    }
+    return Response.json({});
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  render(<Reader conn={conn} pack="ja" dharmaTaskId={104} onSaved={onSaved} autoOpen />);
+  const input = await screen.findByLabelText("What does the speaker drink?");
+  await user.type(input, "water");
+  await user.click(screen.getByRole("button", { name: "Check understanding" }));
+
+  expect(await screen.findByText(/Reading check saved · 1 of 1 correct/)).toBeVisible();
+  expect(onSaved).toHaveBeenCalledOnce();
+  const postCall = fetcher.mock.calls.find((c) => String(c[0]).includes("/sessions"));
+  expect(JSON.parse(String(postCall?.[1]?.body))).toMatchObject({
+    pack_id: "ja",
+    modality: "reading",
+    dharma_task_id: 104,
+    attempts: [{ item_id: "passage.asagohan", form_id: "0", response: "water" }],
+  });
+});

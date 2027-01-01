@@ -22,6 +22,7 @@ export interface BhasaExamReadinessHint {
   level: string;
   total_items: number;
   stable_items: number;
+  learned_items?: number;
   readiness_pct: number;
   ready_for_atma_exam: boolean;
   note: string;
@@ -31,6 +32,7 @@ export interface BhasaErrorProfile {
   owner_id: string;
   pack_id: string | null;
   known_item_ids: string[];
+  learned_item_ids?: string[];
   due_count: number;
   active_pins?: { pin_id: number; pack_id: string; target_id: string; reason: string }[];
   top_error_tags?: { pack_id: string; tag: string; count: number }[];

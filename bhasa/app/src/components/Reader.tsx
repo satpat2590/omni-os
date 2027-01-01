@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callAuthed, OfflineError } from "../lib/api";
+import { sessionId } from "../lib/lesson";
 import { enqueue, pending } from "../lib/outbox";
 import { bhasaKv, type HostConnection } from "../lib/storage";
 
@@ -10,10 +11,24 @@ interface Token {
   item_id?: string;
   show_gloss: boolean;
 }
+interface PassageQuestion {
+  prompt: string;
+  accepted: string[];
+}
 interface Passage {
   item_id: string;
   kind: string;
-  annotated: { title: string; tokens: Token[]; translation: string };
+  payload?: { questions?: PassageQuestion[] };
+  annotated: {
+    title: string;
+    tokens: Token[];
+    translation: string;
+    questions?: PassageQuestion[];
+  };
+}
+interface ComprehensionReceipt {
+  correct_count: number;
+  results: { item_id: string; correct: boolean; expected: string }[];
 }
 export interface Sentence {
   sentence: string;
@@ -46,6 +61,8 @@ export function Reader({
   pack,
   backup,
   onQueued,
+  onSaved,
+  dharmaTaskId,
   filterItemIds,
   autoOpen = false,
 }: {
@@ -53,6 +70,8 @@ export function Reader({
   pack: string;
   backup?: { scope: string; hash: string };
   onQueued?: () => void;
+  onSaved?: () => void;
+  dharmaTaskId?: number;
   filterItemIds?: string[];
   autoOpen?: boolean;
 }) {
@@ -64,6 +83,8 @@ export function Reader({
   const [message, setMessage] = useState("");
   const [show, setShow] = useState(true);
   const [word, setWord] = useState<Token>();
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [comprehension, setComprehension] = useState<ComprehensionReceipt | null>(null);
   const autoOpenedRef = useRef(false);
   const filterSet = filterItemIds?.length ? new Set(filterItemIds) : null;
   const passages = filterSet ? allPassages.filter((p) => filterSet.has(p.item_id)) : allPassages;
@@ -81,6 +102,8 @@ export function Reader({
       setAllPassages(found);
       setSelected(0);
       setWord(undefined);
+      setAnswers({});
+      setComprehension(null);
       if (!found.length) setMessage("No stories in this language yet.");
       const list = await callAuthed<{ items: Saved[] }>(
         conn,
@@ -152,7 +175,33 @@ export function Reader({
       setBusy(false);
     }
   }
+  async function checkUnderstanding(questions: PassageQuestion[]) {
+    if (!current || !questions.length || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const receipt = await callAuthed<ComprehensionReceipt>(conn, "POST", "/api/bhasa/sessions", {
+        session_id: sessionId(),
+        pack_id: pack,
+        dharma_task_id: dharmaTaskId,
+        modality: "reading",
+        attempts: questions.map((_, qi) => ({
+          item_id: current.item_id,
+          form_id: String(qi),
+          response: (answers[qi] ?? "").trim(),
+        })),
+      });
+      setComprehension(receipt);
+      setMessage(`Reading check saved · ${receipt.correct_count} of ${receipt.results.length} correct.`);
+      onSaved?.();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Could not save reading check.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const passage = current?.annotated;
+  const questions = passage?.questions ?? current?.payload?.questions ?? [];
   return (
     <section className="bhasa-card space-y-4 p-6" aria-label="Graded reader">
       <h2 className="bhasa-cap">Graded reader</h2>
@@ -170,6 +219,8 @@ export function Reader({
               onChange={(e) => {
                 setSelected(Number(e.target.value));
                 setWord(undefined);
+                setAnswers({});
+                setComprehension(null);
                 setMessage("");
               }}
             >
@@ -244,6 +295,44 @@ export function Reader({
             <summary>Passage translation</summary>
             {passage.translation}
           </details>
+          {questions.length > 0 && conn.permissions.includes("confirm") && (
+            <form
+              className="space-y-3 border-t border-current/10 pt-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void checkUnderstanding(questions);
+              }}
+            >
+              <h3 className="bhasa-cap">Comprehension check</h3>
+              {questions.map((q, qi) => {
+                const res = comprehension?.results[qi];
+                return (
+                  <label key={q.prompt} className="block space-y-1 text-sm">
+                    <span>{q.prompt}</span>
+                    <input
+                      type="text"
+                      required
+                      maxLength={200}
+                      className="bhasa-input"
+                      value={answers[qi] ?? ""}
+                      onChange={(e) => {
+                        setAnswers((prev) => ({ ...prev, [qi]: e.target.value }));
+                        if (comprehension) setComprehension(null);
+                      }}
+                    />
+                    {res && (
+                      <span className="block text-xs">
+                        {res.correct ? "Correct" : `Expected: ${res.expected}`}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+              <button type="submit" disabled={busy} className="bhasa-btn-primary text-xs">
+                {busy ? "Checking…" : "Check understanding"}
+              </button>
+            </form>
+          )}
         </>
       )}
       {!!saved.length && (

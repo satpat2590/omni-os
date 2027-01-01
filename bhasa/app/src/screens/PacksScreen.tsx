@@ -154,8 +154,8 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
               session.diagnostics?.exam_readiness_hint.filter((h) => h.pack_id === pack.pack_id) ?? [];
             const totalItems =
               hints.reduce((acc, h) => acc + h.total_items, 0) || Math.max(pack.item_count, 1);
-            const stableItems = hints.reduce((acc, h) => acc + h.stable_items, 0);
-            const overallPct = Math.min(100, Math.round((100 * stableItems) / totalItems));
+            const learnedItems = hints.reduce((acc, h) => acc + (h.learned_items ?? h.stable_items), 0);
+            const overallPct = Math.min(100, Math.round((100 * learnedItems) / totalItems));
             const activeStage = hints.find((h) => !h.ready_for_atma_exam) ?? hints[hints.length - 1] ?? null;
             const linkedTaskId = session.connection
               ? readStoredDharmaTaskId(session.connection, pack.pack_id)
@@ -211,7 +211,7 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
                     <div className="space-y-1.5">
                       <div className="flex justify-between font-mono text-xs">
                         <span style={{ color: "var(--ink-muted)" }}>
-                          {stableItems} of {pack.item_count} stabilized
+                          {learnedItems} of {pack.item_count} learned
                         </span>
                         <span style={{ color: overallPct > 0 ? "var(--lime)" : "var(--ink-muted)" }}>
                           {overallPct}%

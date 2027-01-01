@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Handwriting } from "../components/Handwriting";
-import { Lesson, type LessonUnitScope } from "../components/Lesson";
+import { Lesson, type LessonNextStep, type LessonUnitScope } from "../components/Lesson";
 import { Reader } from "../components/Reader";
 import { Shadowing } from "../components/Shadowing";
 import {
@@ -45,7 +45,9 @@ type StudioTab = "roadmap" | "lesson" | "handwriting" | "reader" | "shadowing";
 function stateBadgeStyle(state: ItemProgressState): { bg: string; fg: string; label: string } {
   switch (state) {
     case "stabilized":
-      return { bg: "rgba(159, 232, 112, 0.16)", fg: "var(--lime)", label: "Stabilized" };
+      return { bg: "rgba(159, 232, 112, 0.22)", fg: "var(--lime)", label: "Stabilized" };
+    case "learned":
+      return { bg: "rgba(159, 232, 112, 0.12)", fg: "var(--lime)", label: "Learned" };
     case "due":
       return { bg: "rgba(246, 196, 83, 0.18)", fg: "var(--accent-amber)", label: "Due" };
     case "learning":
@@ -132,15 +134,27 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
   const totalCount =
     roadmap?.totalCount ?? (hints.reduce((acc, h) => acc + h.total_items, 0) || (pack?.item_count ?? 0));
   const stabilizedCount = roadmap?.stabilizedCount ?? hints.reduce((acc, h) => acc + h.stable_items, 0);
+  const learnedCount =
+    roadmap?.learnedCount ?? hints.reduce((acc, h) => acc + (h.learned_items ?? h.stable_items), 0);
   const learningCount = roadmap?.learningCount ?? 0;
   const dueCount = roadmap?.dueCount ?? session.diagnostics?.due_count ?? 0;
-  const overallPct = totalCount ? Math.min(100, Math.round((100 * stabilizedCount) / totalCount)) : 0;
+  const overallPct = totalCount ? Math.min(100, Math.round((100 * learnedCount) / totalCount)) : 0;
 
-  function launchUnitActivity(unit: RoadmapUnitView, tab: Exclude<StudioTab, "roadmap">) {
+  const launchUnitActivity = useCallback((unit: RoadmapUnitView, tab: Exclude<StudioTab, "roadmap">) => {
     setScopedUnit(unit);
     setAutoTrigger(true);
     setActiveTab(tab);
-  }
+  }, []);
+
+  const launchBestActivity = useCallback(
+    (unit: RoadmapUnitView) => {
+      if (unit.practiceItemIds.length) launchUnitActivity(unit, "lesson");
+      else if (unit.handwritingItemIds.length) launchUnitActivity(unit, "handwriting");
+      else if (unit.passageItemIds.length) launchUnitActivity(unit, "reader");
+      else if (unit.audioItemIds.length) launchUnitActivity(unit, "shadowing");
+    },
+    [launchUnitActivity],
+  );
 
   function openGeneralTab(tab: StudioTab) {
     setScopedUnit(null);
@@ -158,6 +172,48 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
         level: scopedUnit.level,
       }
     : undefined;
+
+  const lessonNextStep: LessonNextStep | undefined = useMemo(() => {
+    if (!scopedUnit || !roadmap) return undefined;
+    const allUnits = roadmap.stages.flatMap((s) => s.units);
+    const liveUnit = allUnits.find((u) => u.unitId === scopedUnit.unitId) ?? scopedUnit;
+    const isUnlearned = (state: ItemProgressState) =>
+      state === "new" || state === "learning" || state === "due";
+    const practiceSet = new Set(liveUnit.practiceItemIds);
+    const remainingPractice = liveUnit.items.some(
+      (entry) => practiceSet.has(entry.item.item_id) && isUnlearned(entry.state),
+    );
+    if (remainingPractice) return undefined;
+
+    const audioSet = new Set(liveUnit.audioItemIds);
+    if (liveUnit.items.some((entry) => audioSet.has(entry.item.item_id) && isUnlearned(entry.state))) {
+      return {
+        label: `Continue unit · Shadow audio (${liveUnit.audioItemIds.length}) →`,
+        onContinue: () => launchUnitActivity(liveUnit, "shadowing"),
+      };
+    }
+
+    const passageSet = new Set(liveUnit.passageItemIds);
+    if (liveUnit.items.some((entry) => passageSet.has(entry.item.item_id) && isUnlearned(entry.state))) {
+      return {
+        label: `Continue unit · Read stories (${liveUnit.passageItemIds.length}) →`,
+        onContinue: () => launchUnitActivity(liveUnit, "reader"),
+      };
+    }
+
+    const idx = allUnits.findIndex((u) => u.unitId === liveUnit.unitId);
+    const candidate =
+      roadmap.nextUnit && roadmap.nextUnit.unitId !== liveUnit.unitId
+        ? roadmap.nextUnit
+        : idx >= 0
+          ? allUnits[idx + 1]
+          : undefined;
+    if (!candidate) return undefined;
+    return {
+      label: `Continue to ${candidate.title} →`,
+      onContinue: () => launchBestActivity(candidate),
+    };
+  }, [launchBestActivity, launchUnitActivity, roadmap, scopedUnit]);
 
   return (
     <section aria-labelledby="language-roadmap-title" className="space-y-5">
@@ -255,8 +311,11 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               <div className="flex flex-wrap justify-between gap-2 font-mono text-xs">
                 <div className="flex flex-wrap gap-4">
                   <span style={{ color: "var(--lime)" }}>
-                    {stabilizedCount} / {totalCount} stabilized
+                    {learnedCount} / {totalCount} learned
                   </span>
+                  {stabilizedCount > 0 && (
+                    <span style={{ color: "var(--ink-muted)" }}>{stabilizedCount} stabilized (7d+)</span>
+                  )}
                   {learningCount > 0 && (
                     <span style={{ color: "var(--ink)" }}>{learningCount} in progress</span>
                   )}
@@ -264,7 +323,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
                     {dueCount} due now
                   </span>
                 </div>
-                <span style={{ color: "var(--ink-muted)" }}>{overallPct}% stabilized</span>
+                <span style={{ color: "var(--ink-muted)" }}>{overallPct}% complete</span>
               </div>
               <div
                 className="h-2 w-full overflow-hidden rounded-full"
@@ -354,6 +413,9 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               pack={packId}
               unit={lessonUnitScope}
               autoStart={autoTrigger}
+              practiceAgain={scopedUnit?.status === "completed"}
+              nextStep={lessonNextStep}
+              onBackToRoadmap={() => setActiveTab("roadmap")}
               linkedTaskId={dharmaTaskId}
               linkedTaskTitle={dharmaTaskTitle}
               hideTaskPicker
@@ -395,6 +457,8 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               ])}
               conn={conn}
               pack={packId}
+              dharmaTaskId={dharmaTaskId}
+              onSaved={handlePracticeSaved}
               filterItemIds={scopedUnit?.passageItemIds}
               autoOpen={autoTrigger}
             />
@@ -450,7 +514,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
                           )}
                         </div>
                         <span className="font-mono text-xs" style={{ color: "var(--ink-muted)" }}>
-                          {stage.stabilizedCount}/{stage.totalCount} stabilized ({stage.pct}%)
+                          {stage.learnedCount}/{stage.totalCount} learned ({stage.pct}%)
                         </span>
                       </div>
 
@@ -515,7 +579,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
                                           style={{ color: "var(--lime)" }}
                                         >
                                           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                          Stabilized
+                                          Completed
                                         </span>
                                       )}
                                       {unit.dueCount > 0 && (
@@ -545,7 +609,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
                                     onClick={() => setExpandedUnitId(expanded ? null : unit.unitId)}
                                     className="bhasa-btn-ghost text-xs"
                                   >
-                                    {unit.stabilizedCount}/{unit.totalCount} items
+                                    {unit.learnedCount}/{unit.totalCount} learned
                                     {expanded ? (
                                       <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                                     ) : (

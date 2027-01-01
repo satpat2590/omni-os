@@ -119,3 +119,47 @@ it("links only a chosen active language task to the submission", async () => {
   await screen.findByText(/Saved ·/);
   expect(JSON.parse(fetcher.mock.calls[2]?.[1].body).dharma_task_id).toBe(32);
 });
+
+it("scopes drill queries to modality=practice and advances via nextStep without looping", async () => {
+  const user = userEvent.setup();
+  const onContinue = vi.fn();
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        queue: [
+          {
+            kind: "script",
+            item_id: "hira.a",
+            reason: "new",
+            item: { payload: { glyph: "あ", accepted: ["a"] } },
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        correct_count: 1,
+        results: [{ item_id: "hira.a", correct: true, expected: "a", due_at: "2027-01-04T00:00:00Z" }],
+      }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+
+  render(
+    <Lesson
+      conn={conn}
+      pack="ja"
+      unit={{ id: "u1", title: "Unit 1 · Vowels", itemIds: ["hira.a"], level: "n5" }}
+      nextStep={{ label: "Continue to Unit 2 · Morning →", onContinue }}
+      onSaved={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByText("Start lesson"));
+  expect(String(fetcher.mock.calls[0]?.[0])).toContain("modality=practice");
+  await user.type(await screen.findByRole("textbox"), "a{Enter}");
+  await screen.findByText(/Saved ·/);
+
+  const nextBtn = screen.getByRole("button", { name: "Continue to Unit 2 · Morning →" });
+  await user.click(nextBtn);
+  expect(onContinue).toHaveBeenCalledOnce();
+});

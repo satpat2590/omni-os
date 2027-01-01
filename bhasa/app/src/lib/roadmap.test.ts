@@ -129,4 +129,84 @@ describe("Language catalog & roadmap builder", () => {
     expect(roadmap.stages).toHaveLength(1);
     expect(roadmap.stages[0]?.units.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("marks Day-1 reviewed units as completed and advances nextUnit even before 7-day stability", () => {
+    const nowMs = Date.parse("2027-01-01T12:00:00Z");
+    const roadmap = buildLanguageRoadmap(
+      {
+        pack_id: "ja",
+        locale: "ja",
+        version: "1.1.0",
+        title: "Japanese",
+        content_hash: "sha256:1",
+        known_item_ids: [],
+        fsrs_summary: {
+          "hira.a": [
+            {
+              modality: "practice",
+              state: "review",
+              reps: 1,
+              lapses: 0,
+              stability: 3.17,
+              difficulty: 5,
+              due_at: "2027-01-04T12:00:00Z",
+            },
+          ],
+          "hira.i": [
+            {
+              modality: "practice",
+              state: "review",
+              reps: 1,
+              lapses: 0,
+              stability: 3.17,
+              difficulty: 5,
+              due_at: "2027-01-04T12:00:00Z",
+            },
+          ],
+        },
+        manifest: {
+          levels: ["n5"],
+          roadmap: [
+            {
+              stage_id: "s1",
+              level: "n5",
+              title: "Stage 1",
+              units: [
+                { unit_id: "u1", title: "Unit 1 · Vowels", item_ids: ["hira.a", "hira.i"] },
+                { unit_id: "u2", title: "Unit 2 · Words", item_ids: ["vocab.mizu"] },
+              ],
+            },
+          ],
+        },
+        items: [
+          {
+            item_id: "hira.a",
+            kind: "script",
+            level: "n5",
+            payload: { glyph: "あ", reading: "a", accepted: ["a"] },
+          },
+          {
+            item_id: "hira.i",
+            kind: "script",
+            level: "n5",
+            payload: { glyph: "い", reading: "i", accepted: ["i"] },
+          },
+          {
+            item_id: "vocab.mizu",
+            kind: "vocab",
+            level: "n5",
+            payload: { written: "水", reading: "みず", meaning: "water", accepted: ["water"] },
+          },
+        ],
+      },
+      nowMs,
+    );
+
+    expect(roadmap.stabilizedCount).toBe(0);
+    expect(roadmap.learnedCount).toBe(2);
+    expect(roadmap.stages[0]?.units[0]?.status).toBe("completed");
+    expect(roadmap.stages[0]?.units[0]?.pct).toBe(100);
+    expect(roadmap.stages[0]?.units[1]?.status).toBe("current");
+    expect(roadmap.nextUnit?.unitId).toBe("u2");
+  });
 });
