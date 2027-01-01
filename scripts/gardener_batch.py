@@ -1,0 +1,313 @@
+"""Check and add a batch of Gardener's nodes. The Pi tools in ``gardener.ts`` call this.
+
+Gardener proposes nodes; it never writes their test cases. ``draft`` checks the nodes alone, the Pi
+tool asks a separate model for task titles (it sees what a node is, not its examples), and ``add``
+checks nodes and cases together. Files change only when the whole batch passes. The draft and its
+cases are kept in the worktree's Git directory, so a retry sends only the nodes that changed and is
+measured on the same cases. Holdout titles are never printed.
+
+Each command reads JSON on stdin and prints JSON.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parents[1]
+TREE = Path("atma/soul_tree/omni_soul_tree.yaml")
+BENCH = Path("atma/api/utils/classifiers/benchmark_real.json")
+CASES_PER_NODE = 4       # two dev_cal, two holdout
+COVERED = 0.6            # share of a node's examples another node already answers for
+NEAR_COPY = 0.75         # word overlap with an example that makes a case a copy
+SHOWN = 12
+
+
+def _words(text):
+    return set(re.findall(r"[a-z0-9']+", text.casefold()))
+
+
+def _overlap(a, b):
+    a, b = _words(a), _words(b)
+    return len(a & b) / len(a | b) if a | b else 1.0
+
+
+def _same_branch(a, b):
+    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
+def node_id(raw):
+    from atma.soul_tree.schema import slugify
+
+    return f"{raw.get('parent') or raw.get('category')}/{slugify(raw.get('name') or '')}"
+
+
+def state_path():
+    out = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], text=True, capture_output=True, check=True)
+    return Path(out.stdout.strip()) / "gardener-batch.json"
+
+
+def load_state():
+    path = state_path()
+    return json.loads(path.read_text()) if path.is_file() else {"nodes": {}, "cases": {}}
+
+
+def save_state(state):
+    state_path().write_text(json.dumps(state, ensure_ascii=False))
+
+
+def nlp_dir():
+    raw = os.environ.get("ATMA_CLASSIFIER_NLP_DIR") or os.environ.get("ATMA_NLP_DIR")
+    if not raw or not (Path(raw) / "encoder.onnx").is_file():
+        raise ValueError("Set ATMA_NLP_DIR to the local encoder. Without it, duplicates and routing cannot be checked.")
+    return Path(raw)
+
+
+def route(titles):
+    """Where each title goes today, the way Atma would file it."""
+    from utils import router
+    from utils.classifiers.base import SoulTreeView
+
+    parents = {n.parent for n in SoulTreeView.load_default(TREE).nodes}
+    rows = []
+    for title in titles:
+        found = router.route(title)
+        paths = list(found.paths) if found else []
+        row = {"title": title}
+        if found and found.kind == "errand":
+            row["result"] = "errand"
+        elif found and found.confident:
+            row["result"] = "stops_at_parent" if paths[0]["node_id"] in parents else "lands"
+            row["node"] = paths[0]["node_id"]
+            if len(paths) > 1:
+                row["also"] = paths[1]["node_id"]
+        else:
+            row["result"] = "unsure" if paths else "nowhere"
+            near = [p["node_id"] for p in (*paths, *(found.suggested_secondary if found else []))]
+            if near:
+                row["near"] = near[:3]
+        rows.append(row)
+    return rows
+
+
+def already_covered(nodes, routes):
+    """Nodes whose own examples another branch already answers for."""
+    problems = []
+    for nid, raw in nodes.items():
+        examples = [e for e in raw.get("examples") or [] if isinstance(e, str)]
+        hits = Counter(routes[e]["node"] for e in examples if "node" in routes[e])
+        for other, count in hits.most_common(1):
+            if count >= COVERED * len(examples) and not _same_branch(nid, other):
+                problems.append({"code": "already_covered", "node_id": nid, "peer_id": other, "message": (
+                    f"{count} of {len(examples)} examples of {nid} already go to {other}. If it is the same "
+                    "activity, drop this node (and consider a second home on the existing one). If not, "
+                    "narrow the node to what the other does not cover.")})
+    return problems
+
+
+def draft(nodes, drop=()):
+    from atma.soul_tree.importer import import_batch
+    from atma.soul_tree.schema import load_tree
+
+    state = load_state()
+    for nid in drop:
+        state["nodes"].pop(nid, None)
+        state["cases"].pop(nid, None)
+    for raw in nodes:
+        raw = {k: v for k, v in raw.items() if v not in (None, [], "") and k != "id"}
+        state["nodes"][node_id(raw)] = raw
+    save_state(state)
+    if not state["nodes"]:
+        raise ValueError("The draft is empty. Send at least one node.")
+
+    problems = [
+        {"code": "one_second_home", "node_id": nid, "message": f"{nid}: a node can have only one second home."}
+        for nid, raw in state["nodes"].items() if len(raw.get("also_in") or []) > 1
+    ]
+    titles = [e for raw in state["nodes"].values() for e in raw.get("examples") or [] if isinstance(e, str)]
+    problems += already_covered(state["nodes"], {r["title"]: r for r in route(titles)})
+    _, _, report = import_batch(load_tree(TREE), {"nodes": list(state["nodes"].values()), "cases": []},
+                                json.loads(BENCH.read_text()), nlp_dir=nlp_dir())
+    problems += [p for p in report["problems"] if p["code"] != "too_few_cases"]
+    return {
+        "ok": not problems,
+        "draft": sorted(state["nodes"]),
+        "problems": problems,
+        "need_cases": [] if problems else [_topic(nid, state["nodes"]) for nid in sorted(state["nodes"])
+                                           if nid not in state["cases"]],
+    }
+
+
+def _topic(nid, nodes):
+    """What the case writer may know: the node and its neighbours, never its examples."""
+    from atma.soul_tree.schema import load_tree
+
+    raw = nodes[nid]
+    near = [n.name + ": " + n.description for n in load_tree(TREE).nodes if n.parent == raw.get("parent")]
+    near += [r["name"] + ": " + r["description"] for other, r in nodes.items()
+             if other != nid and r.get("parent") == raw.get("parent")]
+    return {"node": nid, "name": raw["name"], "description": raw["description"], "not_these": near[:20]}
+
+
+def read_titles(text):
+    """The writer's JSON list, whatever it wrapped it in."""
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end < start:
+        raise ValueError("The case writer returned no list.")
+    return json.loads(text[start:end + 1])
+
+
+def make_cases(written, nodes, benchmark):
+    """Pick usable titles per node, half for each split. Copies of examples and known titles are dropped."""
+    taken = {" ".join(c["title"].casefold().split()) for c in benchmark["cases"]}
+    used_ids = {c["id"] for c in benchmark["cases"]}
+    cases, short = {}, []
+    titles_by_node = {row.get("node"): row.get("titles") or [] for row in written if isinstance(row, dict)}
+    for nid in nodes:
+        kept = []
+        for title in titles_by_node.get(nid, []):
+            title = " ".join(str(title).split())
+            key = title.casefold()
+            if not 3 <= len(title) <= 140 or key in taken:
+                continue
+            if any(_overlap(title, other) >= NEAR_COPY for other in (*nodes[nid].get("examples", []), *kept)):
+                continue
+            taken.add(key)
+            kept.append(title)
+        if len(kept) < CASES_PER_NODE:
+            short.append(nid)
+            continue
+        slug = "-".join(nid.split("/")[1:])
+        cases[nid] = []
+        for index, title in enumerate(kept[:CASES_PER_NODE], 1):
+            case_id = f"gardener-{slug}-{index}"
+            if case_id in used_ids:
+                raise ValueError(f"Case id {case_id} is already in the benchmark.")
+            cases[nid].append({"id": case_id, "title": title, "node": nid,
+                               "split": "dev_cal" if index % 2 else "holdout"})
+    return cases, short
+
+
+def _score(tree, cases):
+    """Case id to ``(right, predicted node or None)`` on the router Atma ships."""
+    import gardener_sync
+    from atma.soul_tree.schema import save_tree
+    from utils.classifiers.base import SoulTreeView
+    from utils.classifiers.eval import evaluate
+
+    with tempfile.TemporaryDirectory() as tmp:
+        view = SoulTreeView.load_default(save_tree(tree, Path(tmp) / "tree.yaml"))
+    report = evaluate(gardener_sync.production_model(nlp_dir()), tree=view, cases=cases)
+    return {c["id"]: [bool(c["passed"]), c["predicted_node_id"] if c["method"] != "needs_context" else None]
+            for c in report["cases"]}
+
+
+def _baseline(tree, cases):
+    """Scores before the batch, kept until the tree or the benchmark changes."""
+    from atma.soul_tree.drift import build_snapshot
+
+    key = hashlib.sha256((build_snapshot(tree)["content_hash"] + BENCH.read_text()).encode()).hexdigest()
+    cache = state_path().with_name("gardener-baseline.json")
+    if cache.is_file():
+        saved = json.loads(cache.read_text())
+        if saved["key"] == key:
+            return saved["scores"]
+    scores = _score(tree, cases)
+    cache.write_text(json.dumps({"key": key, "scores": scores}))
+    return scores
+
+
+def compare(before, after, cases, new_ids, batch_cases):
+    """Problems and notes from scores before and after the batch. Only dev_cal is looked at."""
+    title = {c["id"]: c["title"] for c in cases}
+    problems, misses = [], []
+    for nid, rows in batch_cases.items():
+        dev = [c for c in rows if c["split"] == "dev_cal"]
+        landed = [c for c in dev if after[c["id"]][0] or (after[c["id"]][1] or "").startswith(nid + "/")]
+        if not landed:
+            went = "; ".join(f"{c['title']!r} -> {after[c['id']][1] or 'unsure'}" for c in dev)
+            problems.append({"code": "unreachable", "node_id": nid,
+                             "message": f"No separate test task reaches {nid}: {went}"})
+        misses += [{"title": c["title"], "wanted": nid, "went": after[c["id"]][1] or "unsure"}
+                   for c in dev if c not in landed]
+    lost = [cid for cid, (right, _) in before.items() if right and not after[cid][0]]
+    for cid in lost:
+        went = after[cid][1]
+        if went in new_ids and not went.startswith((before[cid][1] or "?") + "/"):
+            problems.append({"code": "takes_tasks", "node_id": went, "message": (
+                f"{title[cid]!r} used to go to {before[cid][1]} and now goes to {went}. "
+                "Make the new node's examples more specific.")})
+    return problems, {
+        "new_tasks_right": f"{sum(len(r) for r in _dev(batch_cases)) - len(misses)} of "
+                           f"{sum(len(r) for r in _dev(batch_cases))}",
+        "missed": misses[:SHOWN],
+        "existing_right_before": sum(right for right, _ in before.values()),
+        "existing_right_after": sum(after[cid][0] for cid in before),
+        "existing_total": len(before),
+    }
+
+
+def _dev(batch_cases):
+    return [[c for c in rows if c["split"] == "dev_cal"] for rows in batch_cases.values()]
+
+
+def add(written_text=""):
+    from atma.soul_tree.importer import import_batch, write_batch
+    from atma.soul_tree.schema import load_tree
+
+    state = load_state()
+    nodes, benchmark, tree = state["nodes"], json.loads(BENCH.read_text()), load_tree(TREE)
+    waiting = {nid: raw for nid, raw in nodes.items() if nid not in state["cases"]}
+    if waiting:
+        cases, short = make_cases(read_titles(written_text), waiting, benchmark)
+        state["cases"].update(cases)
+        save_state(state)
+        if short:
+            return {"ok": False, "problems": [{"code": "too_few_cases", "node_id": nid, "message": (
+                f"The case writer did not give {CASES_PER_NODE} usable titles for {nid}. Call the tool again with "
+                "no nodes to ask once more, or drop it.")} for nid in short]}
+
+    batch_cases = {nid: state["cases"][nid] for nid in nodes}
+    rows = [c for group in batch_cases.values() for c in group]
+    new_tree, new_bench, report = import_batch(tree, {"nodes": list(nodes.values()), "cases": rows},
+                                               benchmark, nlp_dir=nlp_dir())
+    problems, notes = list(report["problems"]), {}
+    if not problems:
+        old_dev = [c for c in benchmark["cases"] if c["split"] == "dev_cal"]
+        new_dev = [c for c in new_bench["cases"] if c["split"] == "dev_cal"]
+        problems, notes = compare(_baseline(tree, old_dev), _score(new_tree, new_dev), new_dev,
+                                  set(report["added"]), batch_cases)
+    if problems:
+        return {"ok": False, "problems": problems, **notes}
+    write_batch(new_tree, TREE, new_bench, BENCH)
+    state_path().unlink()
+    return {"ok": True, "added": report["added"], "cases_added": report["cases_added"],
+            "total_nodes": report["total_nodes"], **notes}
+
+
+def main(command, request):
+    if command == "route":
+        return route([str(t) for t in request["titles"]])
+    if command == "draft":
+        return draft(request.get("nodes") or [], request.get("drop") or [])
+    if command == "add":
+        return add(request.get("written") or "")
+    raise ValueError(f"Unknown command {command!r}")
+
+
+if __name__ == "__main__":
+    sys.path[:0] = [str(HOME / "atma/api"), str(HOME), str(HOME / "lib/src"), str(HOME / "scripts")]
+    os.environ.pop("ATMA_SOUL_TREE_PACK", None)
+    os.environ["ATMA_SOUL_TREE_PATH"] = str(TREE.resolve())
+    if os.environ.get("ATMA_NLP_DIR"):
+        os.environ.setdefault("ATMA_CLASSIFIER_NLP_DIR", os.environ["ATMA_NLP_DIR"])
+    try:
+        print(json.dumps(main(sys.argv[1], json.load(sys.stdin)), ensure_ascii=False))
+    except (KeyError, TypeError, ValueError) as error:
+        print(json.dumps({"ok": False, "problems": [{"code": "invalid_request", "message": str(error)}]}))

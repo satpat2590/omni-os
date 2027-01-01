@@ -194,10 +194,11 @@ console.log(JSON.stringify({{
   groups: check("atma/soul_tree/dokim_groups.yaml"),
   engine: check("atma/api/utils/exams.py"),
   rules: check("atma/api/utils/dokim_rules.py"),
+  smoke: check("atma/api/utils/classifiers/benchmark.json"),
 }}));
 """
     )
     assert out["shard"] is None and out["groups"] is None
-    for key in ("pack", "odin", "policy"):
+    for key in ("pack", "odin", "policy", "smoke"):
         assert "Omni scope fence" in out[key]
     assert "Omni scope fence" in out["engine"] and "Omni scope fence" in out["rules"]

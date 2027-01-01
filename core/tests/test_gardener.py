@@ -83,6 +83,8 @@ def test_gardener_extension_registers_tools_and_hooks():
         "soul_tree_validate_fast",
         "soul_tree_probe",
         "soul_tree_audit_subagent",
+        "soul_tree_gaps",
+        "soul_tree_add_nodes",
         "dharma_tasks",
         "dharma_audit",
     ):
@@ -871,7 +873,18 @@ nodes:
     paint = nodes[1]
     assert (paint["name"], paint["category"], paint["parent"]) == ("Painting", "mental", "mental/art")
     assert paint["exampleCount"] == 2 and paint["hasDependencies"]
-    assert _inspect_tree(tmp_path, "search", "ULTRAMARINE")["nodes"] == [paint]
+    assert _inspect_tree(tmp_path, "search", "ochre ULTRAMARINE")["nodes"] == [paint]
+    assert _inspect_tree(tmp_path, "search", "ultramarine pencil")["nodes"] == []
+
+
+def test_gardener_sees_second_homes_rubrics_and_examples():
+    yoga = _inspect_tree(REPO_ROOT, "node", "physical/movement/yoga")
+    assert yoga["secondHome"] == "mental/mindfulness-and-focus"
+    assert yoga["examples"] and yoga["excludes"]
+    styles = {n["id"]: n for n in _inspect_tree(REPO_ROOT, "branch", "physical/movement/yoga/")["nodes"]}
+    # a style inherits Yoga's second home unless it names its own
+    assert styles["physical/movement/yoga/vinyasa-and-power-yoga"]["secondHome"] == "mental/mindfulness-and-focus"
+    assert "examples" not in styles["physical/movement/yoga/vinyasa-and-power-yoga"]
 
 
 def test_gardener_context_survives_unfinished_yaml(tmp_path):
@@ -1017,6 +1030,57 @@ console.log(JSON.stringify({ denied, ordinary }));
 """)
     assert all(result["denied"].values()), result["denied"]
     assert not result["ordinary"]
+
+
+def test_gardener_cannot_write_its_own_test_cases(gardener_review):
+    result = gardener_review("""
+const blocked = async (toolName, input) =>
+  (await handlers.get("tool_call")({ toolName, input }, ctx))?.reason || "";
+const bench = "atma/api/utils/classifiers/benchmark_real.json";
+console.log(JSON.stringify({
+  denied: [
+    await blocked("edit", { path: bench }), await blocked("write", { path: bench }),
+    await blocked("bash", { command: "echo '{}' > " + bench }),
+    await blocked("bash", { command: "atma/bin/atma soul-tree import batch.yaml" }),
+    await blocked("bash", { command: "python scripts/gardener_batch.py add" }),
+  ],
+  allowed: [
+    await blocked("bash", { command: "atma/bin/atma soul-tree import batch.yaml --dry-run" }),
+    await blocked("bash", { command: "grep -c title " + bench }),
+  ],
+}));
+""")
+    assert all("Use soul_tree_add_nodes" in reason for reason in result["denied"]), result["denied"]
+    assert result["allowed"] == ["", ""]
+
+
+def test_gardener_adds_nodes_with_cases_from_a_separate_writer(gardener_review, tmp_path):
+    (tmp_path / "scripts/gardener_batch.py").write_text("""
+import json, sys
+command, request = sys.argv[1], json.load(sys.stdin)
+with open("batch-calls", "a") as log: log.write(json.dumps([command, request]) + "\\n")
+if command == "route":
+    print(json.dumps([{"title": t, "result": "lands", "node": "mental/a", "also": "social/b"} for t in request["titles"]]))
+elif command == "draft" and not request["nodes"]:
+    print(json.dumps({"ok": False, "problems": [{"code": "already_covered"}]}))
+elif command == "draft":
+    print(json.dumps({"ok": True, "problems": [], "need_cases": [{"node": "mental/a"}]}))
+else:
+    print(json.dumps({"ok": True, "added": ["mental/a"]}))
+""")
+    (tmp_path / "verdict").write_text('["draw a cat"]')
+    result = gardener_review("""
+const text = (r) => JSON.parse(r.content[0].text);
+const gaps = text(await execute("soul_tree_gaps", { theme: "drawing", titles: ["sketch a hand"] }));
+const refused = text(await execute("soul_tree_add_nodes", {}));
+const added = text(await execute("soul_tree_add_nodes", { nodes: [{ name: "A" }] }));
+console.log(JSON.stringify({ gaps, refused, added }));
+""")
+    assert result["gaps"]["lands"] == ["sketch a hand -> mental/a; also social/b", "draw a cat -> mental/a; also social/b"]
+    assert not result["refused"]["ok"] and result["added"]["added"] == ["mental/a"]
+    calls = [json.loads(line) for line in (tmp_path / "batch-calls").read_text().splitlines()]
+    assert [c[0] for c in calls] == ["route", "draft", "draft", "add"]  # a refused draft never reaches the writer
+    assert calls[-1][1] == {"written": '["draw a cat"]'}
 
 
 def test_gardener_sync_needs_current_explicit_user_turn(gardener_review, tmp_path):

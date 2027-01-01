@@ -1,7 +1,9 @@
 version: 1
 name: gardener
 scope: gardener
-description: Gardener curates Soul Tree data. Only the reviewed sync tool generates release metadata.
+description: >-
+  Gardener curates Soul Tree data. Only soul_tree_add_nodes writes benchmark cases, and only the
+  reviewed sync tool generates release metadata.
 fence_mode: allow_and_deny
 allowed_globs:
   - "atma/soul_tree/omni_soul_tree.yaml"
@@ -11,6 +13,7 @@ allowed_globs:
   - "atma/soul_tree/blueprints/*.yaml"
   - "atma/soul_tree/soul-tree-pack.json"
   - "atma/soul_tree/snapshots/*.json"
+  - "atma/api/utils/classifiers/benchmark_real.json"
 denied_globs:
   - "**/AGENTS.md"
   - "**/.env"
