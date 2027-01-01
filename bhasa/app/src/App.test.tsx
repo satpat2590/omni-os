@@ -26,6 +26,31 @@ describe("Bhasa App", () => {
     expect(screen.getByRole("heading", { name: "Hindi" })).toBeInTheDocument();
   });
 
+  it("switches languages and leaves navigation behind during units", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "Language Roadmaps" });
+    const picker = screen.getByRole("combobox", { name: "Switch language" });
+    await user.selectOptions(picker, "ja");
+    expect(await screen.findByRole("button", { name: "Storytime" })).toBeVisible();
+    await user.selectOptions(picker, "hi");
+    expect(await screen.findByRole("heading", { name: "Hindi" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("link", { name: "About", hidden: true })).toHaveAttribute("href", "#/about");
+    expect(screen.getByRole("link", { name: "Host connection", hidden: true })).toHaveAttribute(
+      "href",
+      "#/connect",
+    );
+    await user.keyboard("{Escape}");
+    const firstUnit = await screen.findByRole("button", { name: /Unit 1 .*current/ });
+    expect(firstUnit).toHaveAttribute("aria-current", "step");
+    await user.click(firstUnit);
+    const [start] = await screen.findAllByRole("link", { name: /Start Unit/, hidden: true });
+    if (!start) throw new Error("Missing start link");
+    await user.click(start);
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Switch language" })).toBeNull());
+  });
+
   it("renders language roadmaps without pack jargon and links real /api/tasks Dharma goals", async () => {
     await saveStandaloneConnection({
       bridge: "https://host.example",
@@ -206,7 +231,7 @@ describe("Bhasa App", () => {
     window.location.hash = "#/packs/ja";
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Japanese" })).toBeInTheDocument();
-    expect(await screen.findByText("Unit 1 · Hiragana Vowels")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Unit 1 · Hiragana Vowels/ })).toBeInTheDocument();
 
     // Open the compact Omni & Soul Tree drawer to link a real GET /api/tasks Dharma goal.
     const user = userEvent.setup();

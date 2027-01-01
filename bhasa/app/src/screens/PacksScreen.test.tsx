@@ -70,6 +70,8 @@ describe("PacksScreen", () => {
     };
 
     render(<PacksScreen session={session} onRetry={vi.fn()} />);
+    expect(screen.getByRole("link", { name: /Japanese/ })).toHaveAttribute("href", "#/languages/ja");
+    expect(screen.getByRole("link", { name: /Hindi/ })).toHaveAttribute("href", "#/languages/hi");
     expect(screen.getByText(/Learn the Hiragana alphabet/)).toBeVisible();
     expect(screen.getByText(/Learn the 11 Hindi vowels/)).toBeVisible();
   });
