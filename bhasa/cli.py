@@ -3,13 +3,14 @@
     bhasa migrate [--dry-run]                       apply bhasa/migrations to Bhasa's database
     bhasa status                                    schema and data counts
     bhasa packs [list|sync|validate]                list, validate offline, or sync language packs
+    bhasa packs forms                               regenerate each pack's offline grammar forms
     bhasa drill --pack PACK [--limit N]             build a bounded FSRS micro-goal drill queue
     bhasa diagnose [--pack P] [--owner O]           full Diagnostic Error Profile (incl. readiness hints)
     bhasa diagnostics [--pack P] [--owner O]        accuracy, error tags, confused pairs, and pins
     bhasa sessions [--limit N] [--owner OWNER]      list recent practice sessions
 
 Every command takes --json. The database is BHASA_DATABASE_URL, else OMNI_DATABASE_URL.
-``bhasa packs validate`` runs completely offline without a database connection.
+``bhasa packs validate`` and ``bhasa packs forms`` run offline without a database connection.
 """
 from __future__ import annotations
 
@@ -121,6 +122,17 @@ def cmd_packs_validate(opts) -> int:
             else:
                 print(f"FAIL {r['path']}: {'; '.join(r['errors'])}")
     return 1 if any_invalid else 0
+
+
+def cmd_packs_forms(opts) -> int:
+    packs_dir = Path(opts.packs_dir) if opts.packs_dir else packs.PACKS_DIR
+    try:
+        written = [str(p) for p in packs.write_offline_forms(packs_dir, pack_id=opts.pack)]
+    except packs.PackValidationError as exc:
+        print(f"bhasa: pack validation failed: {exc}", file=sys.stderr)
+        return 1
+    _print(written, opts.json, "\n".join(f"wrote {p}" for p in written) or "no grammar forms to write")
+    return 0
 
 
 def cmd_packs(conn, opts) -> int:
@@ -326,10 +338,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("migrate", help="apply pending bhasa migrations")
     p.add_argument("--dry-run", action="store_true", help="list pending migrations without applying")
     sub.add_parser("status", help="schema and data counts")
-    p = sub.add_parser("packs", help="list, validate offline, or sync language packs")
-    p.add_argument("action", nargs="?", choices=("list", "sync", "validate"), default="list")
+    p = sub.add_parser("packs", help="list, validate, sync, or regenerate offline forms")
+    p.add_argument("action", nargs="?", choices=("list", "sync", "validate", "forms"), default="list")
     p.add_argument("--packs-dir", default=None, help="directory containing <pack>/pack.yaml folders")
-    p.add_argument("--pack", default=None, help="limit sync/validate to one pack_id")
+    p.add_argument("--pack", default=None, help="limit sync/validate/forms to one pack_id")
     p = sub.add_parser("drill", help="build a bounded FSRS micro-goal drill queue")
     p.add_argument("--pack", required=True)
     p.add_argument("--modality", default=None)
@@ -357,6 +369,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     opts = build_parser().parse_args(argv)
     if opts.cmd == "packs" and opts.action == "validate":
         return cmd_packs_validate(opts)
+    if opts.cmd == "packs" and opts.action == "forms":
+        return cmd_packs_forms(opts)
 
     handlers = {
         "migrate": cmd_migrate,

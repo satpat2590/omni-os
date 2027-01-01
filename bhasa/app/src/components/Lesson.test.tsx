@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { LOCAL_CONNECTION } from "../lib/api";
 import { Lesson } from "./Lesson";
 
 const conn = {
@@ -266,4 +267,18 @@ it("shows segmented progress and immediate inline feedback for correct and wrong
     { item_id: "hira.a", response: "a", hint_used: false },
     { item_id: "hira.ka", response: "sa", hint_used: false },
   ]);
+});
+
+it("teaches and grades a grammar form offline", async () => {
+  const user = userEvent.setup();
+  const unit = { id: "forms", title: "Forms", itemIds: ["morph.taberu"], level: "n5" };
+  render(<Lesson conn={LOCAL_CONNECTION} pack="ja" unit={unit} onSaved={vi.fn()} />);
+  await user.click(screen.getByText("Start lesson"));
+  expect(await screen.findByText("食べる")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Start quiz →" }));
+  expect(screen.getByText("食べる (to eat) -> polite present (-masu)")).toBeVisible();
+  await user.type(screen.getByRole("textbox"), "たべます{Enter}");
+  expect(await screen.findByText("✓ Correct · たべます")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Finish & save →" }));
+  expect(await screen.findByText("Saved · 1 of 1 correct")).toBeVisible();
 });

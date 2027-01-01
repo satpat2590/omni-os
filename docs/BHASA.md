@@ -143,7 +143,7 @@ interpreter (`core/.venv/bin/python` or `.omni-local/base/bin/python`).
 ```bash
 bhasa/bin/bhasa migrate [--dry-run] [--json]
 bhasa/bin/bhasa status [--json]
-bhasa/bin/bhasa packs [list|sync|validate] [--packs-dir DIR] [--pack PACK] [--json]
+bhasa/bin/bhasa packs [list|sync|validate|forms] [--packs-dir DIR] [--pack PACK] [--json]
 bhasa/bin/bhasa drill --pack PACK [--modality M] [--level L] [--limit N] [--max-new N] [--owner O] [--json]
 bhasa/bin/bhasa sessions [--limit N] [--owner OWNER] [--json]
 bhasa/bin/bhasa diagnose [--pack PACK] [--owner O] [--limit N] [--json]
@@ -151,6 +151,10 @@ bhasa/bin/bhasa diagnostics [--pack PACK] [--owner OWNER] [--limit N] [--json]
 ```
 
 `bhasa packs validate` runs completely offline with no database connection required.
+
+The unpaired app grades grammar forms from `bhasa/packs/<pack>/forms.json`, which
+`bhasa packs forms` generates from `morphology.py` (also offline). Run it after changing a grammar
+item or a morphology rule; a test fails while the file is stale.
 
 ## Deterministic engines (`bhasa/engine/`)
 

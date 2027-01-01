@@ -1,0 +1,206 @@
+{
+  "morph.karna": [
+    {
+      "form_id": "habitual_masc_sg",
+      "prompt": "करना (to do) -> habitual masculine singular",
+      "accepted": [
+        "करता है",
+        "karta hai"
+      ]
+    },
+    {
+      "form_id": "habitual_fem_sg",
+      "prompt": "करना (to do) -> habitual feminine singular",
+      "accepted": [
+        "करती है",
+        "karti hai"
+      ]
+    },
+    {
+      "form_id": "habitual_masc_pl",
+      "prompt": "करना (to do) -> habitual masculine plural",
+      "accepted": [
+        "करते हैं",
+        "karte hain"
+      ]
+    },
+    {
+      "form_id": "imperative_polite",
+      "prompt": "करना (to do) -> polite imperative (-iye)",
+      "accepted": [
+        "कीजिए",
+        "kiijiye"
+      ]
+    },
+    {
+      "form_id": "future_masc_sg",
+      "prompt": "करना (to do) -> future masculine singular",
+      "accepted": [
+        "करएगा",
+        "karega"
+      ]
+    }
+  ],
+  "morph.khaana": [
+    {
+      "form_id": "habitual_masc_sg",
+      "prompt": "खाना (to eat) -> habitual masculine singular",
+      "accepted": [
+        "खाता है",
+        "khaata hai"
+      ]
+    },
+    {
+      "form_id": "habitual_fem_sg",
+      "prompt": "खाना (to eat) -> habitual feminine singular",
+      "accepted": [
+        "खाती है",
+        "khaati hai"
+      ]
+    },
+    {
+      "form_id": "habitual_masc_pl",
+      "prompt": "खाना (to eat) -> habitual masculine plural",
+      "accepted": [
+        "खाते हैं",
+        "khaate hain"
+      ]
+    },
+    {
+      "form_id": "imperative_polite",
+      "prompt": "खाना (to eat) -> polite imperative (-iye)",
+      "accepted": [
+        "खाइए",
+        "khaaiye"
+      ]
+    },
+    {
+      "form_id": "future_masc_sg",
+      "prompt": "खाना (to eat) -> future masculine singular",
+      "accepted": [
+        "खाएगा",
+        "khaaega"
+      ]
+    }
+  ],
+  "morph.padhna": [
+    {
+      "form_id": "habitual_masc_sg",
+      "prompt": "पढ़ना (to read / study) -> habitual masculine singular",
+      "accepted": [
+        "पढ़ता है",
+        "padhta hai"
+      ]
+    },
+    {
+      "form_id": "habitual_fem_sg",
+      "prompt": "पढ़ना (to read / study) -> habitual feminine singular",
+      "accepted": [
+        "पढ़ती है",
+        "padhti hai"
+      ]
+    },
+    {
+      "form_id": "habitual_masc_pl",
+      "prompt": "पढ़ना (to read / study) -> habitual masculine plural",
+      "accepted": [
+        "पढ़ते हैं",
+        "padhte hain"
+      ]
+    },
+    {
+      "form_id": "imperative_polite",
+      "prompt": "पढ़ना (to read / study) -> polite imperative (-iye)",
+      "accepted": [
+        "पढ़िए",
+        "padhiye"
+      ]
+    }
+  ],
+  "morph.ladka": [
+    {
+      "form_id": "plural",
+      "prompt": "लड़का (boy) -> direct plural",
+      "accepted": [
+        "लड़के",
+        "ladke"
+      ]
+    },
+    {
+      "form_id": "oblique_sg",
+      "prompt": "लड़का (boy) -> oblique singular",
+      "accepted": [
+        "लड़के",
+        "ladke"
+      ]
+    },
+    {
+      "form_id": "oblique_pl",
+      "prompt": "लड़का (boy) -> oblique plural",
+      "accepted": [
+        "लड़कों",
+        "ladkon"
+      ]
+    }
+  ],
+  "morph.bolna": [
+    {
+      "form_id": "habitual_masc_sg",
+      "prompt": "बोलना (to speak) -> habitual masculine singular",
+      "accepted": [
+        "बोलता है",
+        "bolta hai"
+      ]
+    },
+    {
+      "form_id": "habitual_fem_sg",
+      "prompt": "बोलना (to speak) -> habitual feminine singular",
+      "accepted": [
+        "बोलती है",
+        "bolti hai"
+      ]
+    },
+    {
+      "form_id": "imperative_polite",
+      "prompt": "बोलना (to speak) -> polite imperative (-iye)",
+      "accepted": [
+        "बोलिए",
+        "boliye"
+      ]
+    },
+    {
+      "form_id": "future_masc_sg",
+      "prompt": "बोलना (to speak) -> future masculine singular",
+      "accepted": [
+        "बोलएगा",
+        "bolega"
+      ]
+    }
+  ],
+  "morph.kamra": [
+    {
+      "form_id": "plural",
+      "prompt": "कमरा (room) -> direct plural",
+      "accepted": [
+        "कमरे",
+        "kamre"
+      ]
+    },
+    {
+      "form_id": "oblique_sg",
+      "prompt": "कमरा (room) -> oblique singular",
+      "accepted": [
+        "कमरे",
+        "kamre"
+      ]
+    },
+    {
+      "form_id": "oblique_pl",
+      "prompt": "कमरा (room) -> oblique plural",
+      "accepted": [
+        "कमरों",
+        "kamron"
+      ]
+    }
+  ]
+}

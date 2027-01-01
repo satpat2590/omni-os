@@ -1,6 +1,12 @@
 import { callAuthed } from "./api";
 import type { HostConnection } from "./storage";
 
+/** A form as the offline bundle carries it; the host's pack lists form ids only. */
+export interface GrammarForm {
+  form_id: string;
+  prompt: string;
+  accepted: string[];
+}
 export interface Drill {
   item_id: string;
   kind: string;
@@ -17,6 +23,8 @@ export interface Drill {
       meaning?: string;
       accepted?: string[];
       strokes?: string[];
+      lemma?: string;
+      forms?: (string | GrammarForm)[];
     };
   };
   drill_preview?: { prompt: string; form_id: string };
@@ -70,7 +78,7 @@ interface PackCards {
   items: {
     item_id: string;
     kind: string;
-    payload: Drill["item"]["payload"] & { lemma?: string; paradigm?: string; forms?: unknown[] };
+    payload: Drill["item"]["payload"] & { paradigm?: string };
   }[];
   fsrs_summary?: Record<string, { modality: string; state: string; due_at: string | null }[]>;
 }
@@ -81,8 +89,10 @@ function packCard(pack: PackCards, item: PackCards["items"][number], reason: str
   const card: Drill = { item_id: item.item_id, kind: item.kind, reason, item: { payload: p } };
   const form = p.forms?.[0];
   const rules = pack.manifest?.morphology_rules?.[p.paradigm ?? ""];
-  // Without the pack's rules (the offline bundle) there is nothing to grade a form against.
-  if (item.kind === "morphology" && typeof form === "string" && rules) {
+  // The offline bundle carries finished forms; the host's pack needs its rules for the label.
+  if (item.kind === "morphology" && typeof form === "object") {
+    card.drill_preview = { form_id: form.form_id, prompt: form.prompt };
+  } else if (item.kind === "morphology" && typeof form === "string" && rules) {
     const label = rules.forms?.[form]?.label ?? form;
     card.drill_preview = { form_id: form, prompt: `${p.lemma} (${p.meaning ?? ""}) -> ${label}` };
   }
@@ -159,7 +169,10 @@ export interface LocalCardCheck {
 }
 
 export function checkCardLocally(card: Drill, response: string): LocalCardCheck {
-  const accepted = card.item.payload.accepted?.filter((a) => a.trim().length > 0) ?? [];
+  const form = card.item.payload.forms?.find(
+    (f): f is GrammarForm => typeof f !== "string" && f.form_id === card.drill_preview?.form_id,
+  );
+  const accepted = (form ?? card.item.payload).accepted?.filter((a) => a.trim().length > 0) ?? [];
   if (!accepted.length) {
     return { verifiable: false, correct: true, expected: "" };
   }
