@@ -4,6 +4,19 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.24 — 2027-01-01
+
+### Bhasa Language Roadmaps, Progression & Voice
+
+- **Language Roadmaps:** Replaced pack-centric labels with guided per-language roadmaps for Japanese and Hindi, unit cards, and Dharma goal linking (`#332`).
+- **Day-1 unit progression & advance:** Separated Day-1 learned FSRS items from 7-day Stage Exam Gate stability, isolated `modality=practice` drill queues from handwriting, replaced looping Unit 1 drills with smart next-unit advance CTAs, and added server-graded reading comprehension checks (`#333`, `#334`).
+- **Dharma auto-discovery & linking:** Loaded active `/api/tasks` on session startup, fixed cross-language task leakage, and auto-linked per-language / unit-matched Dharma goals with persistent opt-out (`#335`).
+- **Spoken audio & pitch shadowing:** Replaced synthesized sine-tone `.wav` files with offline Kokoro-82M spoken Japanese and Hindi recordings, calibrated microphone pitch detection, added a visual SVG pitch-contour overlay, and saved completed listening sessions (`#336`).
+
+### Atma, Dokim, Odin & Gardener
+
+- **Mastery & classifier fixes:** Validated placement exam kinds before allocating mastery (`#324`), replayed mastery in assessment insertion order (`#325`), pruned stale vector cache files (`#327`), skipped the local Odin router in `api` mode (`#328`), aligned REST/MCP `reclassify` `request_id` handling (`#329`), clarified Pi `--approve` docs (`#330`), and removed Gardener's implicit `~/omni-main` defaults (`#331`).
+
 ## v0.0.23 — 2026-12-31
 
 ### Bhasa desktop
