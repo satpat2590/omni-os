@@ -68,11 +68,42 @@ def compute_encoder_id(encoder: Any) -> str:
     return f"custom:{mod}.{qual}"
 
 
+def _prune_vector_cache(cache_dir: Path, name: str, keep: Path, max_entries: int) -> None:
+    """Remove stale ``{name}-<24 hex>.npy`` files beyond ``max_entries`` most recently used.
+
+    POSIX unlinks keep open file descriptors valid for concurrent readers, and any reader
+    that misses an unlinked file re-encodes it.
+    """
+    if max_entries < 1:
+        return
+    pattern = re.compile(rf"^{re.escape(name)}-[0-9a-f]{{24}}\.npy$")
+    others: list[tuple[int, str, Path]] = []
+    try:
+        entries = list(cache_dir.iterdir())
+    except OSError:
+        return
+    for candidate in entries:
+        if candidate == keep or not pattern.match(candidate.name):
+            continue
+        try:
+            st = candidate.stat()
+        except OSError:
+            continue
+        others.append((st.st_mtime_ns, candidate.name, candidate))
+    others.sort(reverse=True)
+    for _, _, stale in others[max(0, max_entries - 1):]:
+        try:
+            stale.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def cached_vectors(name: str, texts: Sequence[str], encoder: Any, cache_dir: str | Path | None,
-                   normalize: Callable[[Any], np.ndarray]) -> np.ndarray:
+                   normalize: Callable[[Any], np.ndarray], *, max_entries: int = 4) -> np.ndarray:
     """``normalize(encoder.encode(texts))``, kept in ``cache_dir`` for the next process.
 
     The file is keyed by the encoder and the exact texts, so a changed tree or model is encoded again.
+    Stale files for the same prefix beyond ``max_entries`` are pruned after a write.
     """
     path = None
     if cache_dir:
@@ -81,6 +112,10 @@ def cached_vectors(name: str, texts: Sequence[str], encoder: Any, cache_dir: str
         try:
             cached = np.load(path, allow_pickle=False)
             if cached.shape[0] == len(texts):
+                try:
+                    os.utime(path, None)
+                except OSError:
+                    pass
                 return cached
         except (OSError, ValueError, EOFError, zipfile.BadZipFile):  # missing or damaged: encode again and replace it
             pass
@@ -93,6 +128,7 @@ def cached_vectors(name: str, texts: Sequence[str], encoder: Any, cache_dir: str
             with os.fdopen(fd, "wb") as handle:
                 np.save(handle, vectors)
             os.replace(tmp, path)
+            _prune_vector_cache(path.parent, name, path, max_entries)
         except OSError:  # a read-only or full cache only costs time
             if tmp:
                 Path(tmp).unlink(missing_ok=True)
