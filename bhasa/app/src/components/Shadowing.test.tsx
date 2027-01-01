@@ -71,7 +71,9 @@ it("plays spoken phrase, plots pitch contour, and saves listening meaning confir
   vi.stubGlobal("fetch", fetcher);
 
   render(<Shadowing conn={conn} pack="ja" dharmaTaskId={104} onSaved={onSaved} autoOpen />);
-  expect(await screen.findByLabelText("Pitch contour comparison chart")).toBeVisible();
+  expect(await screen.findByLabelText("What did you hear?")).toBeVisible();
+  expect(screen.queryByText("Good morning (polite)")).toBeNull();
+  expect(screen.queryByText("おはようございます")).toBeNull();
 
   await user.click(screen.getByRole("button", { name: "Play spoken phrase" }));
   expect(playMock).toHaveBeenCalledOnce();
@@ -81,6 +83,8 @@ it("plays spoken phrase, plots pitch contour, and saves listening meaning confir
   await user.click(screen.getByRole("button", { name: "Confirm heard" }));
 
   expect(await screen.findByText(/Listening check saved!/)).toBeVisible();
+  expect(await screen.findByLabelText("Pitch contour comparison chart")).toBeVisible();
+  expect(screen.getByText(/Good morning \(polite\)/)).toBeVisible();
   expect(onSaved).toHaveBeenCalledOnce();
   const postCall = fetcher.mock.calls.find((c) => String(c[0]).endsWith("/api/bhasa/sessions"));
   expect(JSON.parse(String(postCall?.[1]?.body))).toMatchObject({
