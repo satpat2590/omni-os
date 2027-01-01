@@ -297,8 +297,58 @@ def verify_trained_snapshot(snapshot):
     return odin_artifacts.verify_snapshot(snapshot)
 
 
+def _resolve_dev_root() -> Path:
+    explicit = os.environ.get("OMNI_DEV_ROOT")
+    if explicit:
+        root = Path(explicit).expanduser().resolve()
+    else:
+        candidate = Path(__file__).resolve().parent.parent
+        try:
+            common = subprocess.run(
+                ["git", "-C", str(candidate), "rev-parse", "--git-common-dir"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise ValueError(
+                "Could not derive a base checkout for omni-board; set OMNI_DEV_ROOT to a base checkout."
+            ) from exc
+        common_path = Path(common)
+        if not common_path.is_absolute():
+            common_path = (candidate / common_path).resolve()
+        else:
+            common_path = common_path.resolve()
+        root = common_path.parent if common_path.name == ".git" else candidate
+    if not ((root / ".git").exists()):
+        raise ValueError(f"Base checkout not found at {root}; set OMNI_DEV_ROOT to a base checkout.")
+    try:
+        branch = subprocess.run(
+            ["git", "-C", str(root), "branch", "--show-current"],
+            check=False,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    except OSError:
+        branch = ""
+    if branch.startswith("instance/"):
+        raise ValueError(
+            f"Refusing to use instance checkout {root} (branch {branch}); set OMNI_DEV_ROOT to a base checkout."
+        )
+    omni_root = os.environ.get("OMNI_ROOT")
+    if omni_root and Path(omni_root).expanduser().resolve() == root:
+        raise ValueError(
+            f"Refusing to use live instance checkout OMNI_ROOT={root}; set OMNI_DEV_ROOT to a base checkout."
+        )
+    return root
+
+
 def board_path():
-    return Path(os.environ.get("OMNI_DEV_ROOT", Path.home() / "omni-main")) / "core/bin/omni-board"
+    root = _resolve_dev_root()
+    board = root / "core/bin/omni-board"
+    if not board.exists():
+        raise ValueError(f"Board CLI not found at {board}; set OMNI_DEV_ROOT to a base checkout.")
+    return board
 
 
 def publish(card, branch, title, body):
