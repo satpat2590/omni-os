@@ -35,6 +35,10 @@ concurrency:
 #
 # A pull request whose head branch is in another repository always runs on the hosted default,
 # so a fork pull request cannot reach a self-hosted runner whatever the variables say.
+#
+# setup-uv caching is hosted-only (`enable-cache: auto`): self-hosted runners already keep a
+# warm uv cache in $HOME/.cache/uv, and concurrent setup-uv tar restores into that shared
+# directory raced uv's own cache writes (run 53119682911).
 
 jobs:
   # The Atma API suite is the long pole of the gate, so it runs as four shards dealt over the
@@ -86,7 +90,7 @@ jobs:
           echo "postgres at $url"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true
+          enable-cache: auto
           cache-dependency-glob: |
             **/requirements*.txt
             **/pyproject.toml
@@ -151,7 +155,7 @@ jobs:
           echo "OMNI_TEST_SERVER_URL=$url" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true
+          enable-cache: auto
           cache-dependency-glob: |
             **/requirements*.txt
             **/pyproject.toml
@@ -234,7 +238,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true
+          enable-cache: auto
           cache-dependency-glob: |
             **/requirements*.txt
             **/pyproject.toml
@@ -317,11 +321,6 @@ jobs:
         if: hashFiles('raga/desktop/**') != ''
         with:
           node-version-file: web/.node-version
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: |
-            raga/desktop/src-tauri
-            raga/engine
       - name: Rust toolchain
         # The hosted macOS image ships rustup; a self-hosted runner may not have it.
         run: |
@@ -329,6 +328,13 @@ jobs:
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
           fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # Restore after bootstrapping: rust-cache probes `rustc -vV`, which is absent on a fresh
+      # self-hosted macOS runner. The GITHUB_PATH entry above is visible to this step.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            raga/desktop/src-tauri
+            raga/engine
       - name: Check the desktop frontend and native engine
         if: hashFiles('raga/desktop/**') != ''
         working-directory: raga/desktop
