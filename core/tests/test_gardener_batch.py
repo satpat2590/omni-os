@@ -3,10 +3,13 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 spec = importlib.util.spec_from_file_location("gardener_batch", ROOT / "scripts/gardener_batch.py")
 batch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(batch)
