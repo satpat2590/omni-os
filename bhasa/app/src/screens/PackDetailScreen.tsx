@@ -1,28 +1,32 @@
 import {
   ArrowLeft,
+  Award,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Compass,
-  GraduationCap,
+  Link2,
   Mic,
   PenTool,
   Play,
+  Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Handwriting } from "../components/Handwriting";
-import { Lesson, type LessonNextStep, type LessonUnitScope } from "../components/Lesson";
+import { Lesson } from "../components/Lesson";
 import { Reader } from "../components/Reader";
 import { Shadowing } from "../components/Shadowing";
+import { SkillTest } from "../components/SkillTest";
 import {
   DharmaGoalBar,
   readStoredDharmaPreference,
   resolveDharmaTaskForPack,
-  StudyContext,
   writeStoredDharmaPreference,
 } from "../components/StudyContext";
-import { callAuthed } from "../lib/api";
+import { callAuthed, isLocalConnection } from "../lib/api";
+import { getLocalCheckpoints, type LocalCheckpointRecord } from "../lib/localEngine";
 import { learner } from "../lib/outbox";
 import {
   buildLanguageRoadmap,
@@ -34,6 +38,15 @@ import {
 } from "../lib/roadmap";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
+import {
+  type ExamSummary,
+  fetchExams,
+  fetchSoulTreeMastery,
+  formatRankLabel,
+  mapUnitToSkillTarget,
+  type SoulTreeMastery,
+  treeMetaForPack,
+} from "../lib/tree";
 
 interface PackDetailScreenProps {
   onSaved: () => void;
@@ -41,7 +54,16 @@ interface PackDetailScreenProps {
   session: SessionState;
 }
 
-type StudioTab = "roadmap" | "lesson" | "handwriting" | "reader" | "shadowing";
+type StudioPanel = "lesson" | "handwriting" | "reader" | "shadowing" | null;
+
+interface ActiveSkillTest {
+  title: string;
+  kind: "check" | "level";
+  level: string;
+  skill?: string;
+  unitId?: string;
+  soulTreeNode?: string | null;
+}
 
 function stateBadgeStyle(state: ItemProgressState): { bg: string; fg: string; label: string } {
   switch (state) {
@@ -58,88 +80,107 @@ function stateBadgeStyle(state: ItemProgressState): { bg: string; fg: string; la
   }
 }
 
+function describeUnitBreakdown(unit: RoadmapUnitView): string {
+  const parts: string[] = [];
+  if (unit.handwritingItemIds.length) {
+    parts.push(`${unit.handwritingItemIds.length} characters · Trace + Read`);
+  } else if (unit.practiceItemIds.length) {
+    parts.push(`${unit.practiceItemIds.length} recall cards`);
+  }
+  if (unit.audioItemIds.length) parts.push(`${unit.audioItemIds.length} listening`);
+  if (unit.passageItemIds.length) parts.push(`${unit.passageItemIds.length} story`);
+  return parts.join(" · ") || `${unit.totalCount} items`;
+}
+
 export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenProps) {
   const pack = session.packs.find((p) => p.pack_id === packId);
   const conn = session.connection;
+  const local = isLocalConnection(conn);
   const backup =
     conn && pack && session.diagnostics?.owner_id != null
       ? { scope: learner(conn, session.diagnostics.owner_id), hash: pack.content_hash }
       : undefined;
-  const hints = session.diagnostics?.exam_readiness_hint.filter((h) => h.pack_id === packId) ?? [];
 
   const [bundle, setBundle] = useState<LanguageBundle | null>(null);
   const [bundleLoading, setBundleLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<StudioTab>("roadmap");
+  const [mastery, setMastery] = useState<SoulTreeMastery | null>(null);
+  const [exams, setExams] = useState<ExamSummary[]>([]);
+  const [localCheckpoints, setLocalCheckpoints] = useState<Record<string, LocalCheckpointRecord>>({});
+  const [showTreeDrawer, setShowTreeDrawer] = useState(false);
   const [expandedUnitId, setExpandedUnitId] = useState<string | null>(null);
-  const [scopedUnit, setScopedUnit] = useState<RoadmapUnitView | null>(null);
-  const [autoTrigger, setAutoTrigger] = useState(false);
+  const [studioPanel, setStudioPanel] = useState<StudioPanel>(null);
+  const [activeSkillTest, setActiveSkillTest] = useState<ActiveSkillTest | null>(null);
+
   const [dharmaTaskId, setDharmaTaskId] = useState<number | undefined>(() =>
-    conn ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks)?.id : undefined,
+    conn && !local ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks)?.id : undefined,
   );
   const [dharmaTaskTitle, setDharmaTaskTitle] = useState<string | undefined>(() =>
-    conn ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks)?.title : undefined,
+    conn && !local ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks)?.title : undefined,
   );
 
   useEffect(() => {
-    const resolved = conn ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks) : undefined;
+    const resolved = conn && !local ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks) : undefined;
     setDharmaTaskId(resolved?.id);
     setDharmaTaskTitle(resolved?.title);
-    setActiveTab("roadmap");
-    setScopedUnit(null);
+    setStudioPanel(null);
+    setActiveSkillTest(null);
     setExpandedUnitId(null);
-  }, [conn, packId, session.dharmaTasks]);
+  }, [conn, local, packId, session.dharmaTasks]);
 
   const handleSelectDharmaTask = useCallback(
     (id: number | undefined, title?: string, explicit = false) => {
       setDharmaTaskId(id);
       setDharmaTaskTitle(id ? title : undefined);
-      if (conn && explicit) {
+      if (conn && !local && explicit) {
         writeStoredDharmaPreference(conn, packId, id ? { mode: "task", taskId: id } : { mode: "none" });
       }
     },
-    [conn, packId],
+    [conn, local, packId],
   );
 
-  const loadBundle = useCallback(async () => {
+  const loadData = useCallback(async () => {
     if (!conn || !pack) return;
     setBundleLoading(true);
     try {
-      const res = await callAuthed<LanguageBundle>(
-        conn,
-        "GET",
-        `/api/bhasa/packs/${encodeURIComponent(packId)}?include_annotated=true`,
-      );
-      if (res && Array.isArray(res.items)) {
-        setBundle(res);
-      }
-    } catch {
-      // Offline or lightweight test mocks without bundle endpoint keep working via fallback summary.
+      const [res, treeData, examList, checkpoints] = await Promise.all([
+        callAuthed<LanguageBundle>(
+          conn,
+          "GET",
+          `/api/bhasa/packs/${encodeURIComponent(packId)}?include_annotated=true`,
+        ).catch(() => null),
+        fetchSoulTreeMastery(conn, packId),
+        fetchExams(conn),
+        getLocalCheckpoints(),
+      ]);
+      if (res && Array.isArray(res.items)) setBundle(res);
+      setMastery(treeData);
+      setExams(examList);
+      setLocalCheckpoints(checkpoints);
     } finally {
       setBundleLoading(false);
     }
   }, [conn, pack, packId]);
 
   useEffect(() => {
-    void loadBundle();
-  }, [loadBundle]);
+    void loadData();
+  }, [loadData]);
 
   const handlePracticeSaved = useCallback(() => {
     onSaved();
-    void loadBundle();
-  }, [loadBundle, onSaved]);
+    void loadData();
+  }, [loadData, onSaved]);
 
   const roadmap = useMemo(() => (bundle ? buildLanguageRoadmap(bundle) : null), [bundle]);
 
   const activeUnitNodes = useMemo(() => {
-    const targetUnit = scopedUnit ?? roadmap?.nextUnit;
-    if (!targetUnit) return undefined;
-    return targetUnit.items
+    if (!roadmap?.nextUnit) return undefined;
+    return roadmap.nextUnit.items
       .map((entry) => entry.item.soul_tree_node)
       .filter((node): node is string => Boolean(node));
-  }, [roadmap, scopedUnit]);
+  }, [roadmap]);
 
   useEffect(() => {
-    if (!conn || !session.dharmaTasks.length) return;
+    if (!conn || local || !session.dharmaTasks.length) return;
     const pref = readStoredDharmaPreference(conn, packId);
     if (pref.mode !== "auto") return;
     const resolved = resolveDharmaTaskForPack(conn, packId, session.dharmaTasks, activeUnitNodes);
@@ -147,98 +188,127 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
       setDharmaTaskId(resolved.id);
       setDharmaTaskTitle(resolved.title);
     }
-  }, [activeUnitNodes, conn, packId, session.dharmaTasks]);
-
-  useEffect(() => {
-    if (roadmap?.nextUnit && expandedUnitId === null) {
-      setExpandedUnitId(roadmap.nextUnit.unitId);
-    }
-  }, [expandedUnitId, roadmap]);
+  }, [activeUnitNodes, conn, local, packId, session.dharmaTasks]);
 
   const lang = roadmap?.language ?? describeLanguage(pack ?? { pack_id: packId });
+  const hints = session.diagnostics?.exam_readiness_hint.filter((h) => h.pack_id === packId) ?? [];
   const totalCount =
     roadmap?.totalCount ?? (hints.reduce((acc, h) => acc + h.total_items, 0) || (pack?.item_count ?? 0));
-  const stabilizedCount = roadmap?.stabilizedCount ?? hints.reduce((acc, h) => acc + h.stable_items, 0);
   const learnedCount =
     roadmap?.learnedCount ?? hints.reduce((acc, h) => acc + (h.learned_items ?? h.stable_items), 0);
-  const learningCount = roadmap?.learningCount ?? 0;
   const dueCount = roadmap?.dueCount ?? session.diagnostics?.due_count ?? 0;
-  const overallPct = totalCount ? Math.min(100, Math.round((100 * learnedCount) / totalCount)) : 0;
 
-  const launchUnitActivity = useCallback((unit: RoadmapUnitView, tab: Exclude<StudioTab, "roadmap">) => {
-    setScopedUnit(unit);
-    setAutoTrigger(true);
-    setActiveTab(tab);
-  }, []);
+  const allUnits = roadmap?.stages.flatMap((s) => s.units) ?? [];
+  const completedUnits = allUnits.filter((u) => u.status === "completed").length;
+  const unitPct = allUnits.length
+    ? Math.round((100 * completedUnits) / allUnits.length)
+    : totalCount
+      ? Math.min(100, Math.round((100 * learnedCount) / totalCount))
+      : 0;
 
-  const launchBestActivity = useCallback(
-    (unit: RoadmapUnitView) => {
-      if (unit.practiceItemIds.length) launchUnitActivity(unit, "lesson");
-      else if (unit.handwritingItemIds.length) launchUnitActivity(unit, "handwriting");
-      else if (unit.passageItemIds.length) launchUnitActivity(unit, "reader");
-      else if (unit.audioItemIds.length) launchUnitActivity(unit, "shadowing");
-    },
-    [launchUnitActivity],
-  );
+  const treeMeta = treeMetaForPack(packId);
+  const matchingExam = exams.find((e) => e.id === treeMeta?.examId || e.language === packId);
 
-  function openGeneralTab(tab: StudioTab) {
-    setScopedUnit(null);
-    setAutoTrigger(tab !== "roadmap");
-    setActiveTab(tab);
+  if (!pack) {
+    return (
+      <section aria-labelledby="language-roadmap-title" className="space-y-4">
+        <a href={hashForRoute({ name: "packs" })} className="bhasa-btn-ghost text-xs">
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          All languages
+        </a>
+        <div className="bhasa-card space-y-2 p-6">
+          <h1 id="language-roadmap-title" className="text-xl font-semibold">
+            Language “{packId}” not found
+          </h1>
+          <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
+            This language is not available in the current session.
+          </p>
+        </div>
+      </section>
+    );
   }
 
-  const lessonUnitScope: LessonUnitScope | undefined = scopedUnit
-    ? {
-        id: scopedUnit.unitId,
-        title: scopedUnit.title,
-        itemIds: scopedUnit.practiceItemIds.length
-          ? scopedUnit.practiceItemIds
-          : scopedUnit.items.map((i) => i.item.item_id),
-        level: scopedUnit.level,
-      }
-    : undefined;
-
-  const lessonNextStep: LessonNextStep | undefined = useMemo(() => {
-    if (!scopedUnit || !roadmap) return undefined;
-    const allUnits = roadmap.stages.flatMap((s) => s.units);
-    const liveUnit = allUnits.find((u) => u.unitId === scopedUnit.unitId) ?? scopedUnit;
-    const isUnlearned = (state: ItemProgressState) =>
-      state === "new" || state === "learning" || state === "due";
-    const practiceSet = new Set(liveUnit.practiceItemIds);
-    const remainingPractice = liveUnit.items.some(
-      (entry) => practiceSet.has(entry.item.item_id) && isUnlearned(entry.state),
+  // Focused free-practice studio panel or Skill Test view
+  if (activeSkillTest && conn) {
+    return (
+      <section aria-labelledby="language-roadmap-title" className="space-y-4">
+        <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setActiveSkillTest(null)}>
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Back to {lang.name} map
+        </button>
+        <SkillTest
+          conn={conn}
+          packId={packId}
+          title={activeSkillTest.title}
+          kind={activeSkillTest.kind}
+          level={activeSkillTest.level}
+          skill={activeSkillTest.skill}
+          unitId={activeSkillTest.unitId}
+          soulTreeNode={activeSkillTest.soulTreeNode}
+          onCompleted={handlePracticeSaved}
+          onClose={() => setActiveSkillTest(null)}
+        />
+      </section>
     );
-    if (remainingPractice) return undefined;
+  }
 
-    const audioSet = new Set(liveUnit.audioItemIds);
-    if (liveUnit.items.some((entry) => audioSet.has(entry.item.item_id) && isUnlearned(entry.state))) {
-      return {
-        label: `Continue unit · Shadow audio (${liveUnit.audioItemIds.length}) →`,
-        onContinue: () => launchUnitActivity(liveUnit, "shadowing"),
-      };
-    }
+  if (studioPanel && conn) {
+    return (
+      <section aria-labelledby="language-roadmap-title" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setStudioPanel(null)}>
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to {lang.name} map
+          </button>
+          <span className="bhasa-cap">{lang.name} · Practice Studio</span>
+        </div>
 
-    const passageSet = new Set(liveUnit.passageItemIds);
-    if (liveUnit.items.some((entry) => passageSet.has(entry.item.item_id) && isUnlearned(entry.state))) {
-      return {
-        label: `Continue unit · Read stories (${liveUnit.passageItemIds.length}) →`,
-        onContinue: () => launchUnitActivity(liveUnit, "reader"),
-      };
-    }
+        {studioPanel === "lesson" && (
+          <Lesson
+            conn={conn}
+            pack={packId}
+            backup={backup}
+            onSaved={handlePracticeSaved}
+            autoStart
+            linkedTaskId={dharmaTaskId}
+            linkedTaskTitle={dharmaTaskTitle}
+            hideTaskPicker
+            onBackToRoadmap={() => setStudioPanel(null)}
+          />
+        )}
+        {studioPanel === "handwriting" && (
+          <Handwriting
+            conn={conn}
+            pack={packId}
+            dharmaTaskId={dharmaTaskId}
+            onSaved={handlePracticeSaved}
+            autoOpen
+          />
+        )}
+        {studioPanel === "reader" && (
+          <Reader
+            conn={conn}
+            pack={packId}
+            backup={backup}
+            dharmaTaskId={dharmaTaskId}
+            onQueued={handlePracticeSaved}
+            autoOpen
+          />
+        )}
+        {studioPanel === "shadowing" && (
+          <Shadowing
+            conn={conn}
+            pack={packId}
+            dharmaTaskId={dharmaTaskId}
+            onSaved={handlePracticeSaved}
+            autoOpen
+          />
+        )}
+      </section>
+    );
+  }
 
-    const idx = allUnits.findIndex((u) => u.unitId === liveUnit.unitId);
-    const candidate =
-      roadmap.nextUnit && roadmap.nextUnit.unitId !== liveUnit.unitId
-        ? roadmap.nextUnit
-        : idx >= 0
-          ? allUnits[idx + 1]
-          : undefined;
-    if (!candidate) return undefined;
-    return {
-      label: `Continue to ${candidate.title} →`,
-      onContinue: () => launchBestActivity(candidate),
-    };
-  }, [launchBestActivity, launchUnitActivity, roadmap, scopedUnit]);
+  const nextUnit = roadmap?.nextUnit ?? allUnits[0] ?? null;
 
   return (
     <section aria-labelledby="language-roadmap-title" className="space-y-5">
@@ -247,616 +317,445 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           All languages
         </a>
-        {activeTab !== "roadmap" && (
-          <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setActiveTab("roadmap")}>
-            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to {lang.name} roadmap
+
+        {/* Compact Omni & Soul Tree / Local Mode Chip */}
+        {local ? (
+          <a href={hashForRoute({ name: "connect" })} className="bhasa-btn-ghost text-xs">
+            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Local mode · Connect Omni
+          </a>
+        ) : (
+          <button
+            type="button"
+            className="bhasa-btn-ghost text-xs"
+            aria-expanded={showTreeDrawer}
+            onClick={() => setShowTreeDrawer((prev) => !prev)}
+          >
+            <Compass className="h-3.5 w-3.5" style={{ color: "var(--lime)" }} aria-hidden="true" />
+            <span>
+              {dharmaTaskTitle
+                ? `Dharma · ${dharmaTaskTitle}`
+                : mastery?.rollup?.rank
+                  ? `Soul Tree · ${formatRankLabel(mastery.rollup.rank)}`
+                  : "Omni & Soul Tree"}
+            </span>
+            {showTreeDrawer ? (
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
           </button>
         )}
       </div>
 
-      {!pack ? (
-        <div className="bhasa-card space-y-2 p-6">
-          <h1 id="language-roadmap-title" className="text-xl font-semibold">
-            Language “{packId}” not found
-          </h1>
-          <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
-            {session.phase === "unconfigured"
-              ? "Connect your Omni host to load language roadmaps."
-              : "This language is not loaded on your connected host yet."}
-          </p>
-        </div>
-      ) : (
-        <>
-          {/* Language Hero & Progression Overview */}
-          <div className="bhasa-card space-y-4 p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {lang.nativeName && (
-                    <span
-                      lang={pack.locale}
-                      className="rounded-md px-2.5 py-0.5 text-sm font-semibold"
-                      style={{ background: "var(--surface-active)", color: "var(--lime)" }}
-                    >
-                      {lang.nativeName}
-                    </span>
-                  )}
-                  <span className="bhasa-cap">Language Roadmap</span>
-                </div>
-                <h1 id="language-roadmap-title" className="text-2xl font-semibold tracking-tight">
-                  {lang.name}
-                </h1>
-                <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
-                  {lang.tagline}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {roadmap?.nextUnit ? (
-                  <button
-                    type="button"
-                    className="bhasa-btn-primary text-sm"
-                    onClick={() => {
-                      const next = roadmap.nextUnit;
-                      if (!next) return;
-                      if (next.practiceItemIds.length) launchUnitActivity(next, "lesson");
-                      else if (next.handwritingItemIds.length) launchUnitActivity(next, "handwriting");
-                      else if (next.passageItemIds.length) launchUnitActivity(next, "reader");
-                      else if (next.audioItemIds.length) launchUnitActivity(next, "shadowing");
-                    }}
-                  >
-                    <Play className="h-4 w-4" aria-hidden="true" />
-                    Continue · {roadmap.nextUnit.title.replace(/^Unit \d+\s*·\s*/i, "")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="bhasa-btn-primary text-sm"
-                    onClick={() => openGeneralTab("lesson")}
-                  >
-                    <Play className="h-4 w-4" aria-hidden="true" />
-                    Start practice
-                  </button>
-                )}
-                {dueCount > 0 && (
-                  <button
-                    type="button"
-                    className="bhasa-btn-ghost text-sm"
-                    onClick={() => openGeneralTab("lesson")}
-                  >
-                    Review due ({dueCount})
-                  </button>
-                )}
-              </div>
+      {/* Compact Language Map Header */}
+      <header className="bhasa-card space-y-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              {lang.nativeName && (
+                <span
+                  lang={pack.locale}
+                  className="rounded-md px-2.5 py-0.5 text-sm font-semibold"
+                  style={{ background: "var(--surface-active)", color: "var(--lime)" }}
+                >
+                  {lang.nativeName}
+                </span>
+              )}
+              {nextUnit && (
+                <span className="bhasa-cap">
+                  {formatLevelBadge(nextUnit.level)} · Unit {nextUnit.stepNumber} of {allUnits.length}
+                </span>
+              )}
             </div>
-
-            {/* Progression Bar & Counts */}
-            <div className="space-y-2 pt-1">
-              <div className="flex flex-wrap justify-between gap-2 font-mono text-xs">
-                <div className="flex flex-wrap gap-4">
-                  <span style={{ color: "var(--lime)" }}>
-                    {learnedCount} / {totalCount} learned
-                  </span>
-                  {stabilizedCount > 0 && (
-                    <span style={{ color: "var(--ink-muted)" }}>{stabilizedCount} stabilized (7d+)</span>
-                  )}
-                  {learningCount > 0 && (
-                    <span style={{ color: "var(--ink)" }}>{learningCount} in progress</span>
-                  )}
-                  <span style={{ color: dueCount > 0 ? "var(--accent-amber)" : "var(--ink-muted)" }}>
-                    {dueCount} due now
-                  </span>
-                </div>
-                <span style={{ color: "var(--ink-muted)" }}>{overallPct}% complete</span>
-              </div>
-              <div
-                className="h-2 w-full overflow-hidden rounded-full"
-                style={{ background: "var(--surface-2)" }}
-              >
-                <div
-                  className="h-full rounded-full transition-all"
-                  style={{ width: `${overallPct}%`, background: "var(--lime)" }}
-                />
-              </div>
-            </div>
+            <h1 id="language-roadmap-title" className="text-2xl font-semibold tracking-tight">
+              {lang.name}
+            </h1>
+            <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+              {lang.tagline}
+            </p>
           </div>
 
-          {/* Persistent Dharma Goal Link */}
-          {conn && (
-            <DharmaGoalBar
-              key={JSON.stringify(["dharma-goal", conn.bridge, conn.connectionId, packId])}
-              conn={conn}
-              pack={packId}
-              selectedTaskId={dharmaTaskId}
-              initialTasks={session.dharmaTasks}
-              unitNodes={activeUnitNodes}
-              onSelectTask={handleSelectDharmaTask}
+          <div className="flex flex-wrap gap-2">
+            {nextUnit ? (
+              <a
+                href={hashForRoute({ name: "unit", packId, unitId: nextUnit.unitId })}
+                className="bhasa-btn-primary text-sm"
+              >
+                <Play className="h-4 w-4" aria-hidden="true" />
+                {nextUnit.status === "current" && nextUnit.learnedCount > 0
+                  ? "Continue Unit →"
+                  : "Start Unit →"}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="bhasa-btn-primary text-sm"
+                onClick={() => setStudioPanel("lesson")}
+              >
+                <Play className="h-4 w-4" aria-hidden="true" />
+                Start Practice
+              </button>
+            )}
+            {dueCount > 0 && (
+              <button
+                type="button"
+                className="bhasa-btn-ghost text-sm"
+                onClick={() => setStudioPanel("lesson")}
+              >
+                Review Due ({dueCount})
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Unified Progress Bar */}
+        <div className="space-y-1.5">
+          <div className="flex justify-between font-mono text-xs">
+            <span style={{ color: "var(--ink-muted)" }}>
+              {allUnits.length
+                ? `${completedUnits} of ${allUnits.length} units complete · ${learnedCount}/${totalCount} items`
+                : `${learnedCount} of ${totalCount} items learned`}
+            </span>
+            <span style={{ color: "var(--lime)" }}>{unitPct}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: "var(--surface-2)" }}>
+            <div
+              className="h-full rounded-full transition-all"
+              style={{ width: `${unitPct}%`, background: "var(--lime)" }}
             />
-          )}
+          </div>
+        </div>
+      </header>
 
-          {/* Weak Spots / Focus Pins & Ready Exam Handoff */}
-          {conn && (
-            <StudyContext
-              key={JSON.stringify(["study", conn.bridge, conn.connectionId, packId])}
-              conn={conn}
-              pack={packId}
-              profile={session.diagnostics}
-              refresh={handlePracticeSaved}
-            />
-          )}
+      {/* Collapsible Omni & Soul Tree Drawer (when connected) */}
+      {!local && conn && showTreeDrawer && (
+        <aside
+          aria-label="Omni and Soul Tree details"
+          className="bhasa-card space-y-4 p-5"
+          style={{ borderColor: "rgba(159, 232, 112, 0.3)" }}
+        >
+          <DharmaGoalBar
+            conn={conn}
+            pack={packId}
+            initialTasks={session.dharmaTasks}
+            unitNodes={activeUnitNodes}
+            selectedTaskId={dharmaTaskId}
+            onSelectTask={handleSelectDharmaTask}
+          />
 
-          {/* Mode Tabs: Guided Roadmap vs Direct Practice Tools */}
-          <nav
-            aria-label="Language study modes"
-            className="flex flex-wrap gap-1.5 rounded-xl border p-1.5"
-            style={{ background: "var(--surface-1)", borderColor: "var(--border-subtle)" }}
-          >
-            {(
-              [
-                { id: "roadmap", label: "Roadmap", icon: Compass },
-                { id: "lesson", label: "Lesson Drill", icon: Play },
-                { id: "handwriting", label: "Handwriting", icon: PenTool },
-                { id: "reader", label: "Stories", icon: BookOpen },
-                { id: "shadowing", label: "Listening", icon: Mic },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const current = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={current}
-                  onClick={() => openGeneralTab(tab.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
-                  style={{
-                    background: current ? "var(--surface-active)" : "transparent",
-                    color: current ? "var(--lime)" : "var(--ink-muted)",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Active Practice Workspace (when practicing a unit or direct tool) */}
-          {activeTab === "lesson" && conn && (
-            <Lesson
-              backup={backup}
-              key={JSON.stringify([
-                conn.bridge,
-                conn.connectionId,
-                packId,
-                pack.content_hash,
-                session.diagnostics?.owner_id,
-                lessonUnitScope?.id ?? "all",
-              ])}
-              conn={conn}
-              pack={packId}
-              unit={lessonUnitScope}
-              autoStart={autoTrigger}
-              practiceAgain={scopedUnit?.status === "completed"}
-              nextStep={lessonNextStep}
-              onBackToRoadmap={() => setActiveTab("roadmap")}
-              linkedTaskId={dharmaTaskId}
-              linkedTaskTitle={dharmaTaskTitle}
-              hideTaskPicker
-              onSaved={handlePracticeSaved}
-            />
-          )}
-
-          {activeTab === "handwriting" && conn && (
-            <Handwriting
-              key={JSON.stringify([
-                "ink",
-                conn.bridge,
-                conn.connectionId,
-                packId,
-                scopedUnit?.unitId ?? "all",
-              ])}
-              conn={conn}
-              pack={packId}
-              filterItemIds={scopedUnit?.handwritingItemIds}
-              unitTitle={scopedUnit?.title}
-              autoOpen={autoTrigger}
-              dharmaTaskId={dharmaTaskId}
-              onSaved={handlePracticeSaved}
-            />
-          )}
-
-          {activeTab === "reader" && conn && (
-            <Reader
-              backup={backup}
-              onQueued={handlePracticeSaved}
-              key={JSON.stringify([
-                "reader",
-                backup?.scope,
-                backup?.hash,
-                conn.bridge,
-                conn.connectionId,
-                packId,
-                scopedUnit?.unitId ?? "all",
-              ])}
-              conn={conn}
-              pack={packId}
-              dharmaTaskId={dharmaTaskId}
-              onSaved={handlePracticeSaved}
-              filterItemIds={scopedUnit?.passageItemIds}
-              autoOpen={autoTrigger}
-            />
-          )}
-
-          {activeTab === "shadowing" && conn && (
-            <Shadowing
-              key={JSON.stringify([
-                "audio",
-                conn.bridge,
-                conn.connectionId,
-                packId,
-                scopedUnit?.unitId ?? "all",
-              ])}
-              conn={conn}
-              pack={packId}
-              unitTitle={scopedUnit?.title}
-              dharmaTaskId={dharmaTaskId}
-              onSaved={handlePracticeSaved}
-              filterItemIds={scopedUnit?.audioItemIds}
-              autoOpen={autoTrigger}
-            />
-          )}
-
-          {/* Visual Step-by-Step Roadmap */}
-          {activeTab === "roadmap" && (
-            <div className="space-y-8">
-              {bundleLoading && !roadmap && (
-                <div className="bhasa-card space-y-3 p-6" aria-busy="true">
-                  <div className="bhasa-cap">Loading {lang.name} roadmap…</div>
-                  <div className="h-24 animate-pulse rounded-lg" style={{ background: "var(--surface-2)" }} />
-                </div>
-              )}
-
-              {roadmap ? (
-                roadmap.stages.map((stage) => {
-                  const stageHint = hints.find((h) => h.level === stage.level);
+          {mastery && mastery.nodes.length > 0 && (
+            <div className="space-y-2 border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
+              <p className="bhasa-cap">Atma Soul Tree Skills</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {mastery.nodes.map((node) => {
+                  const shortName = node.node_id.split("/").pop() ?? node.node_id;
+                  const rank = formatRankLabel(node.projection?.rank);
+                  const score = Math.round((node.projection?.demonstrated_score ?? 0) * 100);
                   return (
-                    <section key={stage.stageId} aria-label={stage.title} className="space-y-4">
-                      {/* Stage Header */}
-                      <div className="flex flex-wrap items-end justify-between gap-2 px-1">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="rounded px-2 py-0.5 font-mono text-xs font-semibold uppercase"
-                              style={{ background: "var(--surface-active)", color: "var(--lime)" }}
-                            >
-                              {formatLevelBadge(stage.level)}
-                            </span>
-                            <h2 className="text-lg font-semibold">{stage.title}</h2>
-                          </div>
-                          {stage.summary && (
-                            <p className="mt-1 text-xs" style={{ color: "var(--ink-muted)" }}>
-                              {stage.summary}
-                            </p>
-                          )}
-                        </div>
-                        <span className="font-mono text-xs" style={{ color: "var(--ink-muted)" }}>
-                          {stage.learnedCount}/{stage.totalCount} learned ({stage.pct}%)
-                        </span>
-                      </div>
-
-                      {/* Connected Vertical Timeline of Units */}
-                      <ol
-                        className="relative space-y-4 border-l-2 pl-5 ml-3"
-                        style={{ borderColor: "var(--border-subtle)" }}
+                    <div
+                      key={node.node_id}
+                      className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs"
+                      style={{ background: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
+                    >
+                      <span className="capitalize font-medium">{shortName.replace(/-/g, " ")}</span>
+                      <span
+                        className="font-mono"
+                        style={{ color: score > 0 ? "var(--lime)" : "var(--ink-muted)" }}
                       >
-                        {stage.units.map((unit) => {
-                          const expanded = expandedUnitId === unit.unitId;
-                          const isCurrent = unit.status === "current";
-                          const isCompleted = unit.status === "completed";
-                          return (
-                            <li key={unit.unitId} className="relative">
-                              {/* Timeline Node Marker */}
-                              <span
-                                aria-hidden="true"
-                                className="absolute -left-[1.85rem] top-5 flex h-6 w-6 items-center justify-center rounded-full border font-mono text-xs font-bold"
-                                style={{
-                                  background: isCompleted
-                                    ? "var(--lime)"
-                                    : isCurrent
-                                      ? "var(--surface-active)"
-                                      : "var(--surface-1)",
-                                  borderColor:
-                                    isCompleted || isCurrent ? "var(--lime)" : "var(--border-subtle)",
-                                  color: isCompleted
-                                    ? "#101110"
-                                    : isCurrent
-                                      ? "var(--lime)"
-                                      : "var(--ink-muted)",
-                                }}
-                              >
-                                {isCompleted ? "✓" : unit.stepNumber}
-                              </span>
-
-                              <div
-                                className="bhasa-card space-y-4 p-5 transition-colors"
-                                style={{
-                                  borderColor: isCurrent
-                                    ? "color-mix(in srgb, var(--lime) 55%, transparent)"
-                                    : undefined,
-                                }}
-                              >
-                                <div className="flex flex-wrap items-start justify-between gap-3">
-                                  <div className="space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      {isCurrent && (
-                                        <span
-                                          className="rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold uppercase"
-                                          style={{
-                                            background: "rgba(159, 232, 112, 0.16)",
-                                            color: "var(--lime)",
-                                          }}
-                                        >
-                                          Up next
-                                        </span>
-                                      )}
-                                      {isCompleted && (
-                                        <span
-                                          className="inline-flex items-center gap-1 font-mono text-xs"
-                                          style={{ color: "var(--lime)" }}
-                                        >
-                                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                          Completed
-                                        </span>
-                                      )}
-                                      {unit.dueCount > 0 && (
-                                        <span
-                                          className="rounded-full px-2 py-0.5 font-mono text-[11px]"
-                                          style={{
-                                            background: "rgba(246, 196, 83, 0.18)",
-                                            color: "var(--accent-amber)",
-                                          }}
-                                        >
-                                          {unit.dueCount} due
-                                        </span>
-                                      )}
-                                    </div>
-                                    <h3 className="text-base font-semibold">{unit.title}</h3>
-                                    <p
-                                      className="text-xs leading-relaxed"
-                                      style={{ color: "var(--ink-muted)" }}
-                                    >
-                                      {unit.summary}
-                                    </p>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    aria-expanded={expanded}
-                                    onClick={() => setExpandedUnitId(expanded ? null : unit.unitId)}
-                                    className="bhasa-btn-ghost text-xs"
-                                  >
-                                    {unit.learnedCount}/{unit.totalCount} learned
-                                    {expanded ? (
-                                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                                    ) : (
-                                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                    )}
-                                  </button>
-                                </div>
-
-                                {/* Unit Progress Bar & Skill Tags */}
-                                <div className="space-y-2">
-                                  <div
-                                    className="h-1.5 w-full overflow-hidden rounded-full"
-                                    style={{ background: "var(--surface-2)" }}
-                                  >
-                                    <div
-                                      className="h-full rounded-full transition-all"
-                                      style={{ width: `${unit.pct}%`, background: "var(--lime)" }}
-                                    />
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {unit.skills.map((skill) => (
-                                      <span
-                                        key={skill}
-                                        className="rounded px-2 py-0.5 font-mono text-[11px]"
-                                        style={{
-                                          background: "var(--surface-2)",
-                                          color: "var(--ink-muted)",
-                                        }}
-                                      >
-                                        {skill}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                {/* 1-Click Unit Practice Actions */}
-                                <div className="flex flex-wrap gap-2 pt-1">
-                                  {unit.practiceItemIds.length > 0 && (
-                                    <button
-                                      type="button"
-                                      className={
-                                        isCurrent ? "bhasa-btn-primary text-xs" : "bhasa-btn-ghost text-xs"
-                                      }
-                                      onClick={() => launchUnitActivity(unit, "lesson")}
-                                    >
-                                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                                      Practice unit ({unit.practiceItemIds.length})
-                                    </button>
-                                  )}
-                                  {unit.handwritingItemIds.length > 0 && (
-                                    <button
-                                      type="button"
-                                      className="bhasa-btn-ghost text-xs"
-                                      onClick={() => launchUnitActivity(unit, "handwriting")}
-                                    >
-                                      <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                                      Trace script ({unit.handwritingItemIds.length})
-                                    </button>
-                                  )}
-                                  {unit.passageItemIds.length > 0 && (
-                                    <button
-                                      type="button"
-                                      className={
-                                        unit.practiceItemIds.length === 0 && isCurrent
-                                          ? "bhasa-btn-primary text-xs"
-                                          : "bhasa-btn-ghost text-xs"
-                                      }
-                                      onClick={() => launchUnitActivity(unit, "reader")}
-                                    >
-                                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                                      Read stories ({unit.passageItemIds.length})
-                                    </button>
-                                  )}
-                                  {unit.audioItemIds.length > 0 && (
-                                    <button
-                                      type="button"
-                                      className="bhasa-btn-ghost text-xs"
-                                      onClick={() => launchUnitActivity(unit, "shadowing")}
-                                    >
-                                      <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                                      Shadow audio ({unit.audioItemIds.length})
-                                    </button>
-                                  )}
-                                </div>
-
-                                {/* Expandable Item Preview Chips */}
-                                {expanded && (
-                                  <div
-                                    className="border-t pt-3"
-                                    style={{ borderColor: "var(--border-subtle)" }}
-                                  >
-                                    <p className="bhasa-cap mb-2">Items in this unit</p>
-                                    <div className="grid gap-2 sm:grid-cols-2">
-                                      {unit.items.map(({ item, state, label, sublabel }) => {
-                                        const badge = stateBadgeStyle(state);
-                                        return (
-                                          <div
-                                            key={item.item_id}
-                                            className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
-                                            style={{
-                                              background: "var(--surface-2)",
-                                              borderColor: "var(--border-subtle)",
-                                            }}
-                                          >
-                                            <div className="min-w-0">
-                                              <div className="truncate font-medium" lang={pack.locale}>
-                                                {label}
-                                              </div>
-                                              <div
-                                                className="truncate text-[11px]"
-                                                style={{ color: "var(--ink-muted)" }}
-                                              >
-                                                {sublabel}
-                                              </div>
-                                            </div>
-                                            <span
-                                              className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px]"
-                                              style={{ background: badge.bg, color: badge.fg }}
-                                            >
-                                              {badge.label}
-                                            </span>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            </li>
-                          );
-                        })}
-
-                        {/* Stage Milestone Gate: Unseen Atma Level Exam */}
-                        <li className="relative">
-                          <span
-                            aria-hidden="true"
-                            className="absolute -left-[1.85rem] top-4 flex h-6 w-6 items-center justify-center rounded-full border"
-                            style={{
-                              background: stageHint?.ready_for_atma_exam ? "var(--lime)" : "var(--surface-1)",
-                              borderColor: stageHint?.ready_for_atma_exam
-                                ? "var(--lime)"
-                                : "var(--border-subtle)",
-                              color: stageHint?.ready_for_atma_exam ? "#101110" : "var(--lime)",
-                            }}
-                          >
-                            <GraduationCap className="h-3.5 w-3.5" />
-                          </span>
-                          <div className="bhasa-card space-y-2 p-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <GraduationCap
-                                  className="h-4 w-4"
-                                  style={{ color: "var(--lime)" }}
-                                  aria-hidden="true"
-                                />
-                                <h3 className="text-sm font-semibold">
-                                  Stage Gate · Unseen Atma {formatLevelBadge(stage.level)} Level Exam
-                                </h3>
-                              </div>
-                              <span
-                                className="font-mono text-xs"
-                                style={{
-                                  color: stageHint?.ready_for_atma_exam ? "var(--lime)" : "var(--ink-muted)",
-                                }}
-                              >
-                                {stageHint
-                                  ? `${stageHint.stable_items}/${stageHint.total_items} stabilized (${stageHint.readiness_pct}%)`
-                                  : `${stage.stabilizedCount}/${stage.totalCount} stabilized (${stage.pct}%)`}
-                              </span>
-                            </div>
-                            <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
-                              {stageHint?.note ??
-                                "Stabilize 80% of this stage’s items to reach exam readiness. Atma Level Exams remain the verified stage gate."}
-                            </p>
-                          </div>
-                        </li>
-                      </ol>
-                    </section>
+                        {rank}
+                        {score > 0 ? ` (${score}%)` : ""}
+                      </span>
+                    </div>
                   );
-                })
-              ) : (
-                /* Fallback summary when bundle hasn't loaded (e.g. offline without cached bundle) */
-                <div className="bhasa-card space-y-3 p-6">
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="h-4 w-4" style={{ color: "var(--lime)" }} aria-hidden="true" />
-                    <h2 className="bhasa-cap">Stage Readiness</h2>
-                  </div>
-                  {hints.length === 0 ? (
-                    <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
-                      Start practicing to track FSRS stability across stages. Atma Level Exams remain the sole
-                      verified stage gate.
-                    </p>
-                  ) : (
-                    <ul className="space-y-3">
-                      {hints.map((h) => (
-                        <li key={`${h.pack_id}:${h.level}`} className="space-y-1">
-                          <div className="flex justify-between font-mono text-xs">
-                            <span>{formatLevelBadge(h.level)}</span>
-                            <span
-                              style={{ color: h.ready_for_atma_exam ? "var(--lime)" : "var(--ink-muted)" }}
-                            >
-                              {h.stable_items}/{h.total_items} stabilized · {h.readiness_pct}%
-                            </span>
-                          </div>
-                          <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
-                            {h.note}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
+                })}
+              </div>
             </div>
           )}
-        </>
+        </aside>
       )}
+
+      {/* Visual Stepping-Stone Roadmap Path */}
+      {bundleLoading && !roadmap ? (
+        <div className="bhasa-card p-6 text-sm" style={{ color: "var(--ink-muted)" }}>
+          Loading roadmap…
+        </div>
+      ) : roadmap ? (
+        <div className="space-y-6">
+          {roadmap.stages.map((stage) => {
+            const examLevel = matchingExam?.levels.find(
+              (lvl) => lvl.id.toLowerCase() === stage.level.toLowerCase(),
+            );
+            const stageCheckpointKey = `${packId}:${stage.stageId}`;
+            const localStageResult = localCheckpoints[stageCheckpointKey];
+            const firstStageUnit = stage.units[0];
+            const stageTarget = firstStageUnit
+              ? mapUnitToSkillTarget(packId, firstStageUnit)
+              : {
+                  soulTreeNode: treeMeta?.subtree ?? null,
+                  examId: treeMeta?.examId ?? null,
+                  examLevel: stage.level,
+                  examSkill: undefined,
+                };
+
+            return (
+              <section key={stage.stageId} aria-label={stage.title} className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
+                  <div>
+                    <span className="bhasa-cap">{formatLevelBadge(stage.level)}</span>
+                    <h2 className="text-lg font-semibold">{stage.title}</h2>
+                  </div>
+                  <span className="font-mono text-xs" style={{ color: "var(--ink-muted)" }}>
+                    {stage.learnedCount}/{stage.totalCount} items · {stage.pct}%
+                  </span>
+                </div>
+
+                <div className="bhasa-path-rail space-y-3">
+                  {stage.units.map((unit) => {
+                    const isCompleted = unit.status === "completed";
+                    const isCurrent = unit.status === "current";
+                    const isExpanded = expandedUnitId === unit.unitId;
+                    const unitTarget = mapUnitToSkillTarget(packId, unit);
+
+                    return (
+                      <div key={unit.unitId} className="relative">
+                        <span
+                          className={`bhasa-node-dot ${
+                            isCompleted ? "bhasa-node-dot-done" : isCurrent ? "bhasa-node-dot-current" : ""
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isCompleted ? <Check className="h-3.5 w-3.5" /> : unit.stepNumber}
+                        </span>
+
+                        <div
+                          className={
+                            isCurrent ? "bhasa-unit-active space-y-3 p-5" : "bhasa-card space-y-2 p-4"
+                          }
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-base font-semibold">{unit.title}</h3>
+                                {isCurrent && (
+                                  <span
+                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                                    style={{ background: "var(--lime)", color: "#101110" }}
+                                  >
+                                    <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                                    Up next
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+                                {describeUnitBreakdown(unit)}
+                              </p>
+                              {isCurrent && unit.summary && (
+                                <p className="text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                                  {unit.summary}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <a
+                                href={hashForRoute({ name: "unit", packId, unitId: unit.unitId })}
+                                className={
+                                  isCurrent ? "bhasa-btn-primary text-xs" : "bhasa-btn-ghost text-xs"
+                                }
+                              >
+                                {isCompleted
+                                  ? "Practice again"
+                                  : isCurrent
+                                    ? unit.learnedCount > 0
+                                      ? "Continue Unit →"
+                                      : "Start Unit →"
+                                    : "Open Unit"}
+                              </a>
+                              <button
+                                type="button"
+                                className="bhasa-btn-ghost px-2 py-1 text-xs"
+                                aria-expanded={isExpanded}
+                                onClick={() =>
+                                  setExpandedUnitId((prev) => (prev === unit.unitId ? null : unit.unitId))
+                                }
+                              >
+                                {isExpanded ? (
+                                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                <span className="sr-only">Preview items</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Intra-unit progress bar */}
+                          {unit.learnedCount > 0 && (
+                            <div className="flex items-center gap-2">
+                              <div
+                                className="h-1.5 flex-1 overflow-hidden rounded-full"
+                                style={{ background: "var(--surface-2)" }}
+                              >
+                                <div
+                                  className="h-full rounded-full"
+                                  style={{ width: `${unit.pct}%`, background: "var(--lime)" }}
+                                />
+                              </div>
+                              <span className="font-mono text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                                {unit.learnedCount}/{unit.totalCount}
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Expandable Item Preview */}
+                          {isExpanded && (
+                            <div
+                              className="space-y-2 border-t pt-3"
+                              style={{ borderColor: "var(--border-subtle)" }}
+                            >
+                              <ul className="grid gap-1.5 sm:grid-cols-2">
+                                {unit.items.map(({ item, state, label, sublabel }) => {
+                                  const badge = stateBadgeStyle(state);
+                                  return (
+                                    <li
+                                      key={item.item_id}
+                                      className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs"
+                                      style={{ background: "var(--surface-2)" }}
+                                    >
+                                      <span className="truncate">
+                                        <strong lang={pack.locale}>{label}</strong>
+                                        {sublabel && (
+                                          <span className="ml-1.5" style={{ color: "var(--ink-muted)" }}>
+                                            {sublabel}
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span
+                                        className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px]"
+                                        style={{ background: badge.bg, color: badge.fg }}
+                                      >
+                                        {badge.label}
+                                      </span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  className="bhasa-btn-ghost text-xs"
+                                  onClick={() =>
+                                    setActiveSkillTest({
+                                      title: `${unit.title} · Skill Check`,
+                                      kind: "check",
+                                      level: unitTarget.examLevel,
+                                      skill: unitTarget.examSkill,
+                                      unitId: unit.unitId,
+                                      soulTreeNode: unitTarget.soulTreeNode,
+                                    })
+                                  }
+                                >
+                                  <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Skill Check
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Stage Skill Gate / Atma Level Exam Checkpoint */}
+                  <div className="relative">
+                    <span className="bhasa-node-dot" aria-hidden="true">
+                      <Award className="h-3.5 w-3.5" style={{ color: "var(--lime)" }} />
+                    </span>
+                    <div className="bhasa-checkpoint-card flex flex-wrap items-center justify-between gap-3 p-4">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="bhasa-cap">
+                            {local ? "Stage Checkpoint" : "Atma Soul Tree Gate"}
+                          </span>
+                          {examLevel?.latest?.passed && (
+                            <span
+                              className="inline-flex items-center gap-1 font-mono text-xs"
+                              style={{ color: "var(--lime)" }}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Passed ({Math.round(examLevel.latest.score)}%)
+                            </span>
+                          )}
+                          {local && localStageResult?.passed && (
+                            <span
+                              className="inline-flex items-center gap-1 font-mono text-xs"
+                              style={{ color: "var(--lime)" }}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Passed ({localStageResult.score}%)
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm font-medium">{stage.title} · Skill Test</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="bhasa-btn-ghost text-xs"
+                        onClick={() =>
+                          setActiveSkillTest({
+                            title: `${stage.title} · Skill Test`,
+                            kind: "level",
+                            level: examLevel?.id ?? stageTarget.examLevel,
+                            unitId: stageCheckpointKey,
+                            soulTreeNode: stageTarget.soulTreeNode,
+                          })
+                        }
+                      >
+                        <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                        {examLevel?.latest?.passed || localStageResult?.passed
+                          ? "Retake Skill Test"
+                          : "Take Skill Test →"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* Tucked Practice Studio Strip */}
+      <div className="bhasa-card space-y-2.5 p-4">
+        <span className="bhasa-cap">Practice Studio · Free Practice</span>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="bhasa-btn-ghost text-xs"
+            onClick={() => setStudioPanel("handwriting")}
+          >
+            <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+            Character Pad
+          </button>
+          <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setStudioPanel("reader")}>
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            Story Library
+          </button>
+          <button
+            type="button"
+            className="bhasa-btn-ghost text-xs"
+            onClick={() => setStudioPanel("shadowing")}
+          >
+            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+            Pronunciation Lab
+          </button>
+          <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setStudioPanel("lesson")}>
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            Quick Review
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavShell } from "./components/NavShell";
-import { OfflineStudy } from "./components/OfflineStudy";
+import { UnitSession } from "./components/UnitSession";
+import { isLocalConnection } from "./lib/api";
 import { useHashRoute } from "./lib/router";
 import { loadSessionState, type SessionState } from "./lib/session";
 import { AboutScreen } from "./screens/AboutScreen";
@@ -18,6 +19,7 @@ const INITIAL_STATE: SessionState = {
   packs: [],
   diagnostics: null,
   dharmaTasks: [],
+  pendingLocalSessions: 0,
   error: null,
   cachedAt: null,
 };
@@ -41,18 +43,34 @@ export function App() {
     void refresh();
   }, [refresh]);
 
+  const hostLabel =
+    session.connection && !isLocalConnection(session.connection) ? session.connection.bridge : null;
+
   return (
     <NavShell
       route={route}
       phase={session.phase}
       mounted={session.mounted}
-      hostLabel={session.connection?.bridge ?? null}
+      hostLabel={hostLabel}
+      connection={session.connection}
+      pendingLocalSessions={session.pendingLocalSessions}
       refreshing={refreshing}
       onRefresh={() => void refresh()}
+      onSynced={() => void refresh()}
     >
       {route.name === "packs" && <PacksScreen session={session} onRetry={() => void refresh()} />}
       {route.name === "pack" && (
         <PackDetailScreen onSaved={refresh} packId={route.packId} session={session} />
+      )}
+      {route.name === "unit" && (
+        <UnitSession
+          packId={route.packId}
+          unitId={route.unitId}
+          session={session}
+          onSaved={refresh}
+          onNavigatePack={(packId) => navigate({ name: "pack", packId })}
+          onNavigateUnit={(packId, unitId) => navigate({ name: "unit", packId, unitId })}
+        />
       )}
       {route.name === "connect" && (
         <ConnectScreen
@@ -62,17 +80,6 @@ export function App() {
         />
       )}
       {route.name === "about" && <AboutScreen />}
-      {(route.name === "packs" || route.name === "pack") && (
-        <OfflineStudy
-          key={JSON.stringify([
-            session.connection?.bridge,
-            session.connection?.connectionId,
-            session.diagnostics?.owner_id,
-          ])}
-          session={session}
-          refresh={refresh}
-        />
-      )}
     </NavShell>
   );
 }
