@@ -4,6 +4,19 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.25 — 2027-01-01
+
+### Bhasa Roadmap UX, Standalone Mode & Soul Tree Skill Tests
+
+- **Visual roadmap & guided units:** Replaced the five-tab language page with a stepping-stone roadmap and a distraction-free guided unit session (Lesson, Handwriting, Listening, Story, Complete) (`#349`).
+- **Standalone local mode:** Bhasa opens straight into bundled Japanese and Hindi roadmaps with no login wall, saves progress and spaced-repetition state on the device, and syncs local sessions to Omni once connected (`#349`).
+- **Atma Soul Tree skill tests:** Shows live Soul Tree mastery ranks and runs Atma skill checks and stage exams inside Bhasa when connected; local checkpoints when standalone (`#349`).
+- **Drill fixes:** Live per-stroke handwriting validation with a recall mode (`#340`), teach-first study cards with phonetic hints (`#341`), instant per-card feedback with a segmented progress bar (`#343`), blind listen-first practice (`#342`), and no more `Expected: null` in story comprehension (`#339`).
+
+### Atma
+
+- **Hindi curriculum & exams:** Added the Hindi Soul Tree curriculum and level exams, and reject empty Bhasa answer keys with `422` instead of recording fake failures (`#338`).
+
 ## v0.0.24 — 2027-01-01
 
 ### Bhasa Language Roadmaps, Progression & Voice

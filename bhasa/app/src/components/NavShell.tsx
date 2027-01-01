@@ -1,15 +1,21 @@
-import { ArrowLeft, Compass, Info, Languages, Link2, RefreshCw, WifiOff } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, Compass, Info, Languages, Link2, RefreshCw, UploadCloud, WifiOff } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { callAuthed } from "../lib/api";
+import { syncLocalSessionsToOmni } from "../lib/localEngine";
 import { hashForRoute, type Route } from "../lib/router";
 import type { SessionPhase } from "../lib/session";
+import type { HostConnection } from "../lib/storage";
 
 interface NavShellProps {
   route: Route;
   phase: SessionPhase;
   mounted: boolean;
   hostLabel: string | null;
+  connection: HostConnection | null;
+  pendingLocalSessions: number;
   refreshing: boolean;
   onRefresh: () => void;
+  onSynced?: () => void;
   children: ReactNode;
 }
 
@@ -24,11 +30,26 @@ export function NavShell({
   phase,
   mounted,
   hostLabel,
+  connection,
+  pendingLocalSessions,
   refreshing,
   onRefresh,
+  onSynced,
   children,
 }: NavShellProps) {
-  const activeTab: Route["name"] = route.name === "pack" ? "packs" : route.name;
+  const activeTab: Route["name"] = route.name === "pack" || route.name === "unit" ? "packs" : route.name;
+  const [syncing, setSyncing] = useState(false);
+
+  async function handleSyncLocal() {
+    if (!connection || syncing) return;
+    setSyncing(true);
+    try {
+      await syncLocalSessionsToOmni(connection, callAuthed);
+      onSynced?.();
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   return (
     <div className="min-h-screen md:flex">
@@ -90,12 +111,31 @@ export function NavShell({
                 <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
                 Offline mode
               </span>
+            ) : phase === "local" ? (
+              <div className="space-y-2">
+                <span>Standalone · Saved locally</span>
+                <a href={hashForRoute({ name: "connect" })} className="bhasa-btn-ghost w-full text-xs">
+                  <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Connect Omni
+                </a>
+              </div>
             ) : hostLabel ? (
               <span className="block truncate">Host: {hostLabel}</span>
             ) : (
               <span>No host paired</span>
             )}
           </div>
+          {phase === "connected" && pendingLocalSessions > 0 && connection && (
+            <button
+              type="button"
+              className="bhasa-btn-ghost w-full text-xs"
+              disabled={syncing}
+              onClick={() => void handleSyncLocal()}
+            >
+              <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+              {syncing ? "Syncing…" : `Sync ${pendingLocalSessions} local sessions`}
+            </button>
+          )}
           {mounted && (
             <a href="/app/" className="bhasa-btn-ghost w-full text-xs">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

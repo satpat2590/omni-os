@@ -1,6 +1,20 @@
 import { isTauriDesktop } from "./desktop";
+import { handleLocalBhasaRequest } from "./localEngine";
 import type { HostConnection } from "./storage";
 import { hostFetch } from "./transport";
+
+export const LOCAL_CONNECTION: HostConnection = {
+  bridge: "local://bhasa",
+  connectionId: "local",
+  credential: "",
+  name: "This device",
+  permissions: ["read", "manage", "confirm"],
+  source: "bhasa",
+};
+
+export function isLocalConnection(conn: HostConnection | null | undefined): boolean {
+  return conn?.bridge === "local://bhasa";
+}
 
 export interface AuthStatus {
   password_enabled: boolean;
@@ -124,6 +138,9 @@ export function callAuthed<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
+  if (isLocalConnection(conn)) {
+    return handleLocalBhasaRequest<T>(method, path, body);
+  }
   return requestJson<T>(conn.bridge, path, {
     method,
     body,

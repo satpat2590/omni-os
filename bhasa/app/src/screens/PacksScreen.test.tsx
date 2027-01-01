@@ -64,6 +64,7 @@ describe("PacksScreen", () => {
           classification: { node_id: "mental/languages/hindi/devanagari-script" },
         },
       ],
+      pendingLocalSessions: 0,
       error: null,
       cachedAt: null,
     };
