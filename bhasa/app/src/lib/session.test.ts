@@ -45,11 +45,11 @@ describe("Bhasa session detection", () => {
     expect(isMountedInOmni("/app/")).toBe(false);
   });
 
-  it("returns unconfigured when neither standalone nor mounted session exists", async () => {
+  it("opens in standalone local mode with bundled packs when neither standalone nor mounted session exists", async () => {
     const state = await loadSessionState();
-    expect(state.phase).toBe("unconfigured");
-    expect(state.connection).toBeNull();
-    expect(state.packs).toEqual([]);
+    expect(state.phase).toBe("local");
+    expect(state.connection?.bridge).toBe("local://bhasa");
+    expect(state.packs.map((p) => p.pack_id)).toEqual(["ja", "hi"]);
   });
 
   it("reuses same-origin Omni host connection when mounted at /domains/bhasa/", async () => {

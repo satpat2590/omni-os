@@ -93,6 +93,23 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
         )}
       </div>
 
+      {session.phase === "local" && (
+        <div
+          role="status"
+          className="bhasa-card flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs"
+          style={{ borderColor: "rgba(159, 232, 112, 0.28)" }}
+        >
+          <span style={{ color: "var(--ink-muted)" }}>
+            Standalone local mode · Progress saves on this device. Connect an Omni host anytime to link Dharma
+            goals and Atma Soul Tree skill tests.
+          </span>
+          <a href={hashForRoute({ name: "connect" })} className="bhasa-btn-ghost text-xs">
+            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Connect Omni
+          </a>
+        </div>
+      )}
+
       {session.phase === "offline" && (
         <div
           role="status"

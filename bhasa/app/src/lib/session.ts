@@ -5,6 +5,7 @@ import {
   type BhasaPackSummary,
   bhasaApi,
   callAuthed,
+  LOCAL_CONNECTION,
   OfflineError,
 } from "./api";
 import {
@@ -14,9 +15,10 @@ import {
   loadDesktopSecret,
   saveDesktopSecret,
 } from "./desktop";
+import { getLocalDiagnostics, getPendingLocalSessionCount, listLocalPackSummaries } from "./localEngine";
 import { bhasaKv, type HostConnection, readSameOriginOmniConnection } from "./storage";
 
-export type SessionPhase = "loading" | "connected" | "unconfigured" | "offline" | "error";
+export type SessionPhase = "loading" | "connected" | "local" | "unconfigured" | "offline" | "error";
 
 export interface SessionState {
   phase: SessionPhase;
@@ -28,6 +30,7 @@ export interface SessionState {
   packs: BhasaPackSummary[];
   diagnostics: BhasaErrorProfile | null;
   dharmaTasks: DharmaTask[];
+  pendingLocalSessions: number;
   error: string | null;
   cachedAt: string | null;
 }
@@ -90,28 +93,50 @@ export async function loadSessionState(): Promise<SessionState> {
   ]);
 
   if (!connection) {
+    if (launcher.error) {
+      return {
+        phase: "unconfigured",
+        mounted,
+        desktop,
+        launcherHostUrl: launcher.host_url,
+        launcherError: launcher.error,
+        connection: null,
+        packs: cachedPacks ?? [],
+        diagnostics: cachedDiag ?? null,
+        dharmaTasks: cachedTasks ?? [],
+        pendingLocalSessions: 0,
+        error: launcher.error,
+        cachedAt: cachedAt ?? null,
+      };
+    }
+    const [localDiagnostics, pendingLocalSessions] = await Promise.all([
+      getLocalDiagnostics(),
+      getPendingLocalSessionCount(),
+    ]);
     return {
-      phase: "unconfigured",
+      phase: "local",
       mounted,
       desktop,
       launcherHostUrl: launcher.host_url,
       launcherError: launcher.error,
-      connection: null,
-      packs: cachedPacks ?? [],
-      diagnostics: cachedDiag ?? null,
-      dharmaTasks: cachedTasks ?? [],
+      connection: LOCAL_CONNECTION,
+      packs: listLocalPackSummaries(),
+      diagnostics: localDiagnostics,
+      dharmaTasks: [],
+      pendingLocalSessions,
       error: launcher.error,
-      cachedAt: cachedAt ?? null,
+      cachedAt: null,
     };
   }
 
   try {
-    const [packs, diagnostics, dharmaTasks] = await Promise.all([
+    const [packs, diagnostics, dharmaTasks, pendingLocalSessions] = await Promise.all([
       bhasaApi.listPacks(connection),
       bhasaApi.getDiagnostics(connection).catch(() => null),
       callAuthed<unknown>(connection, "GET", "/api/tasks")
         .then((res) => (Array.isArray(res) ? (res as DharmaTask[]) : []))
         .catch(() => cachedTasks ?? []),
+      getPendingLocalSessionCount(),
     ]);
     const nowIso = new Date().toISOString();
     await Promise.all([
@@ -130,10 +155,12 @@ export async function loadSessionState(): Promise<SessionState> {
       packs,
       diagnostics,
       dharmaTasks,
+      pendingLocalSessions,
       error: null,
       cachedAt: nowIso,
     };
   } catch (err) {
+    const pendingLocalSessions = await getPendingLocalSessionCount();
     if (err instanceof OfflineError || (typeof navigator !== "undefined" && navigator.onLine === false)) {
       return {
         phase: "offline",
@@ -145,6 +172,7 @@ export async function loadSessionState(): Promise<SessionState> {
         packs: cachedPacks ?? [],
         diagnostics: cachedDiag ?? null,
         dharmaTasks: cachedTasks ?? [],
+        pendingLocalSessions,
         error: "Host unreachable. Showing locally cached packs.",
         cachedAt: cachedAt ?? null,
       };
@@ -163,6 +191,7 @@ export async function loadSessionState(): Promise<SessionState> {
         packs: [],
         diagnostics: null,
         dharmaTasks: [],
+        pendingLocalSessions,
         error: "Your host session expired. Sign in or pair again.",
         cachedAt: cachedAt ?? null,
       };
@@ -177,6 +206,7 @@ export async function loadSessionState(): Promise<SessionState> {
       packs: cachedPacks ?? [],
       diagnostics: cachedDiag ?? null,
       dharmaTasks: cachedTasks ?? [],
+      pendingLocalSessions,
       error: err instanceof Error ? err.message : "Could not load Bhasa packs from host.",
       cachedAt: cachedAt ?? null,
     };
