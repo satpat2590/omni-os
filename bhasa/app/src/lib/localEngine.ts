@@ -102,8 +102,28 @@ function updateFsrsCard(
   };
 }
 
-function buildAnnotatedPassage(item: PackItem, packItems: PackItem[]): PackItem["annotated"] | undefined {
-  if (item.annotated?.tokens?.length) return item.annotated;
+export function buildAnnotatedPassage(
+  item: PackItem,
+  packItems: PackItem[],
+  knownIds: string[],
+): PackItem["annotated"] | undefined {
+  const known = new Set(knownIds);
+  const authored = item.payload.tokens ?? item.annotated?.tokens;
+  if (authored) {
+    const tokens = authored.map((t) => {
+      const learned = !!t.item_id && known.has(t.item_id);
+      return { ...t, known: learned, show_gloss: !learned };
+    });
+    return {
+      ...item.payload,
+      title: item.payload.title ?? item.annotated?.title ?? item.item_id,
+      translation: item.payload.translation ?? item.annotated?.translation ?? "",
+      tokens,
+      known_token_ratio: tokens.length
+        ? Number((tokens.filter((t) => t.known).length / tokens.length).toFixed(3))
+        : 0,
+    };
+  }
   const text = item.payload.text ?? "";
   if (!text) return undefined;
 
@@ -126,14 +146,14 @@ function buildAnnotatedPassage(item: PackItem, packItems: PackItem[]): PackItem[
       reading: vocab?.payload.reading ?? "",
       gloss: vocab?.payload.meaning ?? "",
       item_id: vocab?.item_id,
-      show_gloss: Boolean(vocab?.payload.meaning),
+      show_gloss: !vocab || !known.has(vocab.item_id),
     };
   });
 
   return {
     title: item.payload.title ?? item.item_id,
     translation: item.payload.translation ?? "",
-    known_token_ratio: 1,
+    known_token_ratio: tokens.length ? tokens.filter((t) => !t.show_gloss).length / tokens.length : 0,
     tokens,
   };
 }
@@ -363,17 +383,20 @@ export async function handleLocalBhasaRequest<T>(method: string, path: string, b
     if (!pack) throw new Error(`Language pack "${packId}" not found locally.`);
     const fsrs = await readFsrs();
     const packFsrs = fsrs[packId] ?? {};
-    const { fsrs_summary, known_item_ids } = packSummaryMapForFsrs(packFsrs);
+    const { fsrs_summary, known_item_ids, learned_item_ids } = packSummaryMapForFsrs(packFsrs);
     const includeAnnotated = url.searchParams.get("include_annotated") === "true";
     const items = includeAnnotated
       ? pack.items.map((item) =>
-          item.kind === "passage" ? { ...item, annotated: buildAnnotatedPassage(item, pack.items) } : item,
+          item.kind === "passage"
+            ? { ...item, annotated: buildAnnotatedPassage(item, pack.items, known_item_ids) }
+            : item,
         )
       : pack.items;
     return {
       ...pack,
       items,
       known_item_ids,
+      learned_item_ids,
       fsrs_summary,
     } as T;
   }

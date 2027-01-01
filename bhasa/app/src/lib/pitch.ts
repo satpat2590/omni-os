@@ -158,14 +158,20 @@ function findMatchingVoice(locale: string): SpeechSynthesisVoice | undefined {
   if (!voices.length) return undefined;
   const base = locale.split(/[-_]/)[0]?.toLowerCase() ?? locale.toLowerCase();
   const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(base));
-  return matching.find((v) => v.localService) ?? matching[0];
+  return matching.find((v) => v.localService);
 }
 
 export function hasLocalVoiceForLocale(locale: string): boolean {
   return Boolean(findMatchingVoice(locale));
 }
 
-export function speakLocalText(text: string, locale: string, rate = 1): boolean {
+export function speakLocalText(
+  text: string,
+  locale: string,
+  rate = 1,
+  onEnd?: () => void,
+  onError?: () => void,
+): boolean {
   const voice = findMatchingVoice(locale);
   if (!voice || typeof SpeechSynthesisUtterance === "undefined") return false;
   window.speechSynthesis.cancel();
@@ -173,6 +179,8 @@ export function speakLocalText(text: string, locale: string, rate = 1): boolean 
   utterance.voice = voice;
   utterance.lang = voice.lang;
   utterance.rate = rate;
+  utterance.onend = onEnd ?? null;
+  utterance.onerror = onError ?? null;
   window.speechSynthesis.speak(utterance);
   return true;
 }
