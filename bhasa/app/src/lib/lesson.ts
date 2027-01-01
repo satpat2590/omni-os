@@ -9,6 +9,8 @@ export interface Drill {
     payload: {
       written?: string;
       reading?: string;
+      phonetic_hint?: string;
+      example?: string;
       prompt?: string;
       translation?: string;
       glyph?: string;
@@ -51,7 +53,7 @@ export function question(d?: Drill) {
       return {
         title: "Give the reading",
         text: p.glyph,
-        hint: p.strokes?.length ? `${p.strokes.length} strokes` : undefined,
+        hint: p.phonetic_hint || p.example || "Type the Romanized reading (e.g. a, ka, shi).",
       };
     case "radical":
       if (!p.glyph || !p.accepted?.length) return;
