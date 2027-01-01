@@ -602,3 +602,45 @@ async def test_passage_comprehension_question_grading(bridge, clean_db, bhasa_ds
         assert row[2] == 2
     finally:
         verification.close()
+
+
+@pytest.mark.asyncio
+async def test_empty_answer_key_returns_422_without_recording_failure(bridge, clean_db, bhasa_dsn, tmp_path):
+    """Missing accepted answers on a passage or item must return 422, not grade as a learner failure."""
+    _, token = connections.issue("empty-key-owner", ["read", "manage", "confirm"])
+    env = _isolated_env(tmp_path, BHASA_DATABASE_URL=bhasa_dsn)
+    verification = psycopg2.connect(bhasa_dsn)
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=bridge.http_app(bridge.build_server(), env)),
+            base_url=BASE,
+        ) as client:
+            sync = await client.post("/api/bhasa/packs/sync", headers=_auth(token), json={"pack_id": "ja"})
+            assert sync.status_code == 200, sync.text
+
+            with verification, verification.cursor() as cur:
+                cur.execute(
+                    """
+                    update bhasa.items
+                    set payload = jsonb_set(payload, '{questions}', '[{"prompt":"Blank?","accepted":[]}]'::jsonb)
+                    where pack_id = 'ja' and item_id = 'passage.asagohan'
+                    """
+                )
+
+            resp = await client.post(
+                "/api/bhasa/sessions",
+                headers=_auth(token),
+                json={
+                    "session_id": "test-bhasa-empty-key",
+                    "pack_id": "ja",
+                    "modality": "reading",
+                    "attempts": [{"item_id": "passage.asagohan", "form_id": "0", "response": "water"}],
+                },
+            )
+            assert resp.status_code == 422, resp.text
+
+        with verification.cursor() as cur:
+            cur.execute("select count(*) from bhasa.attempts where session_id = 'test-bhasa-empty-key'")
+            assert cur.fetchone()[0] == 0
+    finally:
+        verification.close()
