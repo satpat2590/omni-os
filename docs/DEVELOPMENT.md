@@ -94,7 +94,7 @@ agent.
 | `.opencode/` | `omni-dev` builder and read-only `omni-reviewer` |
 | `.claude/agents/omni-reviewer.md` | Same reviewer for Claude Code |
 | `scripts/omni-dev` | Starts a harness with its board identity. Refuses `$OMNI_ROOT` and does not load machine secrets. |
-| `scripts/omni-dispatch` | Delegates cards. Run with `--execute`. Pi auto-approve is `--execute --approve`. |
+| `scripts/omni-dispatch` | Delegates cards. Run with `--execute`. Pi project trust for this run is `--execute --approve`. |
 | `scripts/install_hooks.py` | `pre-commit`, `commit-msg`, `pre-push` |
 | `scripts/review_gate.py` | `auto` vs `human` review tier |
 
