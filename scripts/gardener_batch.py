@@ -25,6 +25,7 @@ TREE = Path("atma/soul_tree/omni_soul_tree.yaml")
 BENCH = Path("atma/api/utils/classifiers/benchmark_real.json")
 CASES_PER_NODE = 4       # two dev_cal, two holdout
 COVERED = 0.6            # share of a node's examples another node already answers for
+CHORES = 0.3             # share of a node's examples Atma files as errands
 NEAR_COPY = 0.75         # word overlap with an example that makes a case a copy
 SHOWN = 12
 
@@ -96,11 +97,16 @@ def route(titles):
     return rows
 
 
-def already_covered(nodes, routes):
-    """Nodes whose own examples another branch already answers for."""
+def wrong_topics(nodes, routes):
+    """Nodes that are chores, or whose own examples another branch already answers for."""
     problems = []
     for nid, raw in nodes.items():
         examples = [e for e in raw.get("examples") or [] if isinstance(e, str)]
+        chores = [e for e in examples if routes[e]["result"] == "errand"]
+        if chores and len(chores) >= CHORES * len(examples):
+            problems.append({"code": "chore", "node_id": nid, "message": (
+                f"Atma files {len(chores)} of {len(examples)} examples of {nid} as errands ({chores[0]!r}). "
+                "Chores earn no points and get no node. Drop it.")})
         hits = Counter(routes[e]["node"] for e in examples if "node" in routes[e])
         for other, count in hits.most_common(1):
             if count >= COVERED * len(examples) and not _same_branch(nid, other):
@@ -131,7 +137,7 @@ def draft(nodes, drop=()):
         for nid, raw in state["nodes"].items() if len(raw.get("also_in") or []) > 1
     ]
     titles = [e for raw in state["nodes"].values() for e in raw.get("examples") or [] if isinstance(e, str)]
-    problems += already_covered(state["nodes"], {r["title"]: r for r in route(titles)})
+    problems += wrong_topics(state["nodes"], {r["title"]: r for r in route(titles)})
     _, _, report = import_batch(load_tree(TREE), {"nodes": list(state["nodes"].values()), "cases": []},
                                 json.loads(BENCH.read_text()), nlp_dir=nlp_dir())
     problems += [p for p in report["problems"] if p["code"] != "too_few_cases"]

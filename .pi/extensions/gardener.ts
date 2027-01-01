@@ -297,7 +297,8 @@ async function batch(cwd: string, command: "route" | "draft" | "add", request: o
 
 const TITLE_RULES = [
   "Write to-do titles the way different people really type them: mostly under ten words, mixed wording and detail,",
-  "some lower case, some specific. No names of real people. Reply with JSON only.",
+  "some lower case, some specific. Each is something to do, never a question, an article or a video title.",
+  "No names of real people. Reply with JSON only.",
 ].join(" ");
 
 /** Test titles from a model that is told what each node is but not its examples. */
@@ -308,7 +309,7 @@ function writeCases(cwd: string, topics: object[], signal?: AbortSignal) {
     "Each must clearly belong to its topic and to none of its not_these. Use the topic's own name in at most two.",
     'Format: [{"node": "<node>", "titles": ["...", "..."]}]',
     JSON.stringify(topics),
-  ].join("\n"), ["--no-tools"], signal);
+  ].join("\n"), ["--no-tools", "--thinking", "low"], signal);
 }
 
 async function writeThemeTitles(cwd: string, theme: string, signal?: AbortSignal): Promise<string[]> {
@@ -319,7 +320,7 @@ async function writeThemeTitles(cwd: string, theme: string, signal?: AbortSignal
     "No chores or errands. Cover corners of the theme that are easy to forget.",
     'Format: ["...", "..."]',
     "Theme: " + theme,
-  ].join("\n"), ["--no-tools"], signal);
+  ].join("\n"), ["--no-tools", "--thinking", "low"], signal);
   return JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
 }
 
@@ -400,7 +401,7 @@ export function formatGardenerContext(repoRoot: string, auditState: string): str
     "- **Fast iteration:** Use `soul_tree_inspect` and `soul_tree_blueprint` instead of reading the whole 4,000-line YAML. Use `soul_tree_validate_fast` (<1s structural check) while editing; do NOT run slow semantic audits or retraining after every edit.",
     "Translate personal requests into reusable skills for many users. Keep private details out of examples. Read atma/soul_tree/AGENTS.md and the Soul Tree manifest first. Validate every batch.",
     "- **Growing the tree:** Work in rounds. (1) Pick a theme: what the owner named, unclassified Dharma tasks, or a thin branch. (2) Run `soul_tree_gaps` on it. (3) Look up each group of gaps with `soul_tree_inspect` and choose: an existing node only needs an example, a node is missing, or neither. (4) Add 4 to 10 nodes with `soul_tree_add_nodes`, and send again only the nodes it names a problem for. After two failed tries drop the node; never bend a description just to pass. (5) Go on to the next theme until a round finds nothing worth a node. Say which gaps you left and why.",
-    "- **What deserves a node:** a skill or practice someone returns to for months. Not one task, a brand, a chore, or a finer cut of a node that already takes those tasks well. New children come in twos or more.",
+    "- **What deserves a node:** a skill or practice someone returns to for months. Not one task, a brand, or a finer cut of a node that already takes those tasks well. Housework, shopping and admin are errands: they earn nothing and never get a node, however often they show up as gaps. New children come in twos or more.",
     "- **Examples decide the routing:** write at least 6, each as a person would type it, each with a word only this node would use. Short general ones (`Go to the gym`) pull in tasks from other nodes. When you add children, move the parent's specific examples down to them and keep the parent's general.",
     "- **Two roots, one node:** an activity gets one node, in the root of what the person is doing (yoga is physical). If nearly every ordinary task on it also builds a skill in another root, name that one node in `also_in`; tasks are then tagged with both and their points are shared. Test it: write five ordinary tasks, and at least four must build both. If it depends on the task (dinner for friends, a charity run), leave it out. Studying an activity (yoga philosophy) is a different node with no second home. Children inherit it. Never make a node for the same activity under two roots.",
     "- **Goals and proof:** When the owner names a goal, first ask what they already know and how far they want to take it, unless they said. Answer from the live tree, not with a general study plan: search every topic of the goal with `soul_tree_inspect`, under all four roots, before you call a node missing. Then report the nodes that already fit, the nodes missing, and the `proof` the tool shows for each. Proof lives in `atma/soul_tree/dokim_groups.yaml` (which nodes share a proof) and `atma/exams/*.yaml` (question packs; follow `atma/exams/README.md`). Name the nodes whose proof is `none` as the gaps to pad out next.",

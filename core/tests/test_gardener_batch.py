@@ -42,9 +42,16 @@ def test_too_few_usable_titles_leaves_the_node_without_cases():
     ("mental/crafts", False),              # its own parent: this is a finer cut
 ])
 def test_a_node_another_branch_covers_is_refused(other, flagged):
-    routes = {e: {"title": e, "node": other} for e in NODES[SOLDER]["examples"]}
-    found = batch.already_covered(NODES, routes)
+    routes = {e: {"title": e, "result": "lands", "node": other} for e in NODES[SOLDER]["examples"]}
+    found = batch.wrong_topics(NODES, routes)
     assert [p["peer_id"] for p in found] == ([other] if flagged else [])
+
+
+def test_a_chore_gets_no_node():
+    laundry = {"mental/home/laundry": {"examples": ["Do a load of laundry", "Iron shirts", "Treat a wine stain"]}}
+    routes = {e: {"title": e, "result": "errand"} for e in laundry["mental/home/laundry"]["examples"][:1]}
+    routes |= {e: {"title": e, "result": "nowhere"} for e in laundry["mental/home/laundry"]["examples"][1:]}
+    assert [p["code"] for p in batch.wrong_topics(laundry, routes)] == ["chore"]
 
 
 def test_compare_blocks_unreachable_nodes_and_stolen_tasks_without_showing_holdout():

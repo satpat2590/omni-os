@@ -4,11 +4,50 @@ Gardener grows the Soul Tree. It reads Dharma through `dharma_tasks` and `dharma
 to find gaps and leaves the owner's tasks and tags untouched. Describe a goal and Gardener
 can propose reusable nodes, examples, facets and links to existing Dokim proof groups.
 The [manifest](../.agents/agents/gardener/manifest.yaml) limits edits to tree data.
-Route missing [exam packs](../atma/exams/README.md), benchmark cases and Odin changes
-to separate cards. If expansion needs new cases, land those before syncing.
+Route missing [exam packs](../atma/exams/README.md), Odin changes and edits to existing
+benchmark cases to separate cards.
 
 Run `gardener` to resume a Pi worktree, `gardener --new` for a new conversation, or
 `gardener trace [latest|list|stats|<file>] [--json]` to inspect session telemetry.
+
+## Growing the tree
+
+Ask for it in the session, or run it unattended (the redirect matters: Pi waits for piped input):
+
+```sh
+gardener -p "Grow the Soul Tree. Work three rounds, themes of your choice." </dev/null
+```
+
+Each round uses two tools, both backed by `scripts/gardener_batch.py`:
+
+1. `soul_tree_gaps` takes a theme. A separate model makes up 40 tasks people would type, and the tool
+   shows where Odin files each one today: nowhere, unsure, stops at a parent, or lands.
+2. `soul_tree_add_nodes` takes the nodes Gardener proposes and adds them whole or not at all.
+   Another separate model writes four test tasks per node. It is told what the node is, not its
+   examples, and Gardener never sees the two that go to holdout. The batch is refused when:
+   - it breaks a schema, rubric or duplicate rule;
+   - another branch already answers for most of a node's examples;
+   - none of a node's development tasks reach it;
+   - a task that used to go to the right node now goes to a new one.
+
+A refused draft stays in the worktree's Git directory with its test tasks, so a retry sends only the
+changed nodes and cannot draw easier tasks. The local encoder is required (`ATMA_NLP_DIR`, found
+automatically in `.omni-local/nlp` of the base checkout).
+
+## Activities that belong to two roots
+
+Yoga is exercise and mental practice. It has **one node**, in the root of what the person is doing, and
+names a **second home** in another root with `also_in`. Every task on it, or under it, is tagged with
+both. Use one only when nearly every ordinary task builds both (at least four of five you write down).
+When it depends on the task, as with dinner for friends, leave it out. Studying yoga philosophy is
+a different activity and gets its own node.
+
+- **Routing** scores one node, so two copies never compete. The second tag is as sure as the first.
+  It takes the one spare place on the task, so a guessed third area is only suggested.
+- **Points** are awarded once per check-in and shared equally between the two nodes. Level comes from
+  the more practised of the two paths, so a second home never pays twice.
+- **Limits:** one second home per node, always in a different root. A child inherits its parent's
+  unless it names its own.
 
 ## Checking Odin after any tree edit
 
@@ -68,7 +107,7 @@ at all. It validates, audits and expand-checks the result first and lists every 
 would introduce; `--dry-run` stops there. The file has two lists: `nodes` (the fields of the tree
 file; the ID is the parent's ID plus the name) and `cases` (`id`, `title`, `node`, `split`).
 
-Gardener can preview with `--dry-run`. Benchmark writes belong to the separate contributor.
+Gardener uses `soul_tree_add_nodes` instead and can only preview an import with `--dry-run`.
 After a large batch, the Odin maintainer can refit confidence with `scripts/fit_flat_fusion.py` (dev_cal only), then
 check `--report`. Tasks that were routed automatically or are still waiting are routed again by the
 daily pass when the tree, its text or the model changes.

@@ -153,8 +153,8 @@ Each domain has local rules (read them before editing there) and a manifest at
   (`platform`, `atma`, `raga`, `bhasa`) leave it unset. An unknown or stale value fails closed in
   `scripts/hooks/pre-commit`; clear it with `unset OMNI_SCOPE`. Cross-cutting commits use
   `OMNI_ALLOW_OUT_OF_SCOPE=1`.
-- The `gardener` launcher sets `OMNI_SCOPE=gardener`, which limits edits to Soul Tree data. Only the reviewed
-  sync tool generates release metadata. The owner reviews and merges its release
+- The `gardener` launcher sets `OMNI_SCOPE=gardener`, which limits edits to Soul Tree data. Benchmark cases
+  come from a separate writer through its add tool, and only the reviewed sync tool generates release metadata. The owner reviews and merges its release
   PRs. See [Gardener](docs/GARDENER.md).
 - New domains follow `docs/DOMAIN-AGENT-TEMPLATE.md`.
 
