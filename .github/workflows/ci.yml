@@ -45,15 +45,16 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: ci-only-password
-        ports: ["5432:5432"]
+        ports: ["5432"]  # random free host port: two jobs on one self-hosted machine do not collide
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PGPASSWORD: ci-only-password
-      ATMA_TEST_SERVER_URL: postgresql://postgres@localhost:5432/postgres
       PYTHON_DOTENV_DISABLED: "1"
     steps:
+      - name: Point the tests at this job's Postgres
+        run: echo "ATMA_TEST_SERVER_URL=postgresql://postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -91,16 +92,19 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: ci-only-password
-        ports: ["5432:5432"]
+        ports: ["5432"]  # random free host port: two jobs on one self-hosted machine do not collide
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PGPASSWORD: ci-only-password
-      ATMA_TEST_SERVER_URL: postgresql://postgres@localhost:5432/postgres
-      OMNI_TEST_SERVER_URL: postgresql://postgres@localhost:5432/postgres
       PYTHON_DOTENV_DISABLED: "1"
     steps:
+      - name: Point the tests at this job's Postgres
+        run: |
+          url="postgresql://postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres"
+          echo "ATMA_TEST_SERVER_URL=$url" >> "$GITHUB_ENV"
+          echo "OMNI_TEST_SERVER_URL=$url" >> "$GITHUB_ENV"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -159,18 +163,19 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: ci-only-password
-        ports: ["5432:5432"]
+        ports: ["5432"]  # random free host port: two jobs on one self-hosted machine do not collide
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PGPASSWORD: ci-only-password
-      ATMA_TEST_SERVER_URL: postgresql://postgres@localhost:5432/postgres
       PYTHON_DOTENV_DISABLED: "1"
     defaults:
       run:
         working-directory: web
     steps:
+      - name: Point the tests at this job's Postgres
+        run: echo "ATMA_TEST_SERVER_URL=postgresql://postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
