@@ -1,0 +1,74 @@
+.storytime {
+  max-width: 48rem;
+  margin-inline: auto;
+}
+.storytime button {
+  cursor: pointer;
+}
+.storytime button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.story-cover {
+  --paper: #bce0cb;
+  display: grid;
+  gap: 1rem;
+  text-align: left;
+  color: #192425;
+  padding: 1.4rem 1.4rem 1.6rem 2rem;
+  background: radial-gradient(circle at 98% 115%, #ffffff50 25%, transparent 25.4%), var(--paper);
+  border-radius: 0.35rem 1.25rem 1.25rem 0.35rem;
+  box-shadow:
+    inset 8px 0 #0002,
+    inset 11px 0 #fff4,
+    0 4px #fff5;
+}
+.story-cover:nth-child(3n + 2) {
+  --paper: #ffcf99;
+}
+.story-cover:nth-child(3n) {
+  --paper: #c4c4f8;
+}
+.story-cover:hover {
+  filter: brightness(1.07);
+}
+.story-line {
+  padding: 0.75rem;
+  border-left: 3px solid transparent;
+  border-radius: 0.6rem;
+}
+.story-line[aria-current] {
+  background: #9fe87010;
+  border-color: var(--lime);
+}
+.story-line > div:nth-child(2) button,
+.story-word {
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  min-height: 2.5rem;
+}
+.story-line > div:nth-child(2) button {
+  min-width: 2.5rem;
+  display: grid;
+  place-items: center;
+}
+.story-word {
+  font-size: 1.4rem;
+  line-height: 1.9;
+  padding-inline: 0.25rem;
+}
+.story-word rt,
+.story-word span {
+  color: #b4bfb4;
+}
+.storytime button[aria-pressed="true"],
+.storytime .story-line button:hover {
+  color: var(--lime);
+  background: var(--surface-active);
+}
+.word-note {
+  background: var(--surface-2);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  margin-top: 0.5rem;
+}

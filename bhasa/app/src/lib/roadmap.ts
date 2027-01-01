@@ -126,6 +126,8 @@ export interface PackItem {
     prompt?: string;
     translation?: string;
     title?: string;
+    tokens?: { surface: string; reading: string; gloss: string; item_id?: string }[];
+    questions?: { prompt: string; accepted: string[] }[];
     text?: string;
     accepted?: string[];
     strokes?: string[];
