@@ -171,6 +171,35 @@ nodes:
       - Sing solfege
       - Interval ear training with a metronome
     governance: null
+  - id: mental/music/ensemble-playing-and-rehearsal
+    name: Ensemble Playing and Rehearsal
+    category: mental
+    parent: mental/music
+    description: 'Being a reliable member of a band, choir, or orchestra: learning and marking parts, following the conductor,
+      blending in the section, and handling rehearsals and concerts.'
+    outcome: I intend to play or sing well as a member of a band, choir, or orchestra.
+    includes:
+      - Learning, marking, and practicing ensemble parts at home
+      - 'Following the conductor or bandleader: entries, cuts, dynamics, and cues'
+      - 'Rehearsal and concert craft: blending, counting rests, page turns, and section communication'
+    excludes:
+      - Directing or conducting the ensemble (use mental/music/conducting-and-ensemble-direction)
+      - Solo instrumental technique and repertoire (use mental/music/violin/violin-intonation-and-repertoire)
+      - Recording or mixing the performance (use mental/music/mixing-and-audio-engineering)
+    examples:
+      - Play in a community orchestra
+      - Sing in my church choir
+      - Play guitar in a local band
+      - Join the school concert band
+      - Mark my music without ruining it
+      - Learn to count two bars of rest without panicking
+      - Practice turning pages silently during rehearsal
+      - Ask the conductor what they want at bar 12
+      - Talk to my section about splitting the fast passage
+      - Practice entering quietly on the conductor's breath
+      - Learn to follow the timpani without watching
+      - Build a pre-concert routine that settles my nerves
+    governance: null
   - id: mental/music/guitar
     name: Guitar
     category: mental

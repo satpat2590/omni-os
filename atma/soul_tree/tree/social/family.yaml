@@ -191,6 +191,35 @@ nodes:
       - Record audio stories of older relatives recounting childhood memories
       - Curate a yearly printed photo album celebrating family milestones
     governance: null
+  - id: social/family/home-caregiving-for-a-sick-or-disabled-relative
+    name: Home Caregiving for a Sick or Disabled Relative
+    category: social
+    parent: social/family
+    description: 'Hands-on daily care for a family member living with illness or disability at home: safe transfers, hygiene
+      help, medication routines, respite planning, and coordination with clinicians and therapists.'
+    outcome: I intend to care for a sick or disabled family member at home safely and without burning out.
+    includes:
+      - 'Daily hands-on care at home: safe transfers, bathing, dressing, and toileting help'
+      - Coordinating clinicians, therapists, equipment loans, and respite services
+      - Emergency planning, backup caregivers, and protecting the carer's own health
+    excludes:
+      - Elder care focused on aging and independence (use social/family/aging-parent-caregiving)
+      - Professional clinical nursing or diagnostic skill (use mental/medicine-and-health-sciences/nursing-and-clinical-care-science)
+      - Raising children or kids' schooling (use social/family/parenting)
+    examples:
+      - Take care of my disabled wife at home
+      - Care for my brother after his stroke
+      - Look after my mom who has MS every day
+      - Help my son with a spinal cord injury at home
+      - Learn a safe transfer technique from the occupational therapist
+      - Set up a backup caregiver plan before I get sick
+      - Practice changing a wound dressing
+      - Keep a seizure diary on my phone
+      - Build a hospital go bag and keep it packed
+      - Book respite hours before a crisis hits
+      - Ask my employer about carer leave
+      - Write down emergency contacts and put them on the fridge
+    governance: null
   - id: social/family/parenting
     name: Parenting
     category: social

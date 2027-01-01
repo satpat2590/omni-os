@@ -254,6 +254,35 @@ nodes:
       - Resist giving advice for ten minutes
       - Follow up on a coachee's commitment
     governance: null
+  - id: social/communication-and-mentorship/mentoring-and-coaching/coaching-recreational-sports
+    name: Coaching Recreational Sports
+    category: social
+    parent: social/communication-and-mentorship/mentoring-and-coaching
+    description: 'Volunteer or parent coaching of youth and adult recreational teams: planning practices, teaching fundamentals,
+      managing playing time, and handling parents and referees.'
+    outcome: I intend to coach a recreational or youth sports team.
+    includes:
+      - Planning and running practices and drills for a youth or amateur team
+      - Managing game-day rotations, playing time, and team culture
+      - Working with parents, referees, and volunteer co-coaches
+    excludes:
+      - Your own sport training or individual play (use physical/sports-and-athletics/team-and-racket-sports)
+      - One-to-one career or life mentoring outside sport (use social/communication-and-mentorship/mentoring-and-coaching/career-mentorship)
+      - Coaching conversations at work (use social/communication-and-mentorship/mentoring-and-coaching/coaching-conversations)
+    examples:
+      - Coach my daughter's under-9s football team
+      - Coach a rec-league basketball team
+      - Help coach my son's soccer practice
+      - Run my first season coaching an amateur volleyball team
+      - Plan a 60-minute practice with only one ball
+      - Build a fair playing-time rotation for the season
+      - Talk to an angry parent after a game
+      - Practice explaining the offside rule to beginners
+      - Write a warmup I can run while half asleep
+      - Handle a player who keeps showing up late
+      - Ask returning players what they hated last season
+      - Set up a buddy system for new players on the team
+    governance: null
   - id: social/communication-and-mentorship/mentoring-and-coaching/peer-advising-and-office-hours
     name: Peer Advising and Office Hours
     category: social
