@@ -1,7 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { DharmaGoalBar, partitionDharmaTasks, StudyContext } from "./StudyContext";
+import {
+  DharmaGoalBar,
+  partitionDharmaTasks,
+  pickDefaultDharmaTask,
+  readStoredDharmaPreference,
+  StudyContext,
+} from "./StudyContext";
 
 const conn = {
   bridge: "https://host.example",
@@ -103,7 +109,57 @@ it("matches real GET /api/tasks classification payloads and supports creating a 
 
   render(<DharmaGoalBar conn={manageConn} pack="ja" selectedTaskId={undefined} onSelectTask={onSelect} />);
   expect(await screen.findByLabelText("Linked Dharma task")).toBeInTheDocument();
+  expect(onSelect).toHaveBeenCalledWith(10, "Read Japanese stories", false);
   await user.click(screen.getByRole("button", { name: /new japanese goal/i }));
   await user.click(screen.getByRole("button", { name: /create & link/i }));
-  expect(onSelect).toHaveBeenCalledWith(55, "Practice Japanese 3x a week");
+  expect(onSelect).toHaveBeenCalledWith(55, "Practice Japanese 3x a week", true);
+});
+
+it("prevents cross-language Dharma task leakage and prioritizes unit-level soul_tree_node matches", () => {
+  localStorage.clear();
+  const tasks = [
+    {
+      id: 1343,
+      title: "Learn the 11 Hindi vowels",
+      is_active: true,
+      kind: "task",
+      classification: {
+        node_id: "mental/languages/hindi/devanagari-script",
+        path: ["Languages", "Hindi", "Devanagari Script"],
+      },
+    },
+    {
+      id: 105,
+      title: "Read Japanese stories",
+      is_active: true,
+      kind: "task",
+      classification: {
+        node_id: "mental/languages/japanese/reading",
+        path: ["Languages", "Japanese", "Reading"],
+      },
+    },
+    {
+      id: 104,
+      title: "Learn the Hiragana alphabet",
+      is_active: true,
+      kind: "task",
+      classification: {
+        node_id: "mental/languages/japanese/hiragana",
+        path: ["Languages", "Japanese", "Hiragana"],
+      },
+    },
+  ];
+
+  const jaPart = partitionDharmaTasks(tasks, "ja");
+  expect(jaPart.languageTasks.map((t) => t.id)).toEqual([105, 104]);
+  expect(jaPart.otherTasks.map((t) => t.id)).toEqual([1343]);
+
+  const hiPart = partitionDharmaTasks(tasks, "hi");
+  expect(hiPart.languageTasks.map((t) => t.id)).toEqual([1343]);
+  expect(hiPart.otherTasks.map((t) => t.id)).toEqual([105, 104]);
+
+  const unitPicked = pickDefaultDharmaTask(tasks, "ja", ["mental/languages/japanese/hiragana"]);
+  expect(unitPicked?.id).toBe(104);
+
+  expect(readStoredDharmaPreference(conn, "ja")).toEqual({ mode: "auto" });
 });

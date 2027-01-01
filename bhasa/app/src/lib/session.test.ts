@@ -82,6 +82,20 @@ describe("Bhasa session detection", () => {
           { status: 200 },
         );
       }
+      if (url.endsWith("/api/tasks")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 104,
+              title: "Learn the Hiragana alphabet",
+              is_active: true,
+              kind: "task",
+              classification: { node_id: "mental/languages/japanese/hiragana" },
+            },
+          ]),
+          { status: 200 },
+        );
+      }
       return new Response(
         JSON.stringify({
           owner_id: "1",
@@ -102,6 +116,7 @@ describe("Bhasa session detection", () => {
     expect(state.mounted).toBe(true);
     expect(state.packs).toHaveLength(1);
     expect(state.diagnostics?.due_count).toBe(2);
+    expect(state.dharmaTasks.map((t) => t.id)).toEqual([104]);
   });
 
   it("falls back to cached packs on offline failure and surfaces errors on 500", async () => {

@@ -1,7 +1,7 @@
 import { CheckCircle2, ExternalLink, Link2, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { type BhasaErrorProfile, callAuthed } from "../lib/api";
-import { describeLanguage } from "../lib/roadmap";
+import { describeLanguage, LANGUAGE_CATALOG } from "../lib/roadmap";
 import type { HostConnection } from "../lib/storage";
 
 export interface DharmaTask {
@@ -30,8 +30,9 @@ export function partitionDharmaTasks(
   packId: string,
 ): { languageTasks: DharmaTask[]; otherTasks: DharmaTask[] } {
   const lang = describeLanguage({ pack_id: packId });
-  const specificTerms = new Set(lang.keywords.map((k) => k.toLowerCase()));
+  const specificTerms = new Set(lang.keywords.map((k) => k.toLowerCase()).filter((k) => k.length > 2));
   const genericTerms = ["language", "languages", "bhasa", "vocab", "grammar"];
+  const otherLangEntries = Object.entries(LANGUAGE_CATALOG).filter(([id]) => id !== packId);
 
   const active = list.filter((t) => t.is_active && t.kind !== "errand");
   const specific: DharmaTask[] = [];
@@ -46,13 +47,28 @@ export function partitionDharmaTasks(
     const haystack =
       `${task.title} ${task.description ?? ""} ${nodeId} ${allSegments.join(" ")}`.toLowerCase();
 
+    const matchesOtherLanguageNode = otherLangEntries.some(
+      ([otherId, entry]) =>
+        nodeId.includes(`languages/${entry.name.toLowerCase()}`) || nodeId.includes(`languages/${otherId}`),
+    );
+    const matchesCurrentNode =
+      nodeId.includes(`languages/${lang.name.toLowerCase()}`) ||
+      nodeId.includes(`languages/${packId.toLowerCase()}`);
+
     const matchesSpecific =
-      Array.from(specificTerms).some((term) => term.length > 1 && haystack.includes(term)) ||
-      nodeId.includes(`languages/${lang.name.toLowerCase()}`);
+      matchesCurrentNode ||
+      (!matchesOtherLanguageNode && Array.from(specificTerms).some((term) => haystack.includes(term)));
+    const matchesOtherLanguage =
+      !matchesSpecific &&
+      (matchesOtherLanguageNode ||
+        otherLangEntries.some(([, entry]) =>
+          entry.keywords.some((k) => k.length > 2 && haystack.includes(k.toLowerCase())),
+        ));
     const matchesAnyLanguage =
-      nodeId.startsWith("mental/languages") ||
-      allSegments.includes("languages") ||
-      genericTerms.some((term) => haystack.includes(term));
+      !matchesOtherLanguage &&
+      (nodeId.startsWith("mental/languages") ||
+        allSegments.includes("languages") ||
+        genericTerms.some((term) => haystack.includes(term)));
 
     if (matchesSpecific) {
       specific.push(task);
@@ -69,18 +85,80 @@ export function partitionDharmaTasks(
   };
 }
 
+export function pickDefaultDharmaTask(
+  list: DharmaTask[],
+  packId: string,
+  unitSoulTreeNodes?: string[],
+): DharmaTask | undefined {
+  const { languageTasks } = partitionDharmaTasks(list, packId);
+  if (!languageTasks.length) return undefined;
+  const normalizedNodes = (unitSoulTreeNodes ?? []).map((n) => n.trim().toLowerCase()).filter(Boolean);
+  if (normalizedNodes.length) {
+    const unitMatch = languageTasks.find((task) => {
+      const nodeId = (task.classification?.node_id ?? "").toLowerCase();
+      return (
+        Boolean(nodeId) &&
+        normalizedNodes.some(
+          (un) => un === nodeId || un.startsWith(`${nodeId}/`) || nodeId.startsWith(`${un}/`),
+        )
+      );
+    });
+    if (unitMatch) return unitMatch;
+  }
+  return languageTasks[0];
+}
+
 function dharmaStorageKey(conn: HostConnection, packId: string): string {
   return `bhasa:dharma-link:${conn.bridge}:${conn.connectionId}:${packId}`;
 }
 
-export function readStoredDharmaTaskId(conn: HostConnection, packId: string): number | undefined {
+export type DharmaLinkPreference = { mode: "auto" } | { mode: "none" } | { mode: "task"; taskId: number };
+
+export function readStoredDharmaPreference(conn: HostConnection, packId: string): DharmaLinkPreference {
   try {
     const raw = localStorage.getItem(dharmaStorageKey(conn, packId));
+    if (raw === "none") return { mode: "none" };
     const parsed = raw ? Number(raw) : Number.NaN;
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+    if (Number.isInteger(parsed) && parsed > 0) return { mode: "task", taskId: parsed };
+    return { mode: "auto" };
   } catch {
-    return undefined;
+    return { mode: "auto" };
   }
+}
+
+export function writeStoredDharmaPreference(
+  conn: HostConnection,
+  packId: string,
+  pref: DharmaLinkPreference,
+): void {
+  try {
+    const key = dharmaStorageKey(conn, packId);
+    if (pref.mode === "none") localStorage.setItem(key, "none");
+    else if (pref.mode === "task") localStorage.setItem(key, String(pref.taskId));
+    else localStorage.removeItem(key);
+  } catch {
+    // ignore unavailable storage
+  }
+}
+
+export function resolveDharmaTaskForPack(
+  conn: HostConnection,
+  packId: string,
+  tasks: DharmaTask[],
+  unitSoulTreeNodes?: string[],
+): DharmaTask | undefined {
+  const pref = readStoredDharmaPreference(conn, packId);
+  if (pref.mode === "none") return undefined;
+  if (pref.mode === "task") {
+    const existing = tasks.find((t) => t.is_active && t.id === pref.taskId);
+    if (existing) return existing;
+  }
+  return pickDefaultDharmaTask(tasks, packId, unitSoulTreeNodes);
+}
+
+export function readStoredDharmaTaskId(conn: HostConnection, packId: string): number | undefined {
+  const pref = readStoredDharmaPreference(conn, packId);
+  return pref.mode === "task" ? pref.taskId : undefined;
 }
 
 export function writeStoredDharmaTaskId(
@@ -88,13 +166,7 @@ export function writeStoredDharmaTaskId(
   packId: string,
   taskId: number | undefined,
 ): void {
-  try {
-    const key = dharmaStorageKey(conn, packId);
-    if (taskId) localStorage.setItem(key, String(taskId));
-    else localStorage.removeItem(key);
-  } catch {
-    // ignore unavailable storage
-  }
+  writeStoredDharmaPreference(conn, packId, taskId ? { mode: "task", taskId } : { mode: "auto" });
 }
 
 export async function checkInDharmaTask(
@@ -191,15 +263,19 @@ export function DharmaGoalBar({
   pack,
   selectedTaskId,
   onSelectTask,
+  initialTasks,
+  unitNodes,
 }: {
   conn: HostConnection;
   pack: string;
   selectedTaskId: number | undefined;
-  onSelectTask: (id: number | undefined, title?: string) => void;
+  onSelectTask: (id: number | undefined, title?: string, explicit?: boolean) => void;
+  initialTasks?: DharmaTask[];
+  unitNodes?: string[];
 }) {
   const lang = describeLanguage({ pack_id: pack });
-  const [tasks, setTasks] = useState<DharmaTask[] | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [tasks, setTasks] = useState<DharmaTask[] | null>(() => (initialTasks?.length ? initialTasks : null));
+  const [loading, setLoading] = useState(!initialTasks?.length);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState(`Practice ${lang.name} 3x a week`);
@@ -227,10 +303,18 @@ export function DharmaGoalBar({
   const currentTask = allSelectable.find((t) => t.id === selectedTaskId);
 
   useEffect(() => {
+    if (!tasks) return;
+    const pref = readStoredDharmaPreference(conn, pack);
+    if (pref.mode === "none") return;
     if (currentTask) {
-      onSelectTask(currentTask.id, currentTask.title);
+      onSelectTask(currentTask.id, currentTask.title, false);
+      return;
     }
-  }, [currentTask, onSelectTask]);
+    const autoPick = pickDefaultDharmaTask(tasks, pack, unitNodes);
+    if (autoPick) {
+      onSelectTask(autoPick.id, autoPick.title, false);
+    }
+  }, [conn, currentTask, onSelectTask, pack, tasks, unitNodes]);
 
   async function handleCreateTask() {
     if (!newTitle.trim() || savingTask) return;
@@ -244,7 +328,7 @@ export function DharmaGoalBar({
       const nextList = [created, ...(tasks ?? [])];
       setTasks(nextList);
       setCreating(false);
-      onSelectTask(created.id, created.title);
+      onSelectTask(created.id, created.title, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create Dharma goal.");
     } finally {
@@ -314,7 +398,7 @@ export function DharmaGoalBar({
             onChange={(e) => {
               const id = Number(e.target.value) || undefined;
               const picked = allSelectable.find((t) => t.id === id);
-              onSelectTask(id, picked?.title);
+              onSelectTask(id, picked?.title, true);
             }}
           >
             <option value="">Practice without linking a Dharma task</option>

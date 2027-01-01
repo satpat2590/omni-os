@@ -17,6 +17,7 @@ const INITIAL_STATE: SessionState = {
   connection: null,
   packs: [],
   diagnostics: null,
+  dharmaTasks: [],
   error: null,
   cachedAt: null,
 };

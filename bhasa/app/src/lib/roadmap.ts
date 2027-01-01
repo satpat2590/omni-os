@@ -5,7 +5,7 @@ export interface LanguageCatalogEntry {
   keywords: string[];
 }
 
-const LANGUAGE_CATALOG: Record<string, LanguageCatalogEntry> = {
+export const LANGUAGE_CATALOG: Record<string, LanguageCatalogEntry> = {
   ja: {
     name: "Japanese",
     nativeName: "日本語",

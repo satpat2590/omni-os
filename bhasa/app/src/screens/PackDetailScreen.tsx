@@ -17,9 +17,10 @@ import { Reader } from "../components/Reader";
 import { Shadowing } from "../components/Shadowing";
 import {
   DharmaGoalBar,
-  readStoredDharmaTaskId,
+  readStoredDharmaPreference,
+  resolveDharmaTaskForPack,
   StudyContext,
-  writeStoredDharmaTaskId,
+  writeStoredDharmaPreference,
 } from "../components/StudyContext";
 import { callAuthed } from "../lib/api";
 import { learner } from "../lib/outbox";
@@ -73,23 +74,28 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
   const [scopedUnit, setScopedUnit] = useState<RoadmapUnitView | null>(null);
   const [autoTrigger, setAutoTrigger] = useState(false);
   const [dharmaTaskId, setDharmaTaskId] = useState<number | undefined>(() =>
-    conn ? readStoredDharmaTaskId(conn, packId) : undefined,
+    conn ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks)?.id : undefined,
   );
-  const [dharmaTaskTitle, setDharmaTaskTitle] = useState<string | undefined>(undefined);
+  const [dharmaTaskTitle, setDharmaTaskTitle] = useState<string | undefined>(() =>
+    conn ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks)?.title : undefined,
+  );
 
   useEffect(() => {
-    setDharmaTaskId(conn ? readStoredDharmaTaskId(conn, packId) : undefined);
-    setDharmaTaskTitle(undefined);
+    const resolved = conn ? resolveDharmaTaskForPack(conn, packId, session.dharmaTasks) : undefined;
+    setDharmaTaskId(resolved?.id);
+    setDharmaTaskTitle(resolved?.title);
     setActiveTab("roadmap");
     setScopedUnit(null);
     setExpandedUnitId(null);
-  }, [conn, packId]);
+  }, [conn, packId, session.dharmaTasks]);
 
   const handleSelectDharmaTask = useCallback(
-    (id: number | undefined, title?: string) => {
+    (id: number | undefined, title?: string, explicit = false) => {
       setDharmaTaskId(id);
       setDharmaTaskTitle(id ? title : undefined);
-      if (conn) writeStoredDharmaTaskId(conn, packId, id);
+      if (conn && explicit) {
+        writeStoredDharmaPreference(conn, packId, id ? { mode: "task", taskId: id } : { mode: "none" });
+      }
     },
     [conn, packId],
   );
@@ -123,6 +129,25 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
   }, [loadBundle, onSaved]);
 
   const roadmap = useMemo(() => (bundle ? buildLanguageRoadmap(bundle) : null), [bundle]);
+
+  const activeUnitNodes = useMemo(() => {
+    const targetUnit = scopedUnit ?? roadmap?.nextUnit;
+    if (!targetUnit) return undefined;
+    return targetUnit.items
+      .map((entry) => entry.item.soul_tree_node)
+      .filter((node): node is string => Boolean(node));
+  }, [roadmap, scopedUnit]);
+
+  useEffect(() => {
+    if (!conn || !session.dharmaTasks.length) return;
+    const pref = readStoredDharmaPreference(conn, packId);
+    if (pref.mode !== "auto") return;
+    const resolved = resolveDharmaTaskForPack(conn, packId, session.dharmaTasks, activeUnitNodes);
+    if (resolved) {
+      setDharmaTaskId(resolved.id);
+      setDharmaTaskTitle(resolved.title);
+    }
+  }, [activeUnitNodes, conn, packId, session.dharmaTasks]);
 
   useEffect(() => {
     if (roadmap?.nextUnit && expandedUnitId === null) {
@@ -344,6 +369,8 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
               conn={conn}
               pack={packId}
               selectedTaskId={dharmaTaskId}
+              initialTasks={session.dharmaTasks}
+              unitNodes={activeUnitNodes}
               onSelectTask={handleSelectDharmaTask}
             />
           )}

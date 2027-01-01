@@ -177,7 +177,7 @@ describe("Bhasa App", () => {
       expect(screen.getByRole("heading", { name: "Language Roadmaps" })).toBeInTheDocument();
     });
     expect(screen.getByRole("heading", { name: "Hindi" })).toBeInTheDocument();
-    expect(screen.getByText("Dharma linked")).toBeInTheDocument();
+    expect(screen.getByText("Practice Japanese 3x a week")).toBeInTheDocument();
   });
 
   it("allows pairing a standalone host and loading language roadmaps", async () => {
