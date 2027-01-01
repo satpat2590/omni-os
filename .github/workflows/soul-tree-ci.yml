@@ -36,9 +36,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Hosted-only cache, as in ci.yml: self-hosted runners share a warm $HOME/.cache/uv, and a
+      # cache restore unpacked over it races the other jobs' installs.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true
+          enable-cache: auto
           cache-dependency-glob: |
             **/requirements*.txt
             **/pyproject.toml
