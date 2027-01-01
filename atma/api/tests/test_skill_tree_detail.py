@@ -9,6 +9,7 @@ import pytest
 from jsonschema import Draft202012Validator
 from psycopg2.extras import Json
 
+from utils.dharma import build_domain_summary_payload, build_maintenance_snapshot_payload
 from utils.skill_tree import build_skill_tree_node_detail, build_skill_tree_payload
 from utils import connections
 
@@ -376,6 +377,51 @@ def test_multi_tag_split_matches_skill_tree_rollup(clean_db):
     assert alpha_node["verified_points"] == alpha_detail["verified_points"] == 5
     assert alpha_node["completed_tasks"] == alpha_detail["completed_tasks"] == 1
     assert alpha_node["active_tasks"] == len(alpha_detail["active_tasks"]) == 1
+
+
+def test_two_category_check_in_shares_points_and_every_view_agrees(clean_db):
+    """Yoga sits in Physical with a second home in Mental: each gets half, and the total stays the same."""
+    tag = lambda name, category: clean_db.query(
+        "INSERT INTO public.tags (name, category) VALUES (%s, %s) RETURNING id", (name, category))[0]["id"]
+    move, calm, run = tag("Movement", "physical"), tag("Mindfulness", "mental"), tag("Running", "physical")
+
+    def task(title, tag_ids, *points):
+        tid = clean_db.query("INSERT INTO public.tasks (title, category, is_active, assigned_to)"
+                             " VALUES (%s, 'physical', true, 1) RETURNING id", (title,))[0]["id"]
+        for tag_id in tag_ids:
+            clean_db.query("INSERT INTO public.task_tags (task_id, tag_id) VALUES (%s, %s)", (tid, tag_id))
+        for value, state in points:
+            clean_db.query("INSERT INTO public.task_completions (task_id, points, credit_state, source)"
+                           " VALUES (%s, %s, %s, 'self_report')", (tid, value, state))
+        return tid
+
+    yoga = task("Yoga", [move, calm], (10, "verified"), (5, "unverified"))
+    task("Beach run with breathing", [move, run, calm], (10, "self_verified"))
+    task("Stretch", [], (4, "unverified"))
+
+    tree = build_skill_tree_payload(owner_id=1)
+    physical, mental = _find_child(tree, "Physical"), _find_child(tree, "Mental")
+    assert tree["points"] == 29 and tree["completed_tasks"] == 4 and tree["verified_completions"] == 1
+    assert physical["points"] == 18.17 and mental["points"] == 10.83  # 7.5 + 6.67 + 4 untagged; 7.5 + 3.33
+    assert mental["points"] == sum(child["points"] for child in mental["children"])
+    assert mental["completed_tasks"] == 3 and mental["verified_points"] == 5
+
+    summary = build_domain_summary_payload(owner_id=1)
+    domains = {row["category"]: row for row in summary["domains"]}
+    snapshot = build_maintenance_snapshot_payload(owner_id=1)
+    for category, node in (("physical", physical), ("mental", mental)):
+        detail = build_skill_tree_node_detail(category=category, owner_id=1)
+        for key in ("points", "verified_points", "self_verified_points", "unverified_points"):
+            assert detail[key] == node[key]
+            assert domains[category]["total_points" if key == "points" else key] == node[key]
+            assert snapshot[f"{key}_by_category"][category] == node[key]
+        for key in ("completed_tasks", "verified_completions", "last_completed_at"):
+            assert detail[key] == node[key]
+        assert domains[category]["completed_tasks"] == node["completed_tasks"]
+        assert yoga in [row["id"] for row in detail["active_tasks"]]
+    assert summary["totals"]["total_points"] == 29
+    assert summary["totals"]["completed_tasks"] == 4 and summary["totals"]["verified_completions"] == 1
+    assert snapshot["counts"]["verified_completions"] == 1
 
 
 def test_rest_skill_tree_detail_endpoints(clean_db, owner_app):

@@ -115,6 +115,10 @@ A check-in earns **10 × path level × streak**, rounded, and at least 1.
 | Quality | One-off tasks only: 4 or 5 adds 20%; 1 or 2 takes 20% off. A routine pays for showing up. |
 | Late | A task finished after its due date earns half. |
 
+A task on two areas, such as yoga in Movement and in Mindfulness, splits its points equally between them.
+Each category counts its own part, so a category always equals the sum of its areas plus untagged tasks,
+and the overall total counts the check-in once.
+
 Errands earn nothing. The award and its parts are stored with the check-in (`check_in.award`) and never
 recalculated. Whether the points are verified is Dokim's decision. The numbers live in
 `api/utils/points.py`.
