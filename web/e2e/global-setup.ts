@@ -57,6 +57,7 @@ export default async function globalSetup() {
   try {
     process.env.E2E_BRIDGE_PORT = await waitFor(bridge);
     server = await preview({
+      root: WEB,
       preview: { host: "127.0.0.1", port: Number(process.env.E2E_PREVIEW_PORT ?? 0), strictPort: true },
     });
     const address = server.httpServer.address();
