@@ -183,8 +183,9 @@ def node_progress_mode(node_id: str) -> str:
     return governance.progress_mode(node_id)
 
 
-def load_objective(objective_id: str, curriculum_id: str = "ja") -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    pack = curricula.load(curriculum_id)
+def load_objective(objective_id: str, curriculum_id: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    cid = curriculum_id or curricula.for_objective(objective_id) or "ja"
+    pack = curricula.load(cid)
     return pack, curricula.objective(pack, objective_id)
 
 

@@ -448,17 +448,27 @@ def submit_bhasa_session(
                             accepted = list((questions[q_idx] or {}).get("accepted") or [])
                         else:
                             accepted = list(payload.get("accepted") or [])
+                        if not accepted:
+                            raise HTTPException(
+                                status_code=422,
+                                detail=f"Item {att.item_id} has no answer key configured.",
+                            )
                         res = morphology.grade_answer(
                             accepted,
                             att.response or "",
                             default_error_tag="reading_comprehension",
                         )
                         correct = bool(res.correct)
-                        expected_str = accepted[0] if accepted else None
+                        expected_str = accepted[0]
                         error_tags = list(res.error_tags)
                         confused_with = res.confused_with
                     else:
                         accepted = list(payload.get("accepted") or [])
+                        if not accepted:
+                            raise HTTPException(
+                                status_code=422,
+                                detail=f"Item {att.item_id} has no answer key configured.",
+                            )
                         distractors = list(payload.get("distractors") or [])
                         res = morphology.grade_answer(
                             accepted,
@@ -467,7 +477,7 @@ def submit_bhasa_session(
                             default_error_tag=f"{item['kind']}_recall",
                         )
                         correct = bool(res.correct)
-                        expected_str = accepted[0] if accepted else None
+                        expected_str = accepted[0]
                         error_tags = list(res.error_tags)
                         confused_with = res.confused_with
 
