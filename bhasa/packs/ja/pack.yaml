@@ -19,135 +19,531 @@ attribution:
 roadmap:
   - stage_id: foundations_n5
     level: n5
-    title: "Stage 1 · Foundations"
-    summary: "Master core kana & first kanji strokes, polite everyday verbs, destination/location particles, and short graded stories."
+    title: "Stage 1 · Hiragana Foundations"
+    summary: "Read and write every hiragana, one row at a time, using only words you can already sound out."
     units:
       - unit_id: ja_u1_vowels
-        title: "Unit 1 · Hiragana Vowels & Stroke Order"
-        summary: "Read and trace the five foundational vowel sounds (あ・い・う・え・お) that anchor every Japanese syllable."
+        title: "Unit 1 · Hiragana Vowels"
+        summary: "Read and trace あ・い・う・え・お, then read your first words with them."
         item_ids:
           - hira.a
           - hira.i
           - hira.u
           - hira.e
           - hira.o
-      - unit_id: ja_u2_morning
-        title: "Unit 2 · Morning Routine & Polite Verbs"
-        summary: "Build your first daily sentences with morning words, polite -ます verb forms, に destination, and spoken greetings."
+          - vocab.ai
+          - vocab.ie
+          - vocab.ue
+          - vocab.ao
+      - unit_id: ja_hira_k
+        title: "Unit 2 · The K Row"
+        summary: "Add か・き・く・け・こ and read words such as かお and えき."
         item_ids:
-          - vocab.asagohan
+          - hira.ka
+          - hira.ki
+          - hira.ku
+          - hira.ke
+          - hira.ko
+          - vocab.kao
+          - vocab.eki
+          - vocab.ike
+          - vocab.koe
+          - vocab.aki
+          - vocab.kaki
+      - unit_id: ja_hira_s
+        title: "Unit 3 · The S Row"
+        summary: "Add さ・し・す・せ・そ and read すし, あさ, いす and かさ."
+        item_ids:
+          - hira.sa
+          - hira.shi
+          - hira.su
+          - hira.se
+          - hira.so
+          - vocab.sushi
+          - vocab.asa
+          - vocab.isu
+          - vocab.kasa
+          - vocab.shio
+      - unit_id: ja_hira_t
+        title: "Unit 4 · The T Row"
+        summary: "Add た・ち・つ・て・と, including the irregular sounds ち (chi) and つ (tsu)."
+        item_ids:
+          - hira.ta
+          - hira.chi
+          - hira.tsu
+          - hira.te
+          - hira.to
+          - vocab.kutsu
+          - vocab.ito
+          - vocab.shita
+          - vocab.soto
+      - unit_id: ja_hira_n
+        title: "Unit 5 · The N Row"
+        summary: "Add な・に・ぬ・ね・の and read ねこ, いぬ and さかな."
+        item_ids:
+          - hira.na
+          - hira.ni
+          - hira.nu
+          - hira.ne
+          - hira.no
+          - vocab.neko
+          - vocab.inu
+          - vocab.natsu
+          - vocab.niku
+          - vocab.sakana
+      - unit_id: ja_hira_h
+        title: "Unit 6 · The H Row"
+        summary: "Add は・ひ・ふ・へ・ほ and read はな, ひと and ほし."
+        item_ids:
+          - hira.ha
+          - hira.hi
+          - hira.fu
+          - hira.he
+          - hira.ho
+          - vocab.hana
+          - vocab.hito
+          - vocab.fune
+          - vocab.hoshi
+      - unit_id: ja_hira_m
+        title: "Unit 7 · The M Row"
+        summary: "Add ま・み・む・め・も and read うみ, あめ and もも."
+        item_ids:
+          - hira.ma
+          - hira.mi
+          - hira.mu
+          - hira.me
+          - hira.mo
+          - vocab.umi
+          - vocab.ame
+          - vocab.momo
+          - vocab.mimi
+          - vocab.mushi
+      - unit_id: ja_hira_y
+        title: "Unit 8 · The Y Row"
+        summary: "Add や・ゆ・よ and read やま, ゆき and ふゆ."
+        item_ids:
+          - hira.ya
+          - hira.yu
+          - hira.yo
+          - vocab.yama
+          - vocab.yuki
+          - vocab.fuyu
+      - unit_id: ja_hira_r
+        title: "Unit 9 · The R Row"
+        summary: "Add ら・り・る・れ・ろ and read さくら, とり and くるま."
+        item_ids:
+          - hira.ra
+          - hira.ri
+          - hira.ru
+          - hira.re
+          - hira.ro
+          - vocab.sakura
+          - vocab.yoru
+          - vocab.tori
+          - vocab.shiro
+          - vocab.kuruma
+      - unit_id: ja_hira_wn
+        title: "Unit 10 · W Row and ん"
+        summary: "Finish the basic kana with わ・を・ん and read わたし, ほん and せんせい."
+        item_ids:
+          - hira.wa
+          - hira.wo
+          - hira.n
+          - vocab.watashi
+          - vocab.hon_kana
+          - vocab.niwa
+          - vocab.sensei_kana
+      - unit_id: ja_hira_gz
+        title: "Unit 11 · Voiced G and Z Sounds"
+        summary: "Two dots (dakuten) turn K into G and S into Z: かぎ, かぞく, ちず."
+        item_ids:
+          - hira.ga
+          - hira.gi
+          - hira.gu
+          - hira.ge
+          - hira.go
+          - hira.za
+          - hira.ji
+          - hira.zu
+          - hira.ze
+          - hira.zo
+          - vocab.kagi
+          - vocab.kazoku
+          - vocab.gogo
+          - vocab.chizu
+          - vocab.kaze
+      - unit_id: ja_hira_db
+        title: "Unit 12 · Voiced D and B Sounds"
+        summary: "Dakuten turn T into D and H into B: でんわ, かばん, ともだち."
+        item_ids:
+          - hira.da
+          - hira.di
+          - hira.du
+          - hira.de
+          - hira.do
+          - hira.ba
+          - hira.bi
+          - hira.bu
+          - hira.be
+          - hira.bo
+          - vocab.denwa
+          - vocab.kaban
+          - vocab.tomodachi
+          - vocab.mado
+      - unit_id: ja_hira_p
+        title: "Unit 13 · P Sounds"
+        summary: "A small circle (handakuten) turns H into P: えんぴつ, さんぽ."
+        item_ids:
+          - hira.pa
+          - hira.pi
+          - hira.pu
+          - hira.pe
+          - hira.po
+          - vocab.enpitsu
+          - vocab.shinbun
+          - vocab.sanpo
+      - unit_id: ja_hira_small
+        title: "Unit 14 · Small Kana"
+        summary: "Small っ doubles a consonant; small ゃ・ゅ・ょ blend two kana into one beat."
+        item_ids:
+          - hira.small_tsu
+          - hira.small_ya
+          - hira.small_yu
+          - hira.small_yo
+          - vocab.kitte
+          - vocab.ocha
+          - vocab.kyou
+          - vocab.juu
+  - stage_id: sentences_n5
+    level: n5
+    title: "Stage 2 · Everyday Hiragana Sentences"
+    summary: "Particles は・に・で・を, polite -ます and です, and short stories in hiragana."
+    units:
+      - unit_id: ja_sent_greetings
+        title: "Unit 15 · Greetings and は"
+        summary: "Greet someone, and name the topic of a sentence with the particle は."
+        item_ids:
+          - vocab.gakusei_kana
+          - audio.ohayou
+          - audio.arigatou
+          - cloze.topic_wa
+      - unit_id: ja_sent_breakfast
+        title: "Unit 16 · Breakfast and を"
+        summary: "Say what you eat and drink with polite -ます verbs and the object marker を."
+        item_ids:
+          - vocab.asagohan_kana
+          - vocab.mizu_kana
+          - morph.taberu_kana
+          - morph.nomu_kana
+          - cloze.object_wo
+      - unit_id: ja_sent_places
+        title: "Unit 17 · Going Places: に and で"
+        summary: "Say where you go (に) and where you do something (で)."
+        item_ids:
+          - vocab.gakkou_kana
+          - vocab.toshokan_kana
+          - morph.iku_kana
+          - cloze.destination_ni
+          - cloze.ni_vs_de
+          - audio.gakkou_ikimasu_kana
+      - unit_id: ja_sent_describing
+        title: "Unit 18 · Writing and Describing"
+        summary: "Conjugate かく, and い-adjectives including the irregular いい."
+        item_ids:
+          - morph.kaku_kana
+          - morph.takai_kana
+          - morph.ii
+      - unit_id: ja_sent_stories
+        title: "Unit 19 · First Hiragana Stories"
+        summary: "Read two short stories written entirely in hiragana."
+        item_ids:
+          - passage.asagohan_kana
+          - passage.toshokan_kana
+  - stage_id: katakana_n5
+    level: n5
+    title: "Stage 3 · Katakana Mastery"
+    summary: "Every katakana row, the look-alikes シ/ツ and ソ/ン, and everyday loanwords."
+    units:
+      - unit_id: ja_kata_ak
+        title: "Unit 20 · Katakana Vowels and K Row"
+        summary: "Katakana writes loanwords. Start with ア–オ and カ–コ: ココア, キウイ."
+        item_ids:
+          - kata.a
+          - kata.i
+          - kata.u
+          - kata.e
+          - kata.o
+          - kata.ka
+          - kata.ki
+          - kata.ku
+          - kata.ke
+          - kata.ko
+          - vocab.kokoa
+          - vocab.kiui
+          - vocab.kakao
+      - unit_id: ja_kata_s
+        title: "Unit 21 · Katakana S Row and ー"
+        summary: "Add サ–ソ and the long-vowel bar ー. In シ the long stroke sweeps up; in ソ it sweeps down."
+        item_ids:
+          - kata.sa
+          - kata.shi
+          - kata.su
+          - kata.se
+          - kata.so
+          - kata.chouon
+          - vocab.aisu
+          - vocab.sosu
+          - vocab.keki
+      - unit_id: ja_kata_t
+        title: "Unit 22 · Katakana T Row: シ or ツ?"
+        summary: "Add タ–ト. Compare シ (dashes stacked, stroke goes up) with ツ (dashes side by side, stroke goes down)."
+        item_ids:
+          - kata.ta
+          - kata.chi
+          - kata.tsu
+          - kata.te
+          - kata.to
+          - vocab.tesuto
+          - vocab.takushi
+          - vocab.shitsu
+      - unit_id: ja_kata_nh
+        title: "Unit 23 · Katakana N and H Rows"
+        summary: "Add ナ–ノ and ハ–ホ, and order a コーヒー."
+        item_ids:
+          - kata.na
+          - kata.ni
+          - kata.nu
+          - kata.ne
+          - kata.no
+          - kata.ha
+          - kata.hi
+          - kata.fu
+          - kata.he
+          - kata.ho
+          - vocab.kohi
+          - vocab.noto
+          - vocab.naifu
+          - vocab.tenisu
+      - unit_id: ja_kata_my
+        title: "Unit 24 · Katakana M and Y Rows"
+        summary: "Add マ–モ and ヤ・ユ・ヨ: トマト, メモ."
+        item_ids:
+          - kata.ma
+          - kata.mi
+          - kata.mu
+          - kata.me
+          - kata.mo
+          - kata.ya
+          - kata.yu
+          - kata.yo
+          - vocab.tomato
+          - vocab.memo
+          - vocab.taiya
+      - unit_id: ja_kata_rw
+        title: "Unit 25 · Katakana R, W and ン: ソ or ン?"
+        summary: "Finish the basic katakana. ン sweeps up from the bottom left; ソ sweeps down from the top right."
+        item_ids:
+          - kata.ra
+          - kata.ri
+          - kata.ru
+          - kata.re
+          - kata.ro
+          - kata.wa
+          - kata.wo
+          - kata.n
+          - vocab.kamera
+          - vocab.hoteru
+          - vocab.remon
+          - vocab.wain
+      - unit_id: ja_kata_voiced
+        title: "Unit 26 · Voiced Katakana"
+        summary: "Dakuten work the same way in katakana: ドア, ゲーム, ラジオ."
+        item_ids:
+          - kata.ga
+          - kata.gi
+          - kata.gu
+          - kata.ge
+          - kata.go
+          - kata.za
+          - kata.ji
+          - kata.zu
+          - kata.ze
+          - kata.zo
+          - kata.da
+          - kata.di
+          - kata.du
+          - kata.de
+          - kata.do
+          - vocab.doa
+          - vocab.gemu
+          - vocab.rajio
+      - unit_id: ja_kata_bp
+        title: "Unit 27 · Katakana B and P Sounds"
+        summary: "Read パン, ペン, バス and テレビ."
+        item_ids:
+          - kata.ba
+          - kata.bi
+          - kata.bu
+          - kata.be
+          - kata.bo
+          - kata.pa
+          - kata.pi
+          - kata.pu
+          - kata.pe
+          - kata.po
+          - vocab.pan
+          - vocab.pen
+          - vocab.basu
+          - vocab.terebi
+      - unit_id: ja_kata_small
+        title: "Unit 28 · Small Katakana"
+        summary: "Read シャツ, ジュース and ベッド."
+        item_ids:
+          - kata.small_tsu
+          - kata.small_ya
+          - kata.small_yu
+          - kata.small_yo
+          - vocab.shatsu
+          - vocab.jusu
+          - vocab.beddo
+          - vocab.choko
+      - unit_id: ja_kata_stories
+        title: "Unit 29 · A Café Story"
+        summary: "Read a story that mixes hiragana with katakana loanwords."
+        item_ids:
+          - passage.katakana_cafe
+  - stage_id: kanji_n5
+    level: n5
+    title: "Stage 4 · First Kanji and Graded Stories"
+    summary: "Learn each kanji's strokes and readings before you meet it in a word or story."
+    units:
+      - unit_id: ja_kanji_nature
+        title: "Unit 30 · Kanji: Days and Nature"
+        summary: "Write 日・月・水・木・山・川・人・本 and learn how each is read."
+        item_ids:
+          - kanji.nichi
+          - kanji.getsu
+          - kanji.sui
+          - kanji.moku
+          - kanji.yama
+          - kanji.kawa
+          - kanji.hito
+          - kanji.hon
           - vocab.mizu
+          - vocab.hon
+      - unit_id: ja_kanji_school
+        title: "Unit 31 · Kanji: School"
+        summary: "Write 学・校・先・生, then read 学校 and 先生."
+        item_ids:
+          - kanji.gaku
+          - kanji.kou
+          - kanji.sen
+          - kanji.sei
           - vocab.gakkou
+          - vocab.sensei
+      - unit_id: ja_kanji_morning
+        title: "Unit 32 · Kanji: A School Morning"
+        summary: "Write 朝・食・飲・行, then read the breakfast words and verbs you already know in kanji."
+        item_ids:
+          - kanji.asa
+          - kanji.shoku
+          - kanji.in
+          - kanji.iku
+          - vocab.asagohan
           - morph.taberu
           - morph.nomu
           - morph.iku
-          - cloze.destination_ni
-          - audio.ohayou
           - audio.gakkou_ikimasu
-      - unit_id: ja_u3_scripts_kanji
-        title: "Unit 3 · Contrast Kana & First Kanji"
-        summary: "Tell look-alike kana apart (し/つ, シ/ツ, ソ/ン) and write seven foundational kanji for days, nature, people, and books."
-        item_ids:
-          - hira.shi
-          - hira.tsu
-          - kata.shi
-          - kata.tsu
-          - kata.so
-          - kata.n
-          - kanji.nichi
-          - kanji.getsu
-          - kanji.moku
-          - kanji.kawa
-          - kanji.yama
-          - kanji.hito
-          - kanji.hon
-      - unit_id: ja_u4_study_grammar
-        title: "Unit 4 · Study Life, Adjectives & Particles"
-        summary: "Describe places and qualities with い-adjectives (including irregular いい), godan verbs, and に vs. で vs. は."
-        item_ids:
-          - vocab.toshokan
-          - vocab.hon
-          - vocab.sensei
-          - morph.kaku
-          - morph.takai
-          - morph.ii
-          - cloze.ni_vs_de
-          - cloze.topic_wa
-          - audio.arigatou
-      - unit_id: ja_u5_first_stories
-        title: "Unit 5 · First Graded Stories"
-        summary: "Read two full beginner passages with auto-hiding word glosses and mine sentences for review."
+      - unit_id: ja_kanji_story
+        title: "Unit 33 · First Kanji Story"
+        summary: "Read the breakfast story again, now written with kanji."
         item_ids:
           - passage.asagohan
+      - unit_id: ja_kanji_library
+        title: "Unit 34 · Kanji: At the Library"
+        summary: "Write 図・書・館・読・高 and read a story set in the library."
+        item_ids:
+          - kanji.zu
+          - kanji.sho
+          - kanji.kan
+          - kanji.yomu
+          - kanji.taka
+          - vocab.toshokan
+          - morph.kaku
+          - morph.takai
           - passage.toshokan_benkyou
   - stage_id: everyday_n4
     level: n4
-    title: "Stage 2 · Everyday Actions & Kanji Components"
-    summary: "Use radicals to distinguish look-alike kanji (待 vs. 持), form -て connections, and read commute stories."
+    title: "Stage 5 · Radicals, Te-Form and Commute"
+    summary: "Use radicals to tell look-alike kanji apart, connect verbs with て, and read a commute story."
     units:
-      - unit_id: ja_u6_radicals_actions
-        title: "Unit 6 · Radicals, Look-Alike Kanji & Te-Form"
-        summary: "Spot 彳 (going) vs. 扌 (hand) in 待 (wait) and 持 (hold), conjugate -て forms, and read a station passage."
+      - unit_id: ja_n4_radicals
+        title: "Unit 35 · Radicals, Look-Alike Kanji and て-form"
+        summary: "Spot 彳 (going) and 扌 (hand) in 待 (wait) and 持 (hold), then use the て-form."
         item_ids:
           - rad.gyouninben
           - rad.tehen
           - kanji.matsu
           - kanji.motsu
-          - vocab.densha
-          - vocab.jikan
           - morph.matsu
           - morph.motsu
           - cloze.te_form_wait
+      - unit_id: ja_n4_commute
+        title: "Unit 36 · The Commute"
+        summary: "Write 電・車・時・間 and read a story set at the station."
+        item_ids:
+          - kanji.den
+          - kanji.kuruma
+          - kanji.ji
+          - kanji.aida
+          - vocab.densha
+          - vocab.jikan
           - passage.eki_de_matsu
 lessons:
   - lesson_id: lesson_1
-    title: "Lesson 1: Morning Routine & First Kana"
+    title: "Lesson 1: Your First Hiragana Words"
     kind: lesson
     level: n5
-    description: >-
-      Core vowels, morning vocabulary, polite verb forms, に/で destination
-      vs. location particles, and your first graded N5 reading passage.
+    description: "The five vowels and the K row, read inside words that use nothing else."
     item_ids:
       - hira.a
       - hira.i
       - hira.u
       - hira.e
       - hira.o
-      - kanji.nichi
-      - kanji.hito
-      - vocab.asagohan
-      - vocab.mizu
-      - vocab.gakkou
-      - morph.taberu
-      - morph.nomu
-      - morph.iku
-      - cloze.destination_ni
-      - audio.ohayou
-      - audio.gakkou_ikimasu
-      - passage.asagohan
+      - vocab.ai
+      - vocab.ie
+      - vocab.ue
+      - vocab.ao
+      - hira.ka
+      - hira.ki
+      - hira.ku
+      - hira.ke
+      - hira.ko
+      - vocab.kao
+      - vocab.eki
+      - vocab.ike
+      - vocab.koe
+      - vocab.aki
+      - vocab.kaki
   - lesson_id: review_1
-    title: "Review 1: Library Study, Contrast Kana & Adjectives"
+    title: "Review 1: Breakfast and School in Hiragana"
     kind: review
     level: n5
-    description: >-
-      Follow-up review reinforcing し/つ and シ/ツ contrasts, godan/i-adjective
-      inflections, に vs. で vs. は particles, and a second N5 graded passage.
+    description: "After all of hiragana: を, に and で, polite verbs and the breakfast story."
     item_ids:
-      - hira.shi
-      - hira.tsu
-      - kata.shi
-      - kata.tsu
-      - kanji.hon
-      - vocab.toshokan
-      - vocab.hon
-      - vocab.sensei
-      - morph.kaku
-      - morph.takai
-      - morph.ii
+      - vocab.asagohan_kana
+      - vocab.mizu_kana
+      - morph.taberu_kana
+      - morph.nomu_kana
+      - cloze.object_wo
+      - vocab.gakkou_kana
+      - vocab.toshokan_kana
+      - morph.iku_kana
+      - cloze.destination_ni
       - cloze.ni_vs_de
-      - cloze.topic_wa
-      - audio.arigatou
-      - passage.toshokan_benkyou
+      - audio.gakkou_ikimasu_kana
+      - passage.asagohan_kana
 
 morphology_rules:
   ja.verb.ichidan:
@@ -213,6 +609,7 @@ morphology_rules:
             append: "いた"
             irregular:
               "行く": {surface: "行った", reading: "いった", hint: "行く is irregular in past form: 行った."}
+              "いく": {surface: "いった", reading: "いった", hint: "いく is irregular in past form: いった."}
           - {match_suffix: "ぐ", strip_suffix: "ぐ", append: "いだ"}
           - {match_suffix: "う", strip_suffix: "う", append: "った"}
           - {match_suffix: "つ", strip_suffix: "つ", append: "った"}
@@ -229,6 +626,7 @@ morphology_rules:
             append: "いて"
             irregular:
               "行く": {surface: "行って", reading: "いって", hint: "行く is irregular in te-form: 行って."}
+              "いく": {surface: "いって", reading: "いって", hint: "いく is irregular in te-form: いって."}
           - {match_suffix: "ぐ", strip_suffix: "ぐ", append: "いで"}
           - {match_suffix: "う", strip_suffix: "う", append: "って"}
           - {match_suffix: "つ", strip_suffix: "つ", append: "って"}
@@ -275,7 +673,8 @@ morphology_rules:
               "いい": {surface: "よく", reading: "よく"}
 
 items:
-  # --- Hiragana ---
+  # Items are listed in roadmap order; the drill queue and offline engine rely on it.
+  # --- Stage 1 · Hiragana Foundations / Unit 1 · Hiragana Vowels ---
   - item_id: hira.a
     kind: script
     level: n5
@@ -284,12 +683,12 @@ items:
       glyph: "あ"
       reading: "a"
       phonetic_hint: "Open 'a' like the 'a' in 'father', kept short."
-      example: "あさごはん (asagohan — breakfast)"
+      example: "あい (ai — love)"
       accepted: ["a", "あ"]
       strokes:
-        - "M 22 30 Q 50 28 76 26"
-        - "M 48 12 Q 46 50 49 84"
-        - "M 64 42 C 56 68 28 84 20 68 C 14 52 50 38 74 52 C 88 60 80 82 58 86"
+        - "M 20 28 C 34 29 56 27 76 24"
+        - "M 44 12 C 43 34 43 62 49 80"
+        - "M 63 39 C 56 60 40 78 27 78 C 21 78 18 74 18 68 C 18 56 34 44 54 44 C 70 44 82 52 82 64 C 82 74 72 80 56 82"
 
   - item_id: hira.i
     kind: script
@@ -299,11 +698,11 @@ items:
       glyph: "い"
       reading: "i"
       phonetic_hint: "Crisp 'ee' sound like 'ee' in 'see', kept short."
-      example: "いい (ii — good)"
+      example: "いえ (ie — house)"
       accepted: ["i", "い"]
       strokes:
-        - "M 24 22 C 20 50 26 78 40 72"
-        - "M 66 26 C 78 42 82 62 76 76"
+        - "M 23 22 C 22 48 24 72 36 76 C 42 77 46 68 48 58"
+        - "M 68 26 C 76 38 82 52 83 70"
 
   - item_id: hira.u
     kind: script
@@ -313,11 +712,11 @@ items:
       glyph: "う"
       reading: "u"
       phonetic_hint: "Relaxed 'oo' like 'oo' in 'soon' without rounding your lips."
-      example: "うみ (umi — sea)"
+      example: "うえ (ue — above)"
       accepted: ["u", "う"]
       strokes:
-        - "M 36 16 Q 52 20 64 26"
-        - "M 26 48 C 46 34 74 38 70 60 C 66 76 48 86 34 90"
+        - "M 34 16 C 44 18 56 20 69 21"
+        - "M 24 43 C 34 40 46 37 56 37 C 68 37 74 42 74 52 C 74 68 62 78 39 82"
 
   - item_id: hira.e
     kind: script
@@ -327,11 +726,11 @@ items:
       glyph: "え"
       reading: "e"
       phonetic_hint: "Clean 'eh' sound like 'e' in 'bet'."
-      example: "えき (eki — station)"
+      example: "いえ (ie — house)"
       accepted: ["e", "え"]
       strokes:
-        - "M 38 14 Q 52 18 62 22"
-        - "M 24 40 L 66 36 L 26 84 C 42 64 56 62 58 76 C 60 84 72 86 82 80"
+        - "M 34 16 C 44 18 56 20 68 21"
+        - "M 24 38 C 36 38 52 36 66 34 C 52 48 34 64 19 79 C 28 70 40 58 50 58 C 56 58 56 64 56 72 C 57 79 61 81 68 81 C 74 81 79 79 85 77"
 
   - item_id: hira.o
     kind: script
@@ -341,12 +740,202 @@ items:
       glyph: "お"
       reading: "o"
       phonetic_hint: "Pure 'oh' sound like 'o' in 'or', without gliding to 'w'."
-      example: "おはよう (ohayou — good morning)"
+      example: "あお (ao — blue)"
       accepted: ["o", "お"]
       strokes:
-        - "M 22 32 L 58 28"
-        - "M 42 14 L 42 80 C 42 88 22 86 24 72 C 28 54 66 44 76 62 C 82 74 70 86 58 88"
-        - "M 70 22 L 82 32"
+        - "M 19 32 C 30 32 44 31 57 29"
+        - "M 39 14 L 39 75 C 39 80 37 81 34 81 C 28 81 19 76 19 70 C 19 60 42 51 61 51 C 74 51 83 57 83 67 C 83 76 76 82 66 82 C 60 82 56 80 54 76"
+        - "M 70 23 Q 79 29 85 36"
+
+  - item_id: vocab.ai
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "あい"
+      reading: "あい"
+      meaning: "love"
+      accepted: ["love", "ai", "あい"]
+
+  - item_id: vocab.ie
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "いえ"
+      reading: "いえ"
+      meaning: "house / home"
+      accepted: ["house", "home", "ie", "いえ"]
+
+  - item_id: vocab.ue
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "うえ"
+      reading: "うえ"
+      meaning: "above / up"
+      accepted: ["above", "up", "ue", "うえ"]
+
+  - item_id: vocab.ao
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "あお"
+      reading: "あお"
+      meaning: "blue"
+      accepted: ["blue", "ao", "あお"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 2 · The K Row ---
+  - item_id: hira.ka
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "か"
+      reading: "ka"
+      phonetic_hint: "'k' as in 'skate' plus 'a'."
+      example: "かお (kao — face)"
+      accepted: ["ka", "か"]
+      strokes:
+        - "M 15 35 C 28 33 40 31 47 31 C 58 31 61 37 61 48 C 61 62 58 80 48 80 C 42 80 38 78 35 75"
+        - "M 39 13 C 36 35 27 60 16 79"
+        - "M 66 23 C 74 33 81 46 84 56"
+
+  - item_id: hira.ki
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "き"
+      reading: "ki"
+      phonetic_hint: "'k' plus the 'ee' sound."
+      example: "えき (eki — station)"
+      accepted: ["ki", "き"]
+      strokes:
+        - "M 20 27 C 40 27 60 24 76 19"
+        - "M 21 43 C 42 43 62 40 79 35"
+        - "M 44 13 C 50 31 60 48 73 61 Q 62 55 50 54"
+        - "M 34 57 Q 23 63 24 69 C 25 80 50 82 71 75"
+
+  - item_id: hira.ku
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "く"
+      reading: "ku"
+      phonetic_hint: "'k' plus 'oo', lips relaxed."
+      example: "きく (kiku — chrysanthemum)"
+      accepted: ["ku", "く"]
+      strokes:
+        - "M 65 15 C 52 27 36 40 27 47 C 38 55 55 68 67 81"
+
+  - item_id: hira.ke
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "け"
+      reading: "ke"
+      phonetic_hint: "'k' plus 'e' as in 'bet'."
+      example: "いけ (ike — pond)"
+      accepted: ["ke", "け"]
+      strokes:
+        - "M 31 15 C 26 35 24 60 31 78"
+        - "M 41 35 C 55 36 70 35 83 32"
+        - "M 68 13 C 70 40 70 56 64 68 C 60 75 55 79 48 82"
+
+  - item_id: hira.ko
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "こ"
+      reading: "ko"
+      phonetic_hint: "'k' plus 'o' as in 'or'."
+      example: "こえ (koe — voice)"
+      accepted: ["ko", "こ"]
+      strokes:
+        - "M 26 21 C 42 22 58 22 70 21 Q 60 27 49 33"
+        - "M 29 51 C 16 66 22 76 50 76 C 60 76 68 75 76 73"
+
+  - item_id: vocab.kao
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "かお"
+      reading: "かお"
+      meaning: "face"
+      accepted: ["face", "kao", "かお"]
+
+  - item_id: vocab.eki
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "えき"
+      reading: "えき"
+      meaning: "station"
+      accepted: ["station", "eki", "えき"]
+
+  - item_id: vocab.ike
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "いけ"
+      reading: "いけ"
+      meaning: "pond"
+      accepted: ["pond", "ike", "いけ"]
+
+  - item_id: vocab.koe
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "こえ"
+      reading: "こえ"
+      meaning: "voice"
+      accepted: ["voice", "koe", "こえ"]
+
+  - item_id: vocab.aki
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "あき"
+      reading: "あき"
+      meaning: "autumn / fall"
+      accepted: ["autumn", "fall", "aki", "あき"]
+
+  - item_id: vocab.kaki
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "かき"
+      reading: "かき"
+      meaning: "persimmon"
+      accepted: ["persimmon", "kaki", "かき"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 3 · The S Row ---
+  - item_id: hira.sa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "さ"
+      reading: "sa"
+      phonetic_hint: "'s' plus 'a'."
+      example: "あさ (asa — morning)"
+      accepted: ["sa", "さ"]
+      strokes:
+        - "M 22 33 C 42 33 62 29 76 24"
+        - "M 44 13 C 50 31 60 46 73 59 Q 62 53 50 53"
+        - "M 36 55 Q 24 60 24 68 C 26 81 52 81 71 75"
 
   - item_id: hira.shi
     kind: script
@@ -356,10 +945,133 @@ items:
       glyph: "し"
       reading: "shi"
       phonetic_hint: "Soft 'sh' + 'ee' (shaped like a vertical fishhook)."
-      example: "しごと (shigoto — work)"
+      example: "すし (sushi)"
       accepted: ["shi", "si", "し"]
       strokes:
         - "M 36 16 L 34 68 C 34 86 64 88 78 66"
+
+  - item_id: hira.su
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "す"
+      reading: "su"
+      phonetic_hint: "'s' plus 'oo', lips relaxed; often very light at the end of a word."
+      example: "いす (isu — chair)"
+      accepted: ["su", "す"]
+      strokes:
+        - "M 17 27 C 40 25 65 25 83 25"
+        - "M 63 13 L 63 50 C 64 64 58 68 50 68 C 42 68 37 63 37 56 C 37 50 42 45 49 45 C 57 45 63 53 63 62 C 63 74 52 80 36 83"
+
+  - item_id: hira.se
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "せ"
+      reading: "se"
+      phonetic_hint: "'s' plus 'e' as in 'set'."
+      example: "せかい (sekai — world)"
+      accepted: ["se", "せ"]
+      strokes:
+        - "M 14 39 C 35 37 62 35 85 35"
+        - "M 68 15 L 68 42 C 68 54 65 61 58 61 C 54 61 50 59 47 56"
+        - "M 32 17 L 32 55 C 32 73 36 77 56 77 C 64 77 72 76 78 75"
+
+  - item_id: hira.so
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "そ"
+      reading: "so"
+      phonetic_hint: "'s' plus 'o'."
+      example: "うそ (uso — a lie)"
+      accepted: ["so", "そ"]
+      strokes:
+        - "M 28 19 C 44 19 58 18 69 17 C 58 28 36 44 15 50 C 34 47 60 43 87 41 C 66 43 48 52 48 65 C 48 76 62 79 72 79"
+
+  - item_id: vocab.sushi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "すし"
+      reading: "すし"
+      meaning: "sushi"
+      accepted: ["sushi", "sushi", "すし"]
+
+  - item_id: vocab.asa
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "あさ"
+      reading: "あさ"
+      meaning: "morning"
+      accepted: ["morning", "asa", "あさ"]
+
+  - item_id: vocab.isu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "いす"
+      reading: "いす"
+      meaning: "chair"
+      accepted: ["chair", "isu", "いす"]
+
+  - item_id: vocab.kasa
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "かさ"
+      reading: "かさ"
+      meaning: "umbrella"
+      accepted: ["umbrella", "kasa", "かさ"]
+
+  - item_id: vocab.shio
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "しお"
+      reading: "しお"
+      meaning: "salt"
+      accepted: ["salt", "shio", "しお"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 4 · The T Row ---
+  - item_id: hira.ta
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "た"
+      reading: "ta"
+      phonetic_hint: "'t' plus 'a'."
+      example: "した (shita — below)"
+      accepted: ["ta", "た"]
+      strokes:
+        - "M 19 30 C 30 30 42 29 54 26"
+        - "M 39 13 C 34 36 27 60 19 79"
+        - "M 51 41 Q 65 38 80 39"
+        - "M 52 62 C 46 68 44 79 64 79 C 70 79 76 78 82 77"
+
+  - item_id: hira.chi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ち"
+      reading: "chi"
+      phonetic_hint: "'ch' as in 'cheese'."
+      example: "くち (kuchi — mouth)"
+      accepted: ["chi", "ti", "ち"]
+      strokes:
+        - "M 20 29 C 38 30 58 28 75 26"
+        - "M 46 13 C 42 30 34 47 24 61 C 34 54 46 50 56 50 C 68 50 78 55 78 64 C 78 75 66 79 52 79 C 44 79 36 78 31 76"
 
   - item_id: hira.tsu
     kind: script
@@ -369,455 +1081,1350 @@ items:
       glyph: "つ"
       reading: "tsu"
       phonetic_hint: "'ts' as in 'cats' + 'u' (curved horizontal wave)."
-      example: "つき (tsuki — moon)"
+      example: "くつ (kutsu — shoes)"
       accepted: ["tsu", "tu", "つ"]
       strokes:
-        - "M 16 42 C 46 24 86 30 82 56 C 78 72 60 82 42 86"
+        - "M 16 34 C 30 29 44 27 55 27 C 72 27 81 35 81 47 C 81 66 64 76 35 77"
 
-  # --- Katakana (with directional confusables シ/ツ, ソ/ン) ---
-  - item_id: kata.shi
+  - item_id: hira.te
     kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/katakana
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      glyph: "シ"
-      reading: "shi"
-      phonetic_hint: "Katakana 'shi': two stacked horizontal dashes, long stroke sweeps UP."
-      example: "シャツ (shatsu — shirt)"
-      accepted: ["shi", "si", "シ"]
-      confusables: [kata.tsu]
+      glyph: "て"
+      reading: "te"
+      phonetic_hint: "'t' plus 'e' as in 'ten'."
+      example: "て (te — hand)"
+      accepted: ["te", "て"]
       strokes:
-        - "M 26 22 L 42 30"
-        - "M 18 44 L 34 52"
-        - "M 26 84 Q 58 68 82 34"
+        - "M 18 27 C 40 25 65 23 84 22 C 62 26 45 38 45 56 C 45 70 58 79 74 79"
 
-  - item_id: kata.tsu
+  - item_id: hira.to
     kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/katakana
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      glyph: "ツ"
-      reading: "tsu"
-      phonetic_hint: "Katakana 'tsu': two side-by-side vertical dashes, long stroke sweeps DOWN."
-      example: "ツアー (tsuaa — tour)"
-      accepted: ["tsu", "tu", "ツ"]
-      confusables: [kata.shi]
+      glyph: "と"
+      reading: "to"
+      phonetic_hint: "'t' plus 'o'."
+      example: "いと (ito — thread)"
+      accepted: ["to", "と"]
       strokes:
-        - "M 22 24 L 30 42"
-        - "M 46 18 L 52 38"
-        - "M 82 28 Q 68 62 34 86"
+        - "M 35 15 Q 37 28 44 42"
+        - "M 74 32 C 55 38 24 50 24 66 C 24 76 36 79 52 79 C 60 79 68 78 75 76"
 
-  - item_id: kata.so
+  - item_id: vocab.kutsu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "くつ"
+      reading: "くつ"
+      meaning: "shoes"
+      accepted: ["shoes", "kutsu", "くつ"]
+
+  - item_id: vocab.ito
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "いと"
+      reading: "いと"
+      meaning: "thread"
+      accepted: ["thread", "ito", "いと"]
+
+  - item_id: vocab.shita
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "した"
+      reading: "した"
+      meaning: "below / under"
+      accepted: ["below", "under", "shita", "した"]
+
+  - item_id: vocab.soto
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "そと"
+      reading: "そと"
+      meaning: "outside"
+      accepted: ["outside", "soto", "そと"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 5 · The N Row ---
+  - item_id: hira.na
     kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/katakana
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      glyph: "ソ"
-      reading: "so"
-      phonetic_hint: "Katakana 'so': steep downward dash, long stroke sweeps DOWN from top-right."
-      example: "ソファー (sofaa — sofa)"
-      accepted: ["so", "ソ"]
-      confusables: [kata.n]
+      glyph: "な"
+      reading: "na"
+      phonetic_hint: "'n' plus 'a'."
+      example: "なつ (natsu — summer)"
+      accepted: ["na", "な"]
       strokes:
-        - "M 24 22 L 38 42"
-        - "M 80 24 Q 64 62 32 86"
+        - "M 18 29 C 28 30 40 29 50 28"
+        - "M 38 13 C 34 34 26 56 19 70"
+        - "M 62 27 Q 74 31 82 38"
+        - "M 65 46 C 65 58 66 66 66 72 C 66 80 60 83 52 83 C 44 83 39 79 39 73 C 39 68 44 65 52 65 C 62 65 74 72 83 80"
 
-  - item_id: kata.n
+  - item_id: hira.ni
     kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/katakana
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      glyph: "ン"
+      glyph: "に"
+      reading: "ni"
+      phonetic_hint: "'n' plus 'ee'."
+      example: "にく (niku — meat)"
+      accepted: ["ni", "に"]
+      strokes:
+        - "M 25 15 C 21 35 20 58 24 80"
+        - "M 42 26 C 55 27 68 26 79 25"
+        - "M 46 51 C 33 65 38 74 60 74 C 68 74 75 73 82 71"
+
+  - item_id: hira.nu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぬ"
+      reading: "nu"
+      phonetic_hint: "'n' plus 'oo', lips relaxed."
+      example: "いぬ (inu — dog)"
+      accepted: ["nu", "ぬ"]
+      strokes:
+        - "M 26 19 C 28 35 34 55 43 70"
+        - "M 56 15 C 52 45 38 75 27 75 C 18 75 15 62 19 52 C 26 34 44 28 56 29 C 74 29 84 41 84 53 C 84 70 74 80 64 80 C 56 80 51 75 51 69 C 51 63 56 60 63 60 C 72 60 82 68 90 76"
+
+  - item_id: hira.ne
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ね"
+      reading: "ne"
+      phonetic_hint: "'n' plus 'e'."
+      example: "ねこ (neko — cat)"
+      accepted: ["ne", "ね"]
+      strokes:
+        - "M 34 13 L 33 85"
+        - "M 17 31 L 35 29 C 34 42 26 56 16 68 C 30 50 46 30 62 29 C 74 29 78 40 78 52 C 78 66 72 80 60 80 C 53 80 49 75 49 69 C 49 63 54 60 61 60 C 70 60 80 66 88 76"
+
+  - item_id: hira.no
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "の"
+      reading: "no"
+      phonetic_hint: "'n' plus 'o'."
+      example: "つの (tsuno — horn)"
+      accepted: ["no", "の"]
+      strokes:
+        - "M 54 20 C 52 45 44 72 32 72 C 24 72 18 63 18 52 C 18 35 32 20 52 20 C 70 20 84 32 84 50 C 84 66 74 76 54 79"
+
+  - item_id: vocab.neko
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ねこ"
+      reading: "ねこ"
+      meaning: "cat"
+      accepted: ["cat", "neko", "ねこ"]
+
+  - item_id: vocab.inu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "いぬ"
+      reading: "いぬ"
+      meaning: "dog"
+      accepted: ["dog", "inu", "いぬ"]
+
+  - item_id: vocab.natsu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "なつ"
+      reading: "なつ"
+      meaning: "summer"
+      accepted: ["summer", "natsu", "なつ"]
+
+  - item_id: vocab.niku
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "にく"
+      reading: "にく"
+      meaning: "meat"
+      accepted: ["meat", "niku", "にく"]
+
+  - item_id: vocab.sakana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "さかな"
+      reading: "さかな"
+      meaning: "fish"
+      accepted: ["fish", "sakana", "さかな"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 6 · The H Row ---
+  - item_id: hira.ha
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "は"
+      reading: "ha"
+      phonetic_hint: "'h' plus 'a'. As the topic particle it is read 'wa'."
+      example: "はな (hana — flower)"
+      accepted: ["ha", "は"]
+      strokes:
+        - "M 24 15 C 20 35 19 58 24 80"
+        - "M 39 32 C 52 33 66 32 82 30"
+        - "M 63 13 C 63 35 66 55 66 68 C 66 78 60 79 52 79 C 44 79 40 75 40 70 C 40 65 45 62 52 62 C 64 62 76 70 84 78"
+
+  - item_id: hira.hi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ひ"
+      reading: "hi"
+      phonetic_hint: "'h' plus 'ee', with a light hiss."
+      example: "ひと (hito — person)"
+      accepted: ["hi", "ひ"]
+      strokes:
+        - "M 18 22 C 26 22 34 21 42 19 C 28 30 22 42 22 55 C 22 70 30 79 42 79 C 56 79 64 68 64 48 C 64 36 62 27 59 18 C 64 32 72 42 82 50"
+
+  - item_id: hira.fu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ふ"
+      reading: "fu"
+      phonetic_hint: "Between 'f' and 'h': blow softly through both lips."
+      example: "ふね (fune — boat)"
+      accepted: ["fu", "hu", "ふ"]
+      strokes:
+        - "M 32 17 C 44 20 55 22 66 23"
+        - "M 66 27 C 54 30 46 34 46 39 C 46 48 66 55 65 66 C 65 74 56 79 49 77 C 45 76 42 74 41 72"
+        - "M 28 50 C 26 62 22 70 18 78"
+        - "M 68 49 C 74 58 80 68 82 77"
+
+  - item_id: hira.he
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "へ"
+      reading: "he"
+      phonetic_hint: "'h' plus 'e'. As a particle it is read 'e'."
+      example: "へそ (heso — navel)"
+      accepted: ["he", "へ"]
+      strokes:
+        - "M 18 55 C 26 46 32 36 38 28 C 41 25 44 25 47 28 C 60 46 74 60 86 69"
+
+  - item_id: hira.ho
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ほ"
+      reading: "ho"
+      phonetic_hint: "'h' plus 'o'."
+      example: "ほし (hoshi — star)"
+      accepted: ["ho", "ほ"]
+      strokes:
+        - "M 24 15 C 20 35 19 58 24 80"
+        - "M 40 20 C 52 21 66 20 80 19"
+        - "M 39 40 C 52 41 66 40 81 39"
+        - "M 63 20 C 63 38 66 55 66 68 C 66 78 60 79 52 79 C 44 79 40 75 40 70 C 40 65 45 62 52 62 C 64 62 76 68 83 77"
+
+  - item_id: vocab.hana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "はな"
+      reading: "はな"
+      meaning: "flower"
+      accepted: ["flower", "hana", "はな"]
+
+  - item_id: vocab.hito
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ひと"
+      reading: "ひと"
+      meaning: "person"
+      accepted: ["person", "hito", "ひと"]
+
+  - item_id: vocab.fune
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ふね"
+      reading: "ふね"
+      meaning: "boat / ship"
+      accepted: ["boat", "ship", "fune", "ふね"]
+
+  - item_id: vocab.hoshi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ほし"
+      reading: "ほし"
+      meaning: "star"
+      accepted: ["star", "hoshi", "ほし"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 7 · The M Row ---
+  - item_id: hira.ma
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ま"
+      reading: "ma"
+      phonetic_hint: "'m' plus 'a'."
+      example: "くま (kuma — bear)"
+      accepted: ["ma", "ま"]
+      strokes:
+        - "M 23 25 C 40 26 62 26 84 23"
+        - "M 24 42 C 40 43 62 43 83 40"
+        - "M 52 13 L 53 50 C 54 60 55 65 55 70 C 55 78 48 79 39 79 C 30 79 26 75 26 69 C 26 62 33 60 42 60 C 56 60 72 68 84 78"
+
+  - item_id: hira.mi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "み"
+      reading: "mi"
+      phonetic_hint: "'m' plus 'ee'."
+      example: "うみ (umi — sea)"
+      accepted: ["mi", "み"]
+      strokes:
+        - "M 23 19 C 31 19 40 18 47 18 C 47 35 34 74 24 74 C 19 74 16 70 16 64 C 16 54 26 46 40 46 C 56 46 72 55 85 68"
+        - "M 74 29 C 74 52 70 70 50 81"
+
+  - item_id: hira.mu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "む"
+      reading: "mu"
+      phonetic_hint: "'m' plus 'oo', lips relaxed."
+      example: "むし (mushi — insect)"
+      accepted: ["mu", "む"]
+      strokes:
+        - "M 22 30 C 34 31 46 30 58 28"
+        - "M 39 13 L 39 44 C 39 52 41 62 34 64 C 28 66 23 60 23 53 C 23 46 28 42 33 44 C 40 47 40 58 36 66 C 33 70 32 73 32 75 C 33 81 45 82 54 82 C 70 82 79 78 79 68 C 79 62 77 57 75 53"
+        - "M 72 23 C 78 28 84 34 88 39"
+
+  - item_id: hira.me
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "め"
+      reading: "me"
+      phonetic_hint: "'m' plus 'e'."
+      example: "あめ (ame — rain)"
+      accepted: ["me", "め"]
+      strokes:
+        - "M 28 19 C 30 35 35 55 45 71"
+        - "M 59 18 C 54 45 40 74 28 74 C 21 74 18 68 18 60 C 18 42 36 28 54 28 C 72 28 82 40 82 54 C 82 70 70 78 52 80"
+
+  - item_id: hira.mo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "も"
+      reading: "mo"
+      phonetic_hint: "'m' plus 'o'."
+      example: "もも (momo — peach)"
+      accepted: ["mo", "も"]
+      strokes:
+        - "M 45 14 C 42 30 37 52 37 65 C 37 76 46 81 58 81 C 72 81 79 74 79 64 C 79 58 76 52 73 49"
+        - "M 24 28 C 36 30 50 30 62 28"
+        - "M 22 48 C 34 50 48 50 60 49"
+
+  - item_id: vocab.umi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "うみ"
+      reading: "うみ"
+      meaning: "sea"
+      accepted: ["sea", "umi", "うみ"]
+
+  - item_id: vocab.ame
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "あめ"
+      reading: "あめ"
+      meaning: "rain"
+      accepted: ["rain", "ame", "あめ"]
+
+  - item_id: vocab.momo
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "もも"
+      reading: "もも"
+      meaning: "peach"
+      accepted: ["peach", "momo", "もも"]
+
+  - item_id: vocab.mimi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "みみ"
+      reading: "みみ"
+      meaning: "ear"
+      accepted: ["ear", "mimi", "みみ"]
+
+  - item_id: vocab.mushi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "むし"
+      reading: "むし"
+      meaning: "insect / bug"
+      accepted: ["insect", "bug", "mushi", "むし"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 8 · The Y Row ---
+  - item_id: hira.ya
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "や"
+      reading: "ya"
+      phonetic_hint: "Like 'ya' in 'yard'."
+      example: "やま (yama — mountain)"
+      accepted: ["ya", "や"]
+      strokes:
+        - "M 18 44 C 32 37 50 29 65 29 C 75 29 79 36 79 44 C 79 54 72 60 62 60 C 57 60 53 59 50 57"
+        - "M 53 14 L 54 26"
+        - "M 27 16 C 34 34 42 62 48 85"
+
+  - item_id: hira.yu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ゆ"
+      reading: "yu"
+      phonetic_hint: "Like 'you', kept short."
+      example: "ゆき (yuki — snow)"
+      accepted: ["yu", "ゆ"]
+      strokes:
+        - "M 24 20 C 21 40 21 60 23 72 C 23 52 36 28 61 27 C 75 27 84 38 84 50 C 84 62 76 70 66 70 C 58 70 52 64 50 55"
+        - "M 56 14 C 58 30 60 62 50 76 C 46 82 42 84 38 85"
+
+  - item_id: hira.yo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "よ"
+      reading: "yo"
+      phonetic_hint: "Like 'yo' in 'yogurt'."
+      example: "よこ (yoko — side)"
+      accepted: ["yo", "よ"]
+      strokes:
+        - "M 52 33 C 62 33 71 32 80 30"
+        - "M 50 14 C 50 34 53 55 53 68 C 53 78 45 79 37 79 C 28 79 22 75 22 69 C 22 63 28 59 37 59 C 52 59 68 66 80 77"
+
+  - item_id: vocab.yama
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "やま"
+      reading: "やま"
+      meaning: "mountain"
+      accepted: ["mountain", "yama", "やま"]
+
+  - item_id: vocab.yuki
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ゆき"
+      reading: "ゆき"
+      meaning: "snow"
+      accepted: ["snow", "yuki", "ゆき"]
+
+  - item_id: vocab.fuyu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ふゆ"
+      reading: "ふゆ"
+      meaning: "winter"
+      accepted: ["winter", "fuyu", "ふゆ"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 9 · The R Row ---
+  - item_id: hira.ra
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ら"
+      reading: "ra"
+      phonetic_hint: "A light tap of the tongue, between 'r', 'l' and 'd'."
+      example: "さくら (sakura — cherry blossom)"
+      accepted: ["ra", "ら"]
+      strokes:
+        - "M 36 17 C 48 20 62 23 74 24"
+        - "M 34 31 C 32 42 29 54 28 61 C 36 52 48 47 58 47 C 74 47 86 55 86 64 C 86 74 74 80 56 80 C 46 80 38 79 33 77"
+
+  - item_id: hira.ri
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "り"
+      reading: "ri"
+      phonetic_hint: "A light tap of the tongue, between 'r', 'l' and 'd'."
+      example: "とり (tori — bird)"
+      accepted: ["ri", "り"]
+      strokes:
+        - "M 33 14 C 28 34 27 50 30 61"
+        - "M 31 50 C 36 32 46 21 56 21 C 68 21 76 32 76 46 C 76 66 64 77 40 82"
+
+  - item_id: hira.ru
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "る"
+      reading: "ru"
+      phonetic_hint: "A light tap of the tongue, between 'r', 'l' and 'd'."
+      example: "よる (yoru — night)"
+      accepted: ["ru", "る"]
+      strokes:
+        - "M 31 20 C 44 20 58 19 69 18 C 56 30 40 44 24 55 C 34 48 46 44 56 44 C 72 44 83 51 83 61 C 83 73 70 80 54 80 C 42 80 35 76 35 70 C 35 65 39 62 45 62 C 53 62 58 69 58 78"
+
+  - item_id: hira.re
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "れ"
+      reading: "re"
+      phonetic_hint: "A light tap of the tongue, between 'r', 'l' and 'd'."
+      example: "はれ (hare — sunny weather)"
+      accepted: ["re", "れ"]
+      strokes:
+        - "M 31 14 L 31 85"
+        - "M 15 33 L 32 31 C 30 44 22 56 13 68 C 28 50 46 27 62 27 C 72 27 74 33 73 41 C 71 54 68 62 68 70 C 68 76 71 79 76 79 C 82 79 86 73 89 65"
+
+  - item_id: hira.ro
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ろ"
+      reading: "ro"
+      phonetic_hint: "A light tap of the tongue, between 'r', 'l' and 'd'."
+      example: "しろ (shiro — white)"
+      accepted: ["ro", "ろ"]
+      strokes:
+        - "M 31 20 C 44 20 58 19 69 18 C 56 30 40 44 24 55 C 34 48 46 45 57 45 C 73 45 84 52 84 63 C 84 74 70 80 54 80 C 46 80 38 79 33 77"
+
+  - item_id: vocab.sakura
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "さくら"
+      reading: "さくら"
+      meaning: "cherry blossom"
+      accepted: ["cherry blossom", "sakura", "さくら"]
+
+  - item_id: vocab.yoru
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "よる"
+      reading: "よる"
+      meaning: "night / evening"
+      accepted: ["night", "evening", "yoru", "よる"]
+
+  - item_id: vocab.tori
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "とり"
+      reading: "とり"
+      meaning: "bird"
+      accepted: ["bird", "tori", "とり"]
+
+  - item_id: vocab.shiro
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "しろ"
+      reading: "しろ"
+      meaning: "white"
+      accepted: ["white", "shiro", "しろ"]
+
+  - item_id: vocab.kuruma
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "くるま"
+      reading: "くるま"
+      meaning: "car"
+      accepted: ["car", "kuruma", "くるま"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 10 · W Row and ん ---
+  - item_id: hira.wa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "わ"
+      reading: "wa"
+      phonetic_hint: "Like 'wa' in 'wander'."
+      example: "わたし (watashi — I)"
+      accepted: ["wa", "わ"]
+      strokes:
+        - "M 31 14 L 31 85"
+        - "M 15 33 L 32 31 C 30 44 22 56 13 68 C 28 48 46 30 63 30 C 76 30 84 40 84 52 C 84 68 72 77 52 79"
+
+  - item_id: hira.wo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "を"
+      reading: "wo"
+      phonetic_hint: "Written 'wo', usually said 'o'. It marks the object of a verb."
+      example: "を (o — object marker)"
+      accepted: ["wo", "o", "を"]
+      strokes:
+        - "M 19 27 C 35 28 58 27 77 24"
+        - "M 49 12 C 42 30 30 46 19 56 C 29 47 38 40 48 40 C 57 40 59 48 59 70"
+        - "M 83 44 C 64 49 34 58 34 70 C 34 79 48 81 58 81 C 66 81 74 80 82 78"
+
+  - item_id: hira.n
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ん"
       reading: "n"
-      phonetic_hint: "Katakana 'n': flat dash, long stroke sweeps UP from bottom-left."
-      example: "パン (pan — bread)"
-      accepted: ["n", "nn", "ン"]
-      confusables: [kata.so]
+      phonetic_hint: "A nasal 'n' that takes a whole beat of its own."
+      example: "ほん (hon — book)"
+      accepted: ["n", "nn", "ん"]
       strokes:
-        - "M 22 26 L 40 38"
-        - "M 22 82 Q 56 64 84 32"
+        - "M 45 13 C 36 36 24 62 18 80 C 26 62 34 46 48 46 C 56 46 55 56 56 66 C 57 76 60 80 68 80 C 78 80 84 68 86 54"
 
-  # --- Kanji ---
-  - item_id: kanji.nichi
-    kind: script
-    level: n5
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "日"
-      reading: "nichi"
-      accepted: ["nichi", "hi", "ka", "day", "sun", "日"]
-      strokes:
-        - "M 28 20 L 28 84"
-        - "M 28 20 L 72 20 L 72 84"
-        - "M 28 52 L 72 52"
-        - "M 28 84 L 72 84"
-
-  - item_id: kanji.getsu
-    kind: script
-    level: n5
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "月"
-      reading: "getsu"
-      accepted: ["getsu", "tsuki", "moon", "month", "月"]
-      strokes:
-        - "M 32 18 L 32 58 Q 32 76 18 88"
-        - "M 32 18 L 72 18 L 72 82 Q 72 88 60 82"
-        - "M 32 42 L 72 42"
-        - "M 32 62 L 72 62"
-
-  - item_id: kanji.moku
-    kind: script
-    level: n5
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "木"
-      reading: "moku"
-      accepted: ["moku", "ki", "tree", "wood", "木"]
-      strokes:
-        - "M 18 36 L 82 36"
-        - "M 50 14 L 50 88"
-        - "M 50 36 Q 34 62 18 78"
-        - "M 50 36 Q 66 62 82 78"
-
-  - item_id: kanji.kawa
-    kind: script
-    level: n5
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "川"
-      reading: "kawa"
-      accepted: ["kawa", "sen", "river", "川"]
-      strokes:
-        - "M 26 20 L 26 56 Q 26 76 16 86"
-        - "M 50 20 L 50 76"
-        - "M 76 16 L 76 88"
-
-  - item_id: kanji.yama
-    kind: script
-    level: n5
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "山"
-      reading: "yama"
-      accepted: ["yama", "san", "mountain", "山"]
-      strokes:
-        - "M 50 16 L 50 80"
-        - "M 22 44 L 22 82 L 78 78"
-        - "M 78 40 L 78 86"
-
-  - item_id: kanji.hito
-    kind: script
-    level: n5
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "人"
-      reading: "hito"
-      accepted: ["hito", "jin", "nin", "person", "人"]
-      strokes:
-        - "M 52 16 Q 42 54 18 84"
-        - "M 46 42 Q 62 66 84 84"
-
-  - item_id: kanji.hon
-    kind: script
-    level: n5
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "本"
-      reading: "hon"
-      accepted: ["hon", "moto", "book", "origin", "本"]
-      strokes:
-        - "M 18 32 L 82 32"
-        - "M 50 12 L 50 88"
-        - "M 50 32 Q 34 58 16 74"
-        - "M 50 32 Q 66 58 84 74"
-        - "M 30 68 L 70 68"
-
-  - item_id: kanji.matsu
-    kind: script
-    level: n4
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "待"
-      reading: "matsu"
-      accepted: ["matsu", "tai", "wait", "待"]
-      confusables: [kanji.motsu]
-      strokes:
-        - "M 32 16 L 14 38"
-        - "M 34 38 L 12 64"
-        - "M 24 52 L 24 90"
-        - "M 46 30 L 80 30"
-        - "M 62 14 L 62 46"
-        - "M 38 46 L 88 46"
-        - "M 40 62 L 86 62"
-        - "M 72 48 L 72 86 L 60 80"
-        - "M 46 68 L 54 78"
-
-  - item_id: kanji.motsu
-    kind: script
-    level: n4
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "持"
-      reading: "motsu"
-      accepted: ["motsu", "ji", "hold", "持"]
-      confusables: [kanji.matsu]
-      strokes:
-        - "M 14 36 L 36 36"
-        - "M 26 14 L 26 86 L 16 78"
-        - "M 12 66 L 36 52"
-        - "M 46 30 L 80 30"
-        - "M 62 14 L 62 46"
-        - "M 38 46 L 88 46"
-        - "M 40 62 L 86 62"
-        - "M 72 48 L 72 86 L 60 80"
-        - "M 46 68 L 54 78"
-
-  # --- Radicals ---
-  - item_id: rad.gyouninben
-    kind: radical
-    level: n4
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "彳"
-      meaning: "step / going person"
-      accepted: ["step", "going", "gyouninben", "彳"]
-      strokes:
-        - "M 66 16 L 26 42"
-        - "M 70 40 L 22 68"
-        - "M 50 54 L 50 90"
-
-  - item_id: rad.tehen
-    kind: radical
-    level: n4
-    soul_tree_node: mental/languages/japanese/kanji
-    payload:
-      glyph: "扌"
-      meaning: "hand"
-      accepted: ["hand", "tehen", "扌"]
-      strokes:
-        - "M 20 36 L 78 36"
-        - "M 50 14 L 50 86 L 32 76"
-        - "M 18 66 L 80 50"
-
-  # --- Vocabulary ---
-  - item_id: vocab.mizu
+  - item_id: vocab.watashi
     kind: vocab
     level: n5
     soul_tree_node: mental/languages/japanese/vocabulary
     payload:
-      written: "水"
-      reading: "みず"
-      meaning: "water"
-      accepted: ["water", "mizu", "みず", "水"]
+      written: "わたし"
+      reading: "わたし"
+      meaning: "I / me"
+      accepted: ["I", "me", "watashi", "わたし"]
 
-  - item_id: vocab.gakkou
+  - item_id: vocab.hon_kana
     kind: vocab
     level: n5
     soul_tree_node: mental/languages/japanese/vocabulary
     payload:
-      written: "学校"
-      reading: "がっこう"
-      meaning: "school"
-      accepted: ["school", "gakkou", "がっこう", "学校"]
-
-  - item_id: vocab.asagohan
-    kind: vocab
-    level: n5
-    soul_tree_node: mental/languages/japanese/vocabulary
-    payload:
-      written: "朝ごはん"
-      reading: "あさごはん"
-      meaning: "breakfast"
-      accepted: ["breakfast", "asagohan", "あさごはん", "朝ごはん"]
-
-  - item_id: vocab.toshokan
-    kind: vocab
-    level: n5
-    soul_tree_node: mental/languages/japanese/vocabulary
-    payload:
-      written: "図書館"
-      reading: "としょかん"
-      meaning: "library"
-      accepted: ["library", "toshokan", "としょかん", "図書館"]
-
-  - item_id: vocab.hon
-    kind: vocab
-    level: n5
-    soul_tree_node: mental/languages/japanese/vocabulary
-    payload:
-      written: "本"
+      written: "ほん"
       reading: "ほん"
       meaning: "book"
-      accepted: ["book", "hon", "ほん", "本"]
+      accepted: ["book", "hon", "ほん"]
 
-  - item_id: vocab.sensei
+  - item_id: vocab.niwa
     kind: vocab
     level: n5
     soul_tree_node: mental/languages/japanese/vocabulary
     payload:
-      written: "先生"
+      written: "にわ"
+      reading: "にわ"
+      meaning: "garden"
+      accepted: ["garden", "niwa", "にわ"]
+
+  - item_id: vocab.sensei_kana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "せんせい"
       reading: "せんせい"
       meaning: "teacher"
-      accepted: ["teacher", "sensei", "せんせい", "先生"]
+      accepted: ["teacher", "sensei", "せんせい"]
 
-  # --- Morphology ---
-  - item_id: morph.taberu
-    kind: morphology
+  # --- Stage 1 · Hiragana Foundations / Unit 11 · Voiced G and Z Sounds ---
+  - item_id: hira.ga
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      lemma: "食べる"
-      reading: "たべる"
-      meaning: "to eat"
-      paradigm: ja.verb.ichidan
-      forms: [polite, negative, past, te_form, potential, causative]
+      glyph: "が"
+      reading: "ga"
+      phonetic_hint: "か with two short dots: the voiced sound 'ga'."
+      example: "かがみ (kagami — mirror)"
+      accepted: ["ga", "が"]
+      strokes:
+        - "M 14.4 41.6 C 25.8 39.8 36.4 38.1 42.6 38.1 C 52.2 38.1 54.9 43.4 54.9 53 C 54.9 65.4 52.2 81.2 43.4 81.2 C 38.2 81.2 34.6 79.4 32 76.8"
+        - "M 35.5 22.2 C 32.9 41.6 25 63.6 15.3 80.3"
+        - "M 59.3 31 C 66.3 39.8 72.5 51.3 75.1 60.1"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: morph.kaku
-    kind: morphology
+  - item_id: hira.gi
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      lemma: "書く"
-      reading: "かく"
-      meaning: "to write"
-      paradigm: ja.verb.godan
-      forms: [polite, negative, past, te_form]
+      glyph: "ぎ"
+      reading: "gi"
+      phonetic_hint: "き with two short dots: the voiced sound 'gi'."
+      example: "かぎ (kagi — key)"
+      accepted: ["gi", "ぎ"]
+      strokes:
+        - "M 18.8 34.6 C 36.4 34.6 54 31.9 68.1 27.5"
+        - "M 19.7 48.6 C 38.2 48.6 55.8 46 70.7 41.6"
+        - "M 39.9 22.2 C 45.2 38.1 54 53 65.4 64.5 Q 55.8 59.2 45.2 58.3"
+        - "M 31.1 61 Q 21.4 66.2 22.3 71.5 C 23.2 81.2 45.2 83 63.7 76.8"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: morph.nomu
-    kind: morphology
+  - item_id: hira.gu
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      lemma: "飲む"
-      reading: "のむ"
-      meaning: "to drink"
-      paradigm: ja.verb.godan
-      forms: [polite, negative, past, te_form]
+      glyph: "ぐ"
+      reading: "gu"
+      phonetic_hint: "く with two short dots: the voiced sound 'gu'."
+      example: "かぐ (kagu — furniture)"
+      accepted: ["gu", "ぐ"]
+      strokes:
+        - "M 58.4 24 C 47 34.6 32.9 46 25 52.2 C 34.6 59.2 49.6 70.6 60.2 82.1"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: morph.iku
-    kind: morphology
+  - item_id: hira.ge
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      lemma: "行く"
-      reading: "いく"
-      meaning: "to go"
-      paradigm: ja.verb.godan
-      forms: [polite, negative, past, te_form]
+      glyph: "げ"
+      reading: "ge"
+      phonetic_hint: "け with two short dots: the voiced sound 'ge'."
+      example: "ひげ (hige — beard)"
+      accepted: ["ge", "げ"]
+      strokes:
+        - "M 28.5 24 C 24.1 41.6 22.3 63.6 28.5 79.4"
+        - "M 37.3 41.6 C 49.6 42.5 62.8 41.6 74.2 39"
+        - "M 61 22.2 C 62.8 46 62.8 60.1 57.5 70.6 C 54 76.8 49.6 80.3 43.4 83"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: morph.takai
-    kind: morphology
+  - item_id: hira.go
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      lemma: "高い"
-      reading: "たかい"
-      meaning: "high / expensive"
-      paradigm: ja.adj.i
-      forms: [negative, past, past_negative, adverbial]
+      glyph: "ご"
+      reading: "go"
+      phonetic_hint: "こ with two short dots: the voiced sound 'go'."
+      example: "ごご (gogo — afternoon)"
+      accepted: ["go", "ご"]
+      strokes:
+        - "M 24.1 29.3 C 38.2 30.2 52.2 30.2 62.8 29.3 Q 54 34.6 44.3 39.8"
+        - "M 26.7 55.7 C 15.3 68.9 20.6 77.7 45.2 77.7 C 54 77.7 61 76.8 68.1 75"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: morph.ii
-    kind: morphology
+  - item_id: hira.za
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      lemma: "いい"
-      reading: "いい"
-      meaning: "good"
-      paradigm: ja.adj.i
-      forms: [negative, past, past_negative, adverbial]
+      glyph: "ざ"
+      reading: "za"
+      phonetic_hint: "さ with two short dots: the voiced sound 'za'."
+      example: "ひざ (hiza — knee)"
+      accepted: ["za", "ざ"]
+      strokes:
+        - "M 20.6 39.8 C 38.2 39.8 55.8 36.3 68.1 31.9"
+        - "M 39.9 22.2 C 45.2 38.1 54 51.3 65.4 62.7 Q 55.8 57.4 45.2 57.4"
+        - "M 32.9 59.2 Q 22.3 63.6 22.3 70.6 C 24.1 82.1 47 82.1 63.7 76.8"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  # --- Particle contrast clozes ---
-  - item_id: cloze.ni_vs_de
-    kind: cloze
+  - item_id: hira.ji
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      prompt: "としょかん___べんきょうします。"
-      accepted: ["で", "de"]
-      translation: "I study at the library."
-      distractors:
-        - {text: "に", confused_with: "cloze.destination_ni", error_tag: "particle_ni_de"}
-        - {text: "を", error_tag: "particle_object"}
+      glyph: "じ"
+      reading: "ji"
+      phonetic_hint: "し with two short dots: the voiced sound 'ji'."
+      example: "にじ (niji — rainbow)"
+      accepted: ["ji", "zi", "じ"]
+      strokes:
+        - "M 32.9 24.9 L 31.1 70.6 C 31.1 86.5 57.5 88.2 69.8 68.9"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: cloze.destination_ni
-    kind: cloze
+  - item_id: hira.zu
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      prompt: "がっこう___いきます。"
-      accepted: ["に", "へ", "ni", "e"]
-      translation: "I go to school."
-      distractors:
-        - {text: "で", confused_with: "cloze.ni_vs_de", error_tag: "particle_ni_de"}
+      glyph: "ず"
+      reading: "zu"
+      phonetic_hint: "す with two short dots: the voiced sound 'zu'."
+      example: "ちず (chizu — map)"
+      accepted: ["zu", "ず"]
+      strokes:
+        - "M 16.2 34.6 C 36.4 32.8 58.4 32.8 74.2 32.8"
+        - "M 56.6 22.2 L 56.6 54.8 C 57.5 67.1 52.2 70.6 45.2 70.6 C 38.2 70.6 33.8 66.2 33.8 60.1 C 33.8 54.8 38.2 50.4 44.3 50.4 C 51.4 50.4 56.6 57.4 56.6 65.4 C 56.6 75.9 47 81.2 32.9 83.8"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: cloze.topic_wa
-    kind: cloze
+  - item_id: hira.ze
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/grammar
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      prompt: "わたし___がくせいです。"
-      accepted: ["は", "wa"]
-      translation: "I am a student."
-      distractors:
-        - {text: "が", error_tag: "particle_wa_ga"}
+      glyph: "ぜ"
+      reading: "ze"
+      phonetic_hint: "せ with two short dots: the voiced sound 'ze'."
+      example: "かぜ (kaze — wind)"
+      accepted: ["ze", "ぜ"]
+      strokes:
+        - "M 13.5 45.1 C 32 43.4 55.8 41.6 76 41.6"
+        - "M 61 24 L 61 47.8 C 61 58.3 58.4 64.5 52.2 64.5 C 48.7 64.5 45.2 62.7 42.6 60.1"
+        - "M 29.4 25.8 L 29.4 59.2 C 29.4 75 32.9 78.6 50.5 78.6 C 57.5 78.6 64.6 77.7 69.8 76.8"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  # --- Graded Reading Passage ---
-  - item_id: passage.asagohan
-    kind: passage
+  - item_id: hira.zo
+    kind: script
     level: n5
-    soul_tree_node: mental/languages/japanese/reading
+    soul_tree_node: mental/languages/japanese/hiragana
     payload:
-      title: "朝ごはん"
-      translation: "In the morning I eat breakfast and drink water. Then I go to school."
-      tokens:
-        - {surface: "朝ごはん", reading: "あさごはん", gloss: "breakfast", item_id: vocab.asagohan}
-        - {surface: "を", reading: "を", gloss: "object marker"}
-        - {surface: "食べます", reading: "たべます", gloss: "eat", item_id: morph.taberu}
-        - {surface: "。", reading: "。", gloss: ""}
-        - {surface: "水", reading: "みず", gloss: "water", item_id: vocab.mizu}
-        - {surface: "を", reading: "を", gloss: "object marker"}
-        - {surface: "飲みます", reading: "のみます", gloss: "drink", item_id: morph.nomu}
-        - {surface: "。", reading: "。", gloss: ""}
-        - {surface: "学校", reading: "がっこう", gloss: "school", item_id: vocab.gakkou}
-        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
-        - {surface: "行きます", reading: "いきます", gloss: "go", item_id: morph.iku}
-        - {surface: "。", reading: "。", gloss: ""}
-      questions:
-        - {prompt: "What does the speaker drink?", accepted: ["water", "mizu", "みず", "水"]}
-        - {prompt: "Where does the speaker go afterwards?", accepted: ["school", "gakkou", "がっこう", "学校"]}
+      glyph: "ぞ"
+      reading: "zo"
+      phonetic_hint: "そ with two short dots: the voiced sound 'zo'."
+      example: "かぞく (kazoku — family)"
+      accepted: ["zo", "ぞ"]
+      strokes:
+        - "M 25.8 27.5 C 39.9 27.5 52.2 26.6 61.9 25.8 C 52.2 35.4 32.9 49.5 14.4 54.8 C 31.1 52.2 54 48.6 77.8 46.9 C 59.3 48.6 43.4 56.6 43.4 68 C 43.4 77.7 55.8 80.3 64.6 80.3"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
 
-  - item_id: passage.toshokan_benkyou
-    kind: passage
+  - item_id: vocab.kagi
+    kind: vocab
     level: n5
-    soul_tree_node: mental/languages/japanese/reading
+    soul_tree_node: mental/languages/japanese/vocabulary
     payload:
-      title: "図書館で勉強"
-      translation: "I go to the library. At the library I read a book and write notes. My teacher is kind."
-      tokens:
-        - {surface: "わたし", reading: "わたし", gloss: "I"}
-        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
-        - {surface: "図書館", reading: "としょかん", gloss: "library", item_id: vocab.toshokan}
-        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
-        - {surface: "行きます", reading: "いきます", gloss: "go", item_id: morph.iku}
-        - {surface: "。", reading: "。", gloss: ""}
-        - {surface: "図書館", reading: "としょかん", gloss: "library", item_id: vocab.toshokan}
-        - {surface: "で", reading: "で", gloss: "at (location of action)", item_id: cloze.ni_vs_de}
-        - {surface: "本", reading: "ほん", gloss: "book", item_id: vocab.hon}
-        - {surface: "を", reading: "を", gloss: "object marker"}
-        - {surface: "読みます", reading: "よみます", gloss: "read"}
-        - {surface: "。", reading: "。", gloss: ""}
-        - {surface: "先生", reading: "せんせい", gloss: "teacher", item_id: vocab.sensei}
-        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
-        - {surface: "いい", reading: "いい", gloss: "good / kind", item_id: morph.ii}
-        - {surface: "です", reading: "です", gloss: "is"}
-        - {surface: "。", reading: "。", gloss: ""}
-      questions:
-        - {prompt: "Where does the speaker go?", accepted: ["library", "toshokan", "としょかん", "図書館"]}
-        - {prompt: "What does the speaker read at the library?", accepted: ["book", "hon", "ほん", "本"]}
+      written: "かぎ"
+      reading: "かぎ"
+      meaning: "key"
+      accepted: ["key", "kagi", "かぎ"]
 
-  # --- Pitch-Contour Audio ---
+  - item_id: vocab.kazoku
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "かぞく"
+      reading: "かぞく"
+      meaning: "family"
+      accepted: ["family", "kazoku", "かぞく"]
+
+  - item_id: vocab.gogo
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ごご"
+      reading: "ごご"
+      meaning: "afternoon / p.m."
+      accepted: ["afternoon", "p.m.", "gogo", "ごご"]
+
+  - item_id: vocab.chizu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ちず"
+      reading: "ちず"
+      meaning: "map"
+      accepted: ["map", "chizu", "ちず"]
+
+  - item_id: vocab.kaze
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "かぜ"
+      reading: "かぜ"
+      meaning: "wind"
+      accepted: ["wind", "kaze", "かぜ"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 12 · Voiced D and B Sounds ---
+  - item_id: hira.da
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "だ"
+      reading: "da"
+      phonetic_hint: "た with two short dots: the voiced sound 'da'."
+      example: "からだ (karada — body)"
+      accepted: ["da", "だ"]
+      strokes:
+        - "M 17.9 37.2 C 27.6 37.2 38.2 36.3 48.7 33.7"
+        - "M 35.5 22.2 C 31.1 42.5 25 63.6 17.9 80.3"
+        - "M 46.1 46.9 Q 58.4 44.2 71.6 45.1"
+        - "M 47 65.4 C 41.7 70.6 39.9 80.3 57.5 80.3 C 62.8 80.3 68.1 79.4 73.4 78.6"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.di
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぢ"
+      reading: "ji"
+      phonetic_hint: "ち with two short dots: the voiced sound 'ji'."
+      example: "はなぢ (hanaji — nosebleed)"
+      accepted: ["ji", "di", "ぢ"]
+      strokes:
+        - "M 18.8 36.3 C 34.6 37.2 52.2 35.4 67.2 33.7"
+        - "M 41.7 22.2 C 38.2 37.2 31.1 52.2 22.3 64.5 C 31.1 58.3 41.7 54.8 50.5 54.8 C 61 54.8 69.8 59.2 69.8 67.1 C 69.8 76.8 59.3 80.3 47 80.3 C 39.9 80.3 32.9 79.4 28.5 77.7"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.du
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "づ"
+      reading: "zu"
+      phonetic_hint: "つ with two short dots: the voiced sound 'zu'."
+      example: "つづく (tsuzuku — to continue)"
+      accepted: ["zu", "du", "づ"]
+      strokes:
+        - "M 15.3 40.7 C 27.6 36.3 39.9 34.6 49.6 34.6 C 64.6 34.6 72.5 41.6 72.5 52.2 C 72.5 68.9 57.5 77.7 32 78.6"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.de
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "で"
+      reading: "de"
+      phonetic_hint: "て with two short dots: the voiced sound 'de'."
+      example: "でんわ (denwa — telephone)"
+      accepted: ["de", "で"]
+      strokes:
+        - "M 17 34.6 C 36.4 32.8 58.4 31 75.1 30.2 C 55.8 33.7 40.8 44.2 40.8 60.1 C 40.8 72.4 52.2 80.3 66.3 80.3"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.do
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ど"
+      reading: "do"
+      phonetic_hint: "と with two short dots: the voiced sound 'do'."
+      example: "まど (mado — window)"
+      accepted: ["do", "ど"]
+      strokes:
+        - "M 32 24 Q 33.8 35.4 39.9 47.8"
+        - "M 66.3 39 C 49.6 44.2 22.3 54.8 22.3 68.9 C 22.3 77.7 32.9 80.3 47 80.3 C 54 80.3 61 79.4 67.2 77.7"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.ba
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ば"
+      reading: "ba"
+      phonetic_hint: "は with two short dots: the voiced sound 'ba'."
+      example: "かばん (kaban — bag)"
+      accepted: ["ba", "ば"]
+      strokes:
+        - "M 22.3 24 C 18.8 41.6 17.9 61.8 22.3 81.2"
+        - "M 35.5 39 C 47 39.8 59.3 39 73.4 37.2"
+        - "M 56.6 22.2 C 56.6 41.6 59.3 59.2 59.3 70.6 C 59.3 79.4 54 80.3 47 80.3 C 39.9 80.3 36.4 76.8 36.4 72.4 C 36.4 68 40.8 65.4 47 65.4 C 57.5 65.4 68.1 72.4 75.1 79.4"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.bi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "び"
+      reading: "bi"
+      phonetic_hint: "ひ with two short dots: the voiced sound 'bi'."
+      example: "えび (ebi — shrimp)"
+      accepted: ["bi", "び"]
+      strokes:
+        - "M 17 30.2 C 24.1 30.2 31.1 29.3 38.2 27.5 C 25.8 37.2 20.6 47.8 20.6 59.2 C 20.6 72.4 27.6 80.3 38.2 80.3 C 50.5 80.3 57.5 70.6 57.5 53 C 57.5 42.5 55.8 34.6 53.1 26.6 C 57.5 39 64.6 47.8 73.4 54.8"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.bu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぶ"
+      reading: "bu"
+      phonetic_hint: "ふ with two short dots: the voiced sound 'bu'."
+      example: "ぶた (buta — pig)"
+      accepted: ["bu", "ぶ"]
+      strokes:
+        - "M 29.4 25.8 C 39.9 28.4 49.6 30.2 59.3 31"
+        - "M 59.3 34.6 C 48.7 37.2 41.7 40.7 41.7 45.1 C 41.7 53 59.3 59.2 58.4 68.9 C 58.4 75.9 50.5 80.3 44.3 78.6 C 40.8 77.7 38.2 75.9 37.3 74.2"
+        - "M 25.8 54.8 C 24.1 65.4 20.6 72.4 17 79.4"
+        - "M 61 53.9 C 66.3 61.8 71.6 70.6 73.4 78.6"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.be
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "べ"
+      reading: "be"
+      phonetic_hint: "へ with two short dots: the voiced sound 'be'."
+      example: "なべ (nabe — pot)"
+      accepted: ["be", "べ"]
+      strokes:
+        - "M 17 59.2 C 24.1 51.3 29.4 42.5 34.6 35.4 C 37.3 32.8 39.9 32.8 42.6 35.4 C 54 51.3 66.3 63.6 76.9 71.5"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: hira.bo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぼ"
+      reading: "bo"
+      phonetic_hint: "ほ with two short dots: the voiced sound 'bo'."
+      example: "ぼうし (boushi — hat)"
+      accepted: ["bo", "ぼ"]
+      strokes:
+        - "M 22.3 24 C 18.8 41.6 17.9 61.8 22.3 81.2"
+        - "M 36.4 28.4 C 47 29.3 59.3 28.4 71.6 27.5"
+        - "M 35.5 46 C 47 46.9 59.3 46 72.5 45.1"
+        - "M 56.6 28.4 C 56.6 44.2 59.3 59.2 59.3 70.6 C 59.3 79.4 54 80.3 47 80.3 C 39.9 80.3 36.4 76.8 36.4 72.4 C 36.4 68 40.8 65.4 47 65.4 C 57.5 65.4 68.1 70.6 74.2 78.6"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: vocab.denwa
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "でんわ"
+      reading: "でんわ"
+      meaning: "telephone / phone"
+      accepted: ["telephone", "phone", "denwa", "でんわ"]
+
+  - item_id: vocab.kaban
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "かばん"
+      reading: "かばん"
+      meaning: "bag"
+      accepted: ["bag", "kaban", "かばん"]
+
+  - item_id: vocab.tomodachi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ともだち"
+      reading: "ともだち"
+      meaning: "friend"
+      accepted: ["friend", "tomodachi", "ともだち"]
+
+  - item_id: vocab.mado
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "まど"
+      reading: "まど"
+      meaning: "window"
+      accepted: ["window", "mado", "まど"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 13 · P Sounds ---
+  - item_id: hira.pa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぱ"
+      reading: "pa"
+      phonetic_hint: "は with a small circle: the sound 'pa'."
+      example: "かんぱい (kanpai — cheers)"
+      accepted: ["pa", "ぱ"]
+      strokes:
+        - "M 22.3 24 C 18.8 41.6 17.9 61.8 22.3 81.2"
+        - "M 35.5 39 C 47 39.8 59.3 39 73.4 37.2"
+        - "M 56.6 22.2 C 56.6 41.6 59.3 59.2 59.3 70.6 C 59.3 79.4 54 80.3 47 80.3 C 39.9 80.3 36.4 76.8 36.4 72.4 C 36.4 68 40.8 65.4 47 65.4 C 57.5 65.4 68.1 72.4 75.1 79.4"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: hira.pi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぴ"
+      reading: "pi"
+      phonetic_hint: "ひ with a small circle: the sound 'pi'."
+      example: "えんぴつ (enpitsu — pencil)"
+      accepted: ["pi", "ぴ"]
+      strokes:
+        - "M 17 30.2 C 24.1 30.2 31.1 29.3 38.2 27.5 C 25.8 37.2 20.6 47.8 20.6 59.2 C 20.6 72.4 27.6 80.3 38.2 80.3 C 50.5 80.3 57.5 70.6 57.5 53 C 57.5 42.5 55.8 34.6 53.1 26.6 C 57.5 39 64.6 47.8 73.4 54.8"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: hira.pu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぷ"
+      reading: "pu"
+      phonetic_hint: "ふ with a small circle: the sound 'pu'."
+      example: "てんぷら (tenpura — tempura)"
+      accepted: ["pu", "ぷ"]
+      strokes:
+        - "M 29.4 25.8 C 39.9 28.4 49.6 30.2 59.3 31"
+        - "M 59.3 34.6 C 48.7 37.2 41.7 40.7 41.7 45.1 C 41.7 53 59.3 59.2 58.4 68.9 C 58.4 75.9 50.5 80.3 44.3 78.6 C 40.8 77.7 38.2 75.9 37.3 74.2"
+        - "M 25.8 54.8 C 24.1 65.4 20.6 72.4 17 79.4"
+        - "M 61 53.9 C 66.3 61.8 71.6 70.6 73.4 78.6"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: hira.pe
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぺ"
+      reading: "pe"
+      phonetic_hint: "へ with a small circle: the sound 'pe'."
+      example: "ぺこぺこ (pekopeko — very hungry)"
+      accepted: ["pe", "ぺ"]
+      strokes:
+        - "M 17 59.2 C 24.1 51.3 29.4 42.5 34.6 35.4 C 37.3 32.8 39.9 32.8 42.6 35.4 C 54 51.3 66.3 63.6 76.9 71.5"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: hira.po
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ぽ"
+      reading: "po"
+      phonetic_hint: "ほ with a small circle: the sound 'po'."
+      example: "さんぽ (sanpo — a walk)"
+      accepted: ["po", "ぽ"]
+      strokes:
+        - "M 22.3 24 C 18.8 41.6 17.9 61.8 22.3 81.2"
+        - "M 36.4 28.4 C 47 29.3 59.3 28.4 71.6 27.5"
+        - "M 35.5 46 C 47 46.9 59.3 46 72.5 45.1"
+        - "M 56.6 28.4 C 56.6 44.2 59.3 59.2 59.3 70.6 C 59.3 79.4 54 80.3 47 80.3 C 39.9 80.3 36.4 76.8 36.4 72.4 C 36.4 68 40.8 65.4 47 65.4 C 57.5 65.4 68.1 70.6 74.2 78.6"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: vocab.enpitsu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "えんぴつ"
+      reading: "えんぴつ"
+      meaning: "pencil"
+      accepted: ["pencil", "enpitsu", "えんぴつ"]
+
+  - item_id: vocab.shinbun
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "しんぶん"
+      reading: "しんぶん"
+      meaning: "newspaper"
+      accepted: ["newspaper", "shinbun", "しんぶん"]
+
+  - item_id: vocab.sanpo
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "さんぽ"
+      reading: "さんぽ"
+      meaning: "walk / stroll"
+      accepted: ["walk", "stroll", "sanpo", "さんぽ"]
+
+  # --- Stage 1 · Hiragana Foundations / Unit 14 · Small Kana ---
+  - item_id: hira.small_tsu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "っ"
+      reading: "small tsu"
+      phonetic_hint: "Not voiced on its own: it doubles the next consonant with a short pause."
+      example: "きって (kitte — stamp)"
+      accepted: ["small tsu", "xtsu", "っ"]
+      strokes:
+        - "M 24.2 47.8 C 34.8 44 45.4 42.5 53.8 42.5 C 66.7 42.5 73.6 48.6 73.6 57.7 C 73.6 72.2 60.6 79.8 38.6 80.5"
+
+  - item_id: hira.small_ya
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ゃ"
+      reading: "small ya"
+      phonetic_hint: "Blends with an 'i' kana into one beat: ちゃ is 'cha'."
+      example: "おちゃ (ocha — tea)"
+      accepted: ["small ya", "xya", "ya", "ゃ"]
+      strokes:
+        - "M 25.7 55.4 C 36.3 50.1 50 44 61.4 44 C 69 44 72 49.4 72 55.4 C 72 63 66.7 67.6 59.1 67.6 C 55.3 67.6 52.3 66.8 50 65.3"
+        - "M 52.3 32.6 L 53 41.8"
+        - "M 32.5 34.2 C 37.8 47.8 43.9 69.1 48.5 86.6"
+
+  - item_id: hira.small_yu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ゅ"
+      reading: "small yu"
+      phonetic_hint: "Blends with an 'i' kana into one beat: じゅ is 'ju'."
+      example: "じゅう (juu — ten)"
+      accepted: ["small yu", "xyu", "yu", "ゅ"]
+      strokes:
+        - "M 30.2 37.2 C 28 52.4 28 67.6 29.5 76.7 C 29.5 61.5 39.4 43.3 58.4 42.5 C 69 42.5 75.8 50.9 75.8 60 C 75.8 69.1 69.8 75.2 62.2 75.2 C 56.1 75.2 51.5 70.6 50 63.8"
+        - "M 54.6 32.6 C 56.1 44.8 57.6 69.1 50 79.8 C 47 84.3 43.9 85.8 40.9 86.6"
+
+  - item_id: hira.small_yo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/hiragana
+    payload:
+      glyph: "ょ"
+      reading: "small yo"
+      phonetic_hint: "Blends with an 'i' kana into one beat: きょ is 'kyo'."
+      example: "きょう (kyou — today)"
+      accepted: ["small yo", "xyo", "yo", "ょ"]
+      strokes:
+        - "M 51.5 47.1 C 59.1 47.1 66 46.3 72.8 44.8"
+        - "M 50 32.6 C 50 47.8 52.3 63.8 52.3 73.7 C 52.3 81.3 46.2 82 40.1 82 C 33.3 82 28.7 79 28.7 74.4 C 28.7 69.9 33.3 66.8 40.1 66.8 C 51.5 66.8 63.7 72.2 72.8 80.5"
+
+  - item_id: vocab.kitte
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "きって"
+      reading: "きって"
+      meaning: "stamp / postage stamp"
+      accepted: ["stamp", "postage stamp", "kitte", "きって"]
+
+  - item_id: vocab.ocha
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "おちゃ"
+      reading: "おちゃ"
+      meaning: "tea / green tea"
+      accepted: ["tea", "green tea", "ocha", "おちゃ"]
+
+  - item_id: vocab.kyou
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "きょう"
+      reading: "きょう"
+      meaning: "today"
+      accepted: ["today", "kyou", "きょう"]
+
+  - item_id: vocab.juu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "じゅう"
+      reading: "じゅう"
+      meaning: "ten"
+      accepted: ["ten", "juu", "じゅう"]
+
+  # --- Stage 2 · Everyday Hiragana Sentences / Unit 15 · Greetings and は ---
+  - item_id: vocab.gakusei_kana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "がくせい"
+      reading: "がくせい"
+      meaning: "student"
+      accepted: ["student", "gakusei", "がくせい"]
+
   - item_id: audio.ohayou
     kind: audio
     level: n5
@@ -850,6 +2457,2086 @@ items:
       attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.4, 0.3, 0.3, 0.7, 0.7, 0.4, 0.3]
 
+  - item_id: cloze.topic_wa
+    kind: cloze
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "わたし___がくせいです。"
+      accepted: ["は", "wa"]
+      translation: "I am a student."
+      distractors:
+        - {text: "が", error_tag: "particle_wa_ga"}
+
+  # --- Stage 2 · Everyday Hiragana Sentences / Unit 16 · Breakfast and を ---
+  - item_id: vocab.asagohan_kana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "あさごはん"
+      reading: "あさごはん"
+      meaning: "breakfast"
+      accepted: ["breakfast", "asagohan", "あさごはん"]
+
+  - item_id: vocab.mizu_kana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "みず"
+      reading: "みず"
+      meaning: "water"
+      accepted: ["water", "mizu", "みず"]
+
+  - item_id: morph.taberu_kana
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "たべる"
+      reading: "たべる"
+      meaning: "to eat"
+      paradigm: "ja.verb.ichidan"
+      forms: [polite, negative, past, te_form]
+
+  - item_id: morph.nomu_kana
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "のむ"
+      reading: "のむ"
+      meaning: "to drink"
+      paradigm: "ja.verb.godan"
+      forms: [polite, negative, past, te_form]
+
+  - item_id: cloze.object_wo
+    kind: cloze
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "みず___のみます。"
+      accepted: ["を", "wo", "o"]
+      translation: "I drink water."
+      distractors:
+        - {text: "に", confused_with: "cloze.destination_ni", error_tag: "particle_object"}
+
+  # --- Stage 2 · Everyday Hiragana Sentences / Unit 17 · Going Places: に and で ---
+  - item_id: vocab.gakkou_kana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "がっこう"
+      reading: "がっこう"
+      meaning: "school"
+      accepted: ["school", "gakkou", "がっこう"]
+
+  - item_id: vocab.toshokan_kana
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "としょかん"
+      reading: "としょかん"
+      meaning: "library"
+      accepted: ["library", "toshokan", "としょかん"]
+
+  - item_id: morph.iku_kana
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "いく"
+      reading: "いく"
+      meaning: "to go"
+      paradigm: "ja.verb.godan"
+      forms: [polite, negative, past, te_form]
+
+  - item_id: cloze.destination_ni
+    kind: cloze
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "がっこう___いきます。"
+      accepted: ["に", "へ", "ni", "e"]
+      translation: "I go to school."
+      distractors:
+        - {text: "で", confused_with: "cloze.ni_vs_de", error_tag: "particle_ni_de"}
+
+  - item_id: cloze.ni_vs_de
+    kind: cloze
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "としょかん___べんきょうします。"
+      accepted: ["で", "de"]
+      translation: "I study at the library."
+      distractors:
+        - {text: "に", confused_with: "cloze.destination_ni", error_tag: "particle_ni_de"}
+        - {text: "を", error_tag: "particle_object"}
+
+  - item_id: audio.gakkou_ikimasu_kana
+    kind: audio
+    level: n5
+    soul_tree_node: mental/languages/japanese/listening
+    payload:
+      text: "がっこうにいきます"
+      reading: "がっこうにいきます"
+      translation: "I go to school."
+      accepted: ["i go to school", "gakkou ni ikimasu", "gakko ni ikimasu"]
+      audio_file: "audio/gakkou_ikimasu.wav"
+      duration_ms: 1337
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
+      pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.4, 0.7, 0.7, 0.4]
+
+  # --- Stage 2 · Everyday Hiragana Sentences / Unit 18 · Writing and Describing ---
+  - item_id: morph.kaku_kana
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "かく"
+      reading: "かく"
+      meaning: "to write"
+      paradigm: "ja.verb.godan"
+      forms: [polite, negative, past, te_form]
+
+  - item_id: morph.takai_kana
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "たかい"
+      reading: "たかい"
+      meaning: "high / expensive"
+      paradigm: "ja.adj.i"
+      forms: [negative, past, past_negative, adverbial]
+
+  - item_id: morph.ii
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "いい"
+      reading: "いい"
+      meaning: "good"
+      paradigm: "ja.adj.i"
+      forms: [negative, past, past_negative, adverbial]
+
+  # --- Stage 2 · Everyday Hiragana Sentences / Unit 19 · First Hiragana Stories ---
+  - item_id: passage.asagohan_kana
+    kind: passage
+    level: n5
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "あさごはん"
+      translation: "I eat breakfast and drink water. Then I go to school."
+      tokens:
+        - {surface: "わたし", reading: "わたし", gloss: "I", item_id: vocab.watashi}
+        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
+        - {surface: "あさごはん", reading: "あさごはん", gloss: "breakfast", item_id: vocab.asagohan_kana}
+        - {surface: "を", reading: "を", gloss: "object marker", item_id: cloze.object_wo}
+        - {surface: "たべます", reading: "たべます", gloss: "eat", item_id: morph.taberu_kana}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "みず", reading: "みず", gloss: "water", item_id: vocab.mizu_kana}
+        - {surface: "を", reading: "を", gloss: "object marker", item_id: cloze.object_wo}
+        - {surface: "のみます", reading: "のみます", gloss: "drink", item_id: morph.nomu_kana}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "それから", reading: "それから", gloss: "and then"}
+        - {surface: "がっこう", reading: "がっこう", gloss: "school", item_id: vocab.gakkou_kana}
+        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
+        - {surface: "いきます", reading: "いきます", gloss: "go", item_id: morph.iku_kana}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "What does the speaker drink?", accepted: ["water", "mizu", "みず"]}
+        - {prompt: "Where does the speaker go afterwards?", accepted: ["school", "gakkou", "がっこう"]}
+
+  - item_id: passage.toshokan_kana
+    kind: passage
+    level: n5
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "としょかんで べんきょう"
+      translation: "I am a student. I go to the library. I read a book at the library."
+      tokens:
+        - {surface: "わたし", reading: "わたし", gloss: "I", item_id: vocab.watashi}
+        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
+        - {surface: "がくせい", reading: "がくせい", gloss: "student", item_id: vocab.gakusei_kana}
+        - {surface: "です", reading: "です", gloss: "am"}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "としょかん", reading: "としょかん", gloss: "library", item_id: vocab.toshokan_kana}
+        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
+        - {surface: "いきます", reading: "いきます", gloss: "go", item_id: morph.iku_kana}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "としょかん", reading: "としょかん", gloss: "library", item_id: vocab.toshokan_kana}
+        - {surface: "で", reading: "で", gloss: "at (location of action)", item_id: cloze.ni_vs_de}
+        - {surface: "ほん", reading: "ほん", gloss: "book", item_id: vocab.hon_kana}
+        - {surface: "を", reading: "を", gloss: "object marker", item_id: cloze.object_wo}
+        - {surface: "よみます", reading: "よみます", gloss: "read"}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "Where does the speaker go?", accepted: ["library", "toshokan", "としょかん"]}
+        - {prompt: "What does the speaker read there?", accepted: ["book", "hon", "ほん"]}
+
+  # --- Stage 3 · Katakana Mastery / Unit 20 · Katakana Vowels and K Row ---
+  - item_id: kata.a
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ア"
+      reading: "a"
+      phonetic_hint: "Katakana 'a', the same sound as あ."
+      example: "ココア (kokoa — cocoa)"
+      accepted: ["a", "ア"]
+      strokes:
+        - "M 18 21 L 79 21 C 84 21 82 28 78 33 C 72 41 66 45 59 48"
+        - "M 48 33 C 48 55 46 70 22 80"
+
+  - item_id: kata.i
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "イ"
+      reading: "i"
+      phonetic_hint: "Katakana 'i', the same sound as い."
+      example: "イカ (ika — squid)"
+      accepted: ["i", "イ"]
+      strokes:
+        - "M 82 15 C 68 31 46 45 18 53"
+        - "M 56 39 L 56 83"
+
+  - item_id: kata.u
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ウ"
+      reading: "u"
+      phonetic_hint: "Katakana 'u', the same sound as う."
+      example: "キウイ (kiui — kiwi)"
+      accepted: ["u", "ウ"]
+      strokes:
+        - "M 51 15 L 51 28"
+        - "M 23 28 L 23 50"
+        - "M 23 28 L 75 28 C 80 28 79 34 78 42 C 75 62 62 76 39 82"
+
+  - item_id: kata.e
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "エ"
+      reading: "e"
+      phonetic_hint: "Katakana 'e', the same sound as え."
+      example: "エア (ea — air)"
+      accepted: ["e", "エ"]
+      strokes:
+        - "M 23 24 L 77 24"
+        - "M 50 24 L 50 73"
+        - "M 19 73 L 83 73"
+
+  - item_id: kata.o
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "オ"
+      reading: "o"
+      phonetic_hint: "Katakana 'o', the same sound as お."
+      example: "カカオ (kakao — cacao)"
+      accepted: ["o", "オ"]
+      strokes:
+        - "M 19 30 L 82 30"
+        - "M 61 15 L 62 84"
+        - "M 59 32 C 50 50 34 66 17 74"
+
+  - item_id: kata.ka
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "カ"
+      reading: "ka"
+      phonetic_hint: "Katakana 'ka', the same sound as か."
+      example: "カカオ (kakao — cacao)"
+      accepted: ["ka", "カ"]
+      strokes:
+        - "M 19 31 L 77 31 C 82 31 80 40 79 55 C 77 74 74 78 66 78 C 61 78 57 77 54 76"
+        - "M 48 15 C 48 45 44 65 21 79"
+
+  - item_id: kata.ki
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "キ"
+      reading: "ki"
+      phonetic_hint: "Katakana 'ki', the same sound as き."
+      example: "キウイ (kiui — kiwi)"
+      accepted: ["ki", "キ"]
+      strokes:
+        - "M 23 35 L 75 27"
+        - "M 22 60 L 80 51"
+        - "M 45 15 L 60 83"
+
+  - item_id: kata.ku
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ク"
+      reading: "ku"
+      phonetic_hint: "Katakana 'ku', the same sound as く."
+      example: "アクア (akua — aqua)"
+      accepted: ["ku", "ク"]
+      strokes:
+        - "M 45 15 C 40 28 32 40 20 48"
+        - "M 43 28 L 74 28 C 80 28 79 34 77 40 C 71 60 57 75 31 82"
+
+  - item_id: kata.ke
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ケ"
+      reading: "ke"
+      phonetic_hint: "Katakana 'ke', the same sound as け."
+      example: "ケア (kea — care)"
+      accepted: ["ke", "ケ"]
+      strokes:
+        - "M 37 13 C 32 28 26 38 16 48"
+        - "M 34 31 L 84 31"
+        - "M 62 31 C 62 55 52 71 30 80"
+
+  - item_id: kata.ko
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "コ"
+      reading: "ko"
+      phonetic_hint: "Katakana 'ko', the same sound as こ."
+      example: "ココア (kokoa — cocoa)"
+      accepted: ["ko", "コ"]
+      strokes:
+        - "M 23 24 L 76 24 L 76 74"
+        - "M 22 74 L 76 74"
+
+  - item_id: vocab.kokoa
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ココア"
+      reading: "ココア"
+      meaning: "cocoa"
+      accepted: ["cocoa", "kokoa", "ココア"]
+
+  - item_id: vocab.kiui
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "キウイ"
+      reading: "キウイ"
+      meaning: "kiwi / kiwi fruit"
+      accepted: ["kiwi", "kiwi fruit", "kiui", "キウイ"]
+
+  - item_id: vocab.kakao
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "カカオ"
+      reading: "カカオ"
+      meaning: "cacao"
+      accepted: ["cacao", "kakao", "カカオ"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 21 · Katakana S Row and ー ---
+  - item_id: kata.sa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "サ"
+      reading: "sa"
+      phonetic_hint: "Katakana 'sa', the same sound as さ."
+      example: "サイ (sai — rhinoceros)"
+      accepted: ["sa", "サ"]
+      strokes:
+        - "M 19 33 L 83 33"
+        - "M 33 16 L 33 57"
+        - "M 67 16 L 67 46 C 67 66 58 77 39 82"
+
+  - item_id: kata.shi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "シ"
+      reading: "shi"
+      phonetic_hint: "Katakana 'shi': two stacked horizontal dashes, long stroke sweeps UP."
+      example: "シーソー (shiisoo — seesaw)"
+      accepted: ["shi", "si", "シ"]
+      confusables: [kata.tsu]
+      strokes:
+        - "M 26 22 L 42 30"
+        - "M 18 44 L 34 52"
+        - "M 26 84 Q 58 68 82 34"
+
+  - item_id: kata.su
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ス"
+      reading: "su"
+      phonetic_hint: "Katakana 'su', the same sound as す."
+      example: "アイス (aisu — ice cream)"
+      accepted: ["su", "ス"]
+      strokes:
+        - "M 23 23 L 66 23 C 72 23 71 28 69 34 C 60 55 42 70 18 79"
+        - "M 52 56 C 62 63 72 72 80 81"
+
+  - item_id: kata.se
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "セ"
+      reading: "se"
+      phonetic_hint: "Katakana 'se', the same sound as せ."
+      example: "アクセス (akusesu — access)"
+      accepted: ["se", "セ"]
+      strokes:
+        - "M 18 40 L 82 30 C 88 30 86 35 84 38 C 79 47 73 52 67 56"
+        - "M 34 15 L 34 62 C 34 76 38 78 56 78 C 65 78 72 77 78 76"
+
+  - item_id: kata.so
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ソ"
+      reading: "so"
+      phonetic_hint: "Katakana 'so': steep downward dash, long stroke sweeps DOWN from top-right."
+      example: "ソース (soosu — sauce)"
+      accepted: ["so", "ソ"]
+      confusables: [kata.n]
+      strokes:
+        - "M 24 22 L 38 42"
+        - "M 80 24 Q 64 62 32 86"
+
+  - item_id: kata.chouon
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ー"
+      reading: "long vowel"
+      phonetic_hint: "Holds the vowel before it for one more beat."
+      example: "ケーキ (keeki — cake)"
+      accepted: ["long vowel", "-", "chouon", "ー"]
+      strokes:
+        - "M 19 50 L 82 50"
+
+  - item_id: vocab.aisu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "アイス"
+      reading: "アイス"
+      meaning: "ice cream / ice"
+      accepted: ["ice cream", "ice", "aisu", "アイス"]
+
+  - item_id: vocab.sosu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ソース"
+      reading: "ソース"
+      meaning: "sauce"
+      accepted: ["sauce", "soosu", "ソース"]
+
+  - item_id: vocab.keki
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ケーキ"
+      reading: "ケーキ"
+      meaning: "cake"
+      accepted: ["cake", "keeki", "ケーキ"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 22 · Katakana T Row: シ or ツ? ---
+  - item_id: kata.ta
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "タ"
+      reading: "ta"
+      phonetic_hint: "Katakana 'ta', the same sound as た."
+      example: "タクシー (takushii — taxi)"
+      accepted: ["ta", "タ"]
+      strokes:
+        - "M 45 15 C 40 28 32 40 20 48"
+        - "M 43 26 L 74 26 C 80 26 79 32 77 38 C 71 60 57 75 31 82"
+        - "M 40 44 C 48 48 56 54 62 60"
+
+  - item_id: kata.chi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "チ"
+      reading: "chi"
+      phonetic_hint: "Katakana 'chi', the same sound as ち."
+      example: "コーチ (koochi — coach)"
+      accepted: ["chi", "ti", "チ"]
+      strokes:
+        - "M 74 17 C 60 22 40 26 22 26"
+        - "M 18 46 L 83 46"
+        - "M 51 25 L 51 46 C 51 66 42 77 27 83"
+
+  - item_id: kata.tsu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ツ"
+      reading: "tsu"
+      phonetic_hint: "Katakana 'tsu': two side-by-side vertical dashes, long stroke sweeps DOWN."
+      example: "ツアー (tsuaa — tour)"
+      accepted: ["tsu", "tu", "ツ"]
+      confusables: [kata.shi]
+      strokes:
+        - "M 22 24 L 30 42"
+        - "M 46 18 L 52 38"
+        - "M 82 28 Q 68 62 34 86"
+
+  - item_id: kata.te
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "テ"
+      reading: "te"
+      phonetic_hint: "Katakana 'te', the same sound as て."
+      example: "テスト (tesuto — test)"
+      accepted: ["te", "テ"]
+      strokes:
+        - "M 28 20 L 73 20"
+        - "M 21 43 L 82 43"
+        - "M 54 43 C 54 63 45 76 28 82"
+
+  - item_id: kata.to
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ト"
+      reading: "to"
+      phonetic_hint: "Katakana 'to', the same sound as と."
+      example: "テスト (tesuto — test)"
+      accepted: ["to", "ト"]
+      strokes:
+        - "M 33 15 L 33 83"
+        - "M 35 42 C 50 46 66 52 80 59"
+
+  - item_id: vocab.tesuto
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "テスト"
+      reading: "テスト"
+      meaning: "test"
+      accepted: ["test", "tesuto", "テスト"]
+
+  - item_id: vocab.takushi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "タクシー"
+      reading: "タクシー"
+      meaning: "taxi"
+      accepted: ["taxi", "takushii", "タクシー"]
+
+  - item_id: vocab.shitsu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "シーツ"
+      reading: "シーツ"
+      meaning: "bed sheet / sheet"
+      accepted: ["bed sheet", "sheet", "shiitsu", "シーツ"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 23 · Katakana N and H Rows ---
+  - item_id: kata.na
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ナ"
+      reading: "na"
+      phonetic_hint: "Katakana 'na', the same sound as な."
+      example: "ナイフ (naifu — knife)"
+      accepted: ["na", "ナ"]
+      strokes:
+        - "M 19 37 L 83 37"
+        - "M 52 15 L 52 45 C 52 65 42 76 24 82"
+
+  - item_id: kata.ni
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ニ"
+      reading: "ni"
+      phonetic_hint: "Katakana 'ni', the same sound as に."
+      example: "テニス (tenisu — tennis)"
+      accepted: ["ni", "ニ"]
+      strokes:
+        - "M 27 26 L 73 26"
+        - "M 19 74 L 81 74"
+
+  - item_id: kata.nu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヌ"
+      reading: "nu"
+      phonetic_hint: "Katakana 'nu', the same sound as ぬ."
+      example: "カヌー (kanuu — canoe)"
+      accepted: ["nu", "ヌ"]
+      strokes:
+        - "M 23 22 L 68 22 C 73 22 72 27 70 33 C 61 55 44 71 23 80"
+        - "M 36 42 C 50 50 68 66 78 77"
+
+  - item_id: kata.ne
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ネ"
+      reading: "ne"
+      phonetic_hint: "Katakana 'ne', the same sound as ね."
+      example: "ネクタイ (nekutai — necktie)"
+      accepted: ["ne", "ネ"]
+      strokes:
+        - "M 51 14 L 51 27"
+        - "M 23 27 L 72 27 C 77 27 77 31 73 35 C 62 46 40 58 18 65"
+        - "M 51 49 L 51 84"
+        - "M 55 50 C 66 54 76 59 86 66"
+
+  - item_id: kata.no
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ノ"
+      reading: "no"
+      phonetic_hint: "Katakana 'no', the same sound as の."
+      example: "ノート (nooto — notebook)"
+      accepted: ["no", "ノ"]
+      strokes:
+        - "M 74 19 C 68 48 50 70 22 78"
+
+  - item_id: kata.ha
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ハ"
+      reading: "ha"
+      phonetic_hint: "Katakana 'ha', the same sound as は."
+      example: "ハート (haato — heart)"
+      accepted: ["ha", "ハ"]
+      strokes:
+        - "M 39 20 C 37 45 30 62 18 76"
+        - "M 62 20 C 64 45 72 62 83 76"
+
+  - item_id: kata.hi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヒ"
+      reading: "hi"
+      phonetic_hint: "Katakana 'hi', the same sound as ひ."
+      example: "コーヒー (koohii — coffee)"
+      accepted: ["hi", "ヒ"]
+      strokes:
+        - "M 75 31 C 62 38 48 43 31 45"
+        - "M 29 16 L 29 62 C 29 74 33 76 52 76 C 62 76 70 75 77 74"
+
+  - item_id: kata.fu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "フ"
+      reading: "fu"
+      phonetic_hint: "Katakana 'fu', the same sound as ふ."
+      example: "ナイフ (naifu — knife)"
+      accepted: ["fu", "hu", "フ"]
+      strokes:
+        - "M 22 23 L 76 23 C 81 23 81 28 80 34 C 75 58 58 73 33 80"
+
+  - item_id: kata.he
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヘ"
+      reading: "he"
+      phonetic_hint: "Katakana 'he', the same sound as へ."
+      example: "ヘア (hea — hair)"
+      accepted: ["he", "ヘ"]
+      strokes:
+        - "M 17 56 C 26 46 32 36 38 28 C 40 25 43 25 46 28 C 60 45 74 60 86 73"
+
+  - item_id: kata.ho
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ホ"
+      reading: "ho"
+      phonetic_hint: "Katakana 'ho', the same sound as ほ."
+      example: "ホース (hoosu — hose)"
+      accepted: ["ho", "ホ"]
+      strokes:
+        - "M 20 29 L 82 29"
+        - "M 50 14 L 50 84"
+        - "M 31 43 C 28 58 24 67 18 76"
+        - "M 69 43 C 72 57 77 67 84 76"
+
+  - item_id: vocab.kohi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "コーヒー"
+      reading: "コーヒー"
+      meaning: "coffee"
+      accepted: ["coffee", "koohii", "コーヒー"]
+
+  - item_id: vocab.noto
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ノート"
+      reading: "ノート"
+      meaning: "notebook"
+      accepted: ["notebook", "nooto", "ノート"]
+
+  - item_id: vocab.naifu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ナイフ"
+      reading: "ナイフ"
+      meaning: "knife"
+      accepted: ["knife", "naifu", "ナイフ"]
+
+  - item_id: vocab.tenisu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "テニス"
+      reading: "テニス"
+      meaning: "tennis"
+      accepted: ["tennis", "tenisu", "テニス"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 24 · Katakana M and Y Rows ---
+  - item_id: kata.ma
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "マ"
+      reading: "ma"
+      phonetic_hint: "Katakana 'ma', the same sound as ま."
+      example: "トマト (tomato)"
+      accepted: ["ma", "マ"]
+      strokes:
+        - "M 22 24 L 75 24 C 80 24 80 28 77 34 C 71 44 62 53 50 61"
+        - "M 34 45 C 44 54 54 66 62 80"
+
+  - item_id: kata.mi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ミ"
+      reading: "mi"
+      phonetic_hint: "Katakana 'mi', the same sound as み."
+      example: "ミス (misu — mistake)"
+      accepted: ["mi", "ミ"]
+      strokes:
+        - "M 30 19 C 45 21 62 25 76 29"
+        - "M 29 42 C 44 44 60 48 74 52"
+        - "M 23 68 C 40 70 62 75 80 82"
+
+  - item_id: kata.mu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ム"
+      reading: "mu"
+      phonetic_hint: "Katakana 'mu', the same sound as む."
+      example: "ハム (hamu — ham)"
+      accepted: ["mu", "ム"]
+      strokes:
+        - "M 49 15 C 40 42 30 64 22 74 C 40 74 60 72 76 68"
+        - "M 62 39 C 72 54 80 68 85 80"
+
+  - item_id: kata.me
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "メ"
+      reading: "me"
+      phonetic_hint: "Katakana 'me', the same sound as め."
+      example: "メモ (memo)"
+      accepted: ["me", "メ"]
+      strokes:
+        - "M 73 15 C 66 47 45 69 22 79"
+        - "M 33 29 C 50 39 68 55 79 71"
+
+  - item_id: kata.mo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "モ"
+      reading: "mo"
+      phonetic_hint: "Katakana 'mo', the same sound as も."
+      example: "メモ (memo)"
+      accepted: ["mo", "モ"]
+      strokes:
+        - "M 24 22 L 78 22"
+        - "M 19 46 L 82 46"
+        - "M 46 22 L 46 64 C 46 75 50 77 62 77 C 70 77 76 76 81 75"
+
+  - item_id: kata.ya
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヤ"
+      reading: "ya"
+      phonetic_hint: "Katakana 'ya', the same sound as や."
+      example: "タイヤ (taiya — tire)"
+      accepted: ["ya", "ヤ"]
+      strokes:
+        - "M 18 38 L 78 28 C 86 28 84 34 82 38 C 78 47 72 53 65 57"
+        - "M 37 14 L 51 83"
+
+  - item_id: kata.yu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ユ"
+      reading: "yu"
+      phonetic_hint: "Katakana 'yu', the same sound as ゆ."
+      example: "ユーモア (yuumoa — humor)"
+      accepted: ["yu", "ユ"]
+      strokes:
+        - "M 26 25 L 63 25 C 68 25 67 28 66 34 L 61 74"
+        - "M 18 75 L 83 75"
+
+  - item_id: kata.yo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヨ"
+      reading: "yo"
+      phonetic_hint: "Katakana 'yo', the same sound as よ."
+      example: "ヨーヨー (yooyoo — yo-yo)"
+      accepted: ["yo", "ヨ"]
+      strokes:
+        - "M 24 21 L 76 21 L 76 76"
+        - "M 27 48 L 75 48"
+        - "M 23 76 L 76 76"
+
+  - item_id: vocab.tomato
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "トマト"
+      reading: "トマト"
+      meaning: "tomato"
+      accepted: ["tomato", "tomato", "トマト"]
+
+  - item_id: vocab.memo
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "メモ"
+      reading: "メモ"
+      meaning: "memo / note"
+      accepted: ["memo", "note", "memo", "メモ"]
+
+  - item_id: vocab.taiya
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "タイヤ"
+      reading: "タイヤ"
+      meaning: "tire / tyre"
+      accepted: ["tire", "tyre", "taiya", "タイヤ"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 25 · Katakana R, W and ン: ソ or ン? ---
+  - item_id: kata.ra
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ラ"
+      reading: "ra"
+      phonetic_hint: "Katakana 'ra', the same sound as ら."
+      example: "カメラ (kamera — camera)"
+      accepted: ["ra", "ラ"]
+      strokes:
+        - "M 29 20 L 71 20"
+        - "M 23 40 L 71 40 C 78 40 77 45 75 51 C 68 68 53 79 34 82"
+
+  - item_id: kata.ri
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "リ"
+      reading: "ri"
+      phonetic_hint: "Katakana 'ri', the same sound as り."
+      example: "アメリカ (amerika — America)"
+      accepted: ["ri", "リ"]
+      strokes:
+        - "M 31 17 L 31 58"
+        - "M 72 17 L 72 48 C 72 66 62 77 39 82"
+
+  - item_id: kata.ru
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ル"
+      reading: "ru"
+      phonetic_hint: "Katakana 'ru', the same sound as る."
+      example: "ホテル (hoteru — hotel)"
+      accepted: ["ru", "ル"]
+      strokes:
+        - "M 34 17 C 34 50 34 66 18 80"
+        - "M 55 16 L 55 72 C 55 79 60 79 66 76 C 74 72 82 62 86 52"
+
+  - item_id: kata.re
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "レ"
+      reading: "re"
+      phonetic_hint: "Katakana 're', the same sound as れ."
+      example: "レモン (remon — lemon)"
+      accepted: ["re", "レ"]
+      strokes:
+        - "M 31 16 L 31 71 C 31 79 36 80 46 78 C 62 74 78 62 86 48"
+
+  - item_id: kata.ro
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ロ"
+      reading: "ro"
+      phonetic_hint: "Katakana 'ro', the same sound as ろ."
+      example: "メロン (meron — melon)"
+      accepted: ["ro", "ロ"]
+      strokes:
+        - "M 24 23 L 24 77"
+        - "M 24 23 L 76 23 L 76 75"
+        - "M 24 75 L 76 75"
+
+  - item_id: kata.wa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ワ"
+      reading: "wa"
+      phonetic_hint: "Katakana 'wa', the same sound as わ."
+      example: "ワイン (wain — wine)"
+      accepted: ["wa", "ワ"]
+      strokes:
+        - "M 23 22 L 23 46"
+        - "M 23 22 L 76 22 C 81 22 81 27 80 34 C 77 60 63 75 40 82"
+
+  - item_id: kata.wo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヲ"
+      reading: "wo"
+      phonetic_hint: "Katakana 'wo', the same sound as を."
+      example: "ヲ (o — the katakana form of を, rarely used)"
+      accepted: ["wo", "o", "ヲ"]
+      strokes:
+        - "M 23 22 L 74 22"
+        - "M 24 44 L 73 44"
+        - "M 75 22 C 75 55 62 74 33 82"
+
+  - item_id: kata.n
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ン"
+      reading: "n"
+      phonetic_hint: "Katakana 'n': flat dash, long stroke sweeps UP from bottom-left."
+      example: "レモン (remon — lemon)"
+      accepted: ["n", "nn", "ン"]
+      confusables: [kata.so]
+      strokes:
+        - "M 22 26 L 40 38"
+        - "M 22 82 Q 56 64 84 32"
+
+  - item_id: vocab.kamera
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "カメラ"
+      reading: "カメラ"
+      meaning: "camera"
+      accepted: ["camera", "kamera", "カメラ"]
+
+  - item_id: vocab.hoteru
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ホテル"
+      reading: "ホテル"
+      meaning: "hotel"
+      accepted: ["hotel", "hoteru", "ホテル"]
+
+  - item_id: vocab.remon
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "レモン"
+      reading: "レモン"
+      meaning: "lemon"
+      accepted: ["lemon", "remon", "レモン"]
+
+  - item_id: vocab.wain
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ワイン"
+      reading: "ワイン"
+      meaning: "wine"
+      accepted: ["wine", "wain", "ワイン"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 26 · Voiced Katakana ---
+  - item_id: kata.ga
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ガ"
+      reading: "ga"
+      phonetic_hint: "カ with two short dots: the sound 'ga'."
+      example: "ガム (gamu — gum)"
+      accepted: ["ga", "ガ"]
+      strokes:
+        - "M 17.9 38.1 L 69 38.1 C 73.4 38.1 71.6 46 70.7 59.2 C 69 75.9 66.3 79.4 59.3 79.4 C 54.9 79.4 51.4 78.6 48.7 77.7"
+        - "M 43.4 24 C 43.4 50.4 39.9 68 19.7 80.3"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.gi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ギ"
+      reading: "gi"
+      phonetic_hint: "キ with two short dots: the sound 'gi'."
+      example: "ギター (gitaa — guitar)"
+      accepted: ["gi", "ギ"]
+      strokes:
+        - "M 21.4 41.6 L 67.2 34.6"
+        - "M 20.6 63.6 L 71.6 55.7"
+        - "M 40.8 24 L 54 83.8"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.gu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "グ"
+      reading: "gu"
+      phonetic_hint: "ク with two short dots: the sound 'gu'."
+      example: "グラス (gurasu — drinking glass)"
+      accepted: ["gu", "グ"]
+      strokes:
+        - "M 40.8 24 C 36.4 35.4 29.4 46 18.8 53"
+        - "M 39 35.4 L 66.3 35.4 C 71.6 35.4 70.7 40.7 69 46 C 63.7 63.6 51.4 76.8 28.5 83"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.ge
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ゲ"
+      reading: "ge"
+      phonetic_hint: "ケ with two short dots: the sound 'ge'."
+      example: "ゲーム (geemu — game)"
+      accepted: ["ge", "ゲ"]
+      strokes:
+        - "M 33.8 22.2 C 29.4 35.4 24.1 44.2 15.3 53"
+        - "M 31.1 38.1 L 75.1 38.1"
+        - "M 55.8 38.1 C 55.8 59.2 47 73.3 27.6 81.2"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.go
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ゴ"
+      reading: "go"
+      phonetic_hint: "コ with two short dots: the sound 'go'."
+      example: "ゴルフ (gorufu — golf)"
+      accepted: ["go", "ゴ"]
+      strokes:
+        - "M 21.4 31.9 L 68.1 31.9 L 68.1 75.9"
+        - "M 20.6 75.9 L 68.1 75.9"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.za
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ザ"
+      reading: "za"
+      phonetic_hint: "サ with two short dots: the sound 'za'."
+      example: "デザート (dezaato — dessert)"
+      accepted: ["za", "ザ"]
+      strokes:
+        - "M 17.9 39.8 L 74.2 39.8"
+        - "M 30.2 24.9 L 30.2 61"
+        - "M 60.2 24.9 L 60.2 51.3 C 60.2 68.9 52.2 78.6 35.5 83"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.ji
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ジ"
+      reading: "ji"
+      phonetic_hint: "シ with two short dots: the sound 'ji'."
+      example: "ラジオ (rajio — radio)"
+      accepted: ["ji", "zi", "ジ"]
+      strokes:
+        - "M 24.1 30.2 L 38.2 37.2"
+        - "M 17 49.5 L 31.1 56.6"
+        - "M 24.1 84.7 Q 52.2 70.6 73.4 40.7"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.zu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ズ"
+      reading: "zu"
+      phonetic_hint: "ス with two short dots: the sound 'zu'."
+      example: "チーズ (chiizu — cheese)"
+      accepted: ["zu", "ズ"]
+      strokes:
+        - "M 21.4 31 L 59.3 31 C 64.6 31 63.7 35.4 61.9 40.7 C 54 59.2 38.2 72.4 17 80.3"
+        - "M 47 60.1 C 55.8 66.2 64.6 74.2 71.6 82.1"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.ze
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ゼ"
+      reading: "ze"
+      phonetic_hint: "セ with two short dots: the sound 'ze'."
+      example: "ゼロ (zero)"
+      accepted: ["ze", "ゼ"]
+      strokes:
+        - "M 17 46 L 73.4 37.2 C 78.6 37.2 76.9 41.6 75.1 44.2 C 70.7 52.2 65.4 56.6 60.2 60.1"
+        - "M 31.1 24 L 31.1 65.4 C 31.1 77.7 34.6 79.4 50.5 79.4 C 58.4 79.4 64.6 78.6 69.8 77.7"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.zo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ゾ"
+      reading: "zo"
+      phonetic_hint: "ソ with two short dots: the sound 'zo'."
+      example: "リゾート (rizooto — resort)"
+      accepted: ["zo", "ゾ"]
+      strokes:
+        - "M 22.3 30.2 L 34.6 47.8"
+        - "M 71.6 31.9 Q 57.5 65.4 29.4 86.5"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.da
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ダ"
+      reading: "da"
+      phonetic_hint: "タ with two short dots: the sound 'da'."
+      example: "サラダ (sarada — salad)"
+      accepted: ["da", "ダ"]
+      strokes:
+        - "M 40.8 24 C 36.4 35.4 29.4 46 18.8 53"
+        - "M 39 33.7 L 66.3 33.7 C 71.6 33.7 70.7 39 69 44.2 C 63.7 63.6 51.4 76.8 28.5 83"
+        - "M 36.4 49.5 C 43.4 53 50.5 58.3 55.8 63.6"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.di
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヂ"
+      reading: "ji"
+      phonetic_hint: "チ with two short dots: the sound 'ji'."
+      example: "ヂ (ji — rare; ジ is normally used)"
+      accepted: ["ji", "di", "ヂ"]
+      strokes:
+        - "M 66.3 25.8 C 54 30.2 36.4 33.7 20.6 33.7"
+        - "M 17 51.3 L 74.2 51.3"
+        - "M 46.1 32.8 L 46.1 51.3 C 46.1 68.9 38.2 78.6 25 83.8"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.du
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ヅ"
+      reading: "zu"
+      phonetic_hint: "ツ with two short dots: the sound 'zu'."
+      example: "ヅ (zu — rare; ズ is normally used)"
+      accepted: ["zu", "du", "ヅ"]
+      strokes:
+        - "M 20.6 31.9 L 27.6 47.8"
+        - "M 41.7 26.6 L 47 44.2"
+        - "M 73.4 35.4 Q 61 65.4 31.1 86.5"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.de
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "デ"
+      reading: "de"
+      phonetic_hint: "テ with two short dots: the sound 'de'."
+      example: "デザート (dezaato — dessert)"
+      accepted: ["de", "デ"]
+      strokes:
+        - "M 25.8 28.4 L 65.4 28.4"
+        - "M 19.7 48.6 L 73.4 48.6"
+        - "M 48.7 48.6 C 48.7 66.2 40.8 77.7 25.8 83"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.do
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ド"
+      reading: "do"
+      phonetic_hint: "ト with two short dots: the sound 'do'."
+      example: "ドア (doa — door)"
+      accepted: ["do", "ド"]
+      strokes:
+        - "M 30.2 24 L 30.2 83.8"
+        - "M 32 47.8 C 45.2 51.3 59.3 56.6 71.6 62.7"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: vocab.doa
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ドア"
+      reading: "ドア"
+      meaning: "door"
+      accepted: ["door", "doa", "ドア"]
+
+  - item_id: vocab.gemu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ゲーム"
+      reading: "ゲーム"
+      meaning: "game"
+      accepted: ["game", "geemu", "ゲーム"]
+
+  - item_id: vocab.rajio
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ラジオ"
+      reading: "ラジオ"
+      meaning: "radio"
+      accepted: ["radio", "rajio", "ラジオ"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 27 · Katakana B and P Sounds ---
+  - item_id: kata.ba
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "バ"
+      reading: "ba"
+      phonetic_hint: "ハ with two short dots: the sound 'ba'."
+      example: "バス (basu — bus)"
+      accepted: ["ba", "バ"]
+      strokes:
+        - "M 35.5 28.4 C 33.8 50.4 27.6 65.4 17 77.7"
+        - "M 55.8 28.4 C 57.5 50.4 64.6 65.4 74.2 77.7"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.bi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ビ"
+      reading: "bi"
+      phonetic_hint: "ヒ with two short dots: the sound 'bi'."
+      example: "テレビ (terebi — television)"
+      accepted: ["bi", "ビ"]
+      strokes:
+        - "M 67.2 38.1 C 55.8 44.2 43.4 48.6 28.5 50.4"
+        - "M 26.7 24.9 L 26.7 65.4 C 26.7 75.9 30.2 77.7 47 77.7 C 55.8 77.7 62.8 76.8 69 75.9"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.bu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ブ"
+      reading: "bu"
+      phonetic_hint: "フ with two short dots: the sound 'bu'."
+      example: "ブラシ (burashi — brush)"
+      accepted: ["bu", "ブ"]
+      strokes:
+        - "M 20.6 31 L 68.1 31 C 72.5 31 72.5 35.4 71.6 40.7 C 67.2 61.8 52.2 75 30.2 81.2"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.be
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ベ"
+      reading: "be"
+      phonetic_hint: "ヘ with two short dots: the sound 'be'."
+      example: "ベル (beru — bell)"
+      accepted: ["be", "ベ"]
+      strokes:
+        - "M 16.2 60.1 C 24.1 51.3 29.4 42.5 34.6 35.4 C 36.4 32.8 39 32.8 41.7 35.4 C 54 50.4 66.3 63.6 76.9 75"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.bo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ボ"
+      reading: "bo"
+      phonetic_hint: "ホ with two short dots: the sound 'bo'."
+      example: "ボール (booru — ball)"
+      accepted: ["bo", "ボ"]
+      strokes:
+        - "M 18.8 36.3 L 73.4 36.3"
+        - "M 45.2 23.1 L 45.2 84.7"
+        - "M 28.5 48.6 C 25.8 61.8 22.3 69.8 17 77.7"
+        - "M 61.9 48.6 C 64.6 61 69 69.8 75.1 77.7"
+        - "M 76 15 L 83 25"
+        - "M 86 11 L 93 21"
+
+  - item_id: kata.pa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "パ"
+      reading: "pa"
+      phonetic_hint: "ハ with a small circle: the sound 'pa'."
+      example: "パン (pan — bread)"
+      accepted: ["pa", "パ"]
+      strokes:
+        - "M 35.5 28.4 C 33.8 50.4 27.6 65.4 17 77.7"
+        - "M 55.8 28.4 C 57.5 50.4 64.6 65.4 74.2 77.7"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: kata.pi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ピ"
+      reading: "pi"
+      phonetic_hint: "ヒ with a small circle: the sound 'pi'."
+      example: "ピアノ (piano)"
+      accepted: ["pi", "ピ"]
+      strokes:
+        - "M 67.2 38.1 C 55.8 44.2 43.4 48.6 28.5 50.4"
+        - "M 26.7 24.9 L 26.7 65.4 C 26.7 75.9 30.2 77.7 47 77.7 C 55.8 77.7 62.8 76.8 69 75.9"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: kata.pu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "プ"
+      reading: "pu"
+      phonetic_hint: "フ with a small circle: the sound 'pu'."
+      example: "プール (puuru — pool)"
+      accepted: ["pu", "プ"]
+      strokes:
+        - "M 20.6 31 L 68.1 31 C 72.5 31 72.5 35.4 71.6 40.7 C 67.2 61.8 52.2 75 30.2 81.2"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: kata.pe
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ペ"
+      reading: "pe"
+      phonetic_hint: "ヘ with a small circle: the sound 'pe'."
+      example: "ペン (pen)"
+      accepted: ["pe", "ペ"]
+      strokes:
+        - "M 16.2 60.1 C 24.1 51.3 29.4 42.5 34.6 35.4 C 36.4 32.8 39 32.8 41.7 35.4 C 54 50.4 66.3 63.6 76.9 75"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: kata.po
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ポ"
+      reading: "po"
+      phonetic_hint: "ホ with a small circle: the sound 'po'."
+      example: "ポスト (posuto — mailbox)"
+      accepted: ["po", "ポ"]
+      strokes:
+        - "M 18.8 36.3 L 73.4 36.3"
+        - "M 45.2 23.1 L 45.2 84.7"
+        - "M 28.5 48.6 C 25.8 61.8 22.3 69.8 17 77.7"
+        - "M 61.9 48.6 C 64.6 61 69 69.8 75.1 77.7"
+        - "M 85 11 C 78 11 78 23 85 23 C 92 23 92 11 85 11"
+
+  - item_id: vocab.pan
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "パン"
+      reading: "パン"
+      meaning: "bread"
+      accepted: ["bread", "pan", "パン"]
+
+  - item_id: vocab.pen
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ペン"
+      reading: "ペン"
+      meaning: "pen"
+      accepted: ["pen", "pen", "ペン"]
+
+  - item_id: vocab.basu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "バス"
+      reading: "バス"
+      meaning: "bus"
+      accepted: ["bus", "basu", "バス"]
+
+  - item_id: vocab.terebi
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "テレビ"
+      reading: "テレビ"
+      meaning: "television / TV"
+      accepted: ["television", "TV", "terebi", "テレビ"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 28 · Small Katakana ---
+  - item_id: kata.small_tsu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ッ"
+      reading: "small tsu"
+      phonetic_hint: "Doubles the next consonant, like っ."
+      example: "ベッド (beddo — bed)"
+      accepted: ["small tsu", "xtsu", "ッ"]
+      strokes:
+        - "M 28.7 40.2 L 34.8 53.9"
+        - "M 47 35.7 L 51.5 50.9"
+        - "M 74.3 43.3 Q 63.7 69.1 37.8 87.4"
+
+  - item_id: kata.small_ya
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ャ"
+      reading: "small ya"
+      phonetic_hint: "Blends into the kana before it, like ゃ."
+      example: "シャツ (shatsu — shirt)"
+      accepted: ["small ya", "xya", "ya", "ャ"]
+      strokes:
+        - "M 25.7 50.9 L 71.3 43.3 C 77.4 43.3 75.8 47.8 74.3 50.9 C 71.3 57.7 66.7 62.3 61.4 65.3"
+        - "M 40.1 32.6 L 50.8 85.1"
+
+  - item_id: kata.small_yu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ュ"
+      reading: "small yu"
+      phonetic_hint: "Blends into the kana before it, like ゅ."
+      example: "ジュース (juusu — juice)"
+      accepted: ["small yu", "xyu", "yu", "ュ"]
+      strokes:
+        - "M 31.8 41 L 59.9 41 C 63.7 41 62.9 43.3 62.2 47.8 L 58.4 78.2"
+        - "M 25.7 79 L 75.1 79"
+
+  - item_id: kata.small_yo
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/katakana
+    payload:
+      glyph: "ョ"
+      reading: "small yo"
+      phonetic_hint: "Blends into the kana before it, like ょ."
+      example: "チョコ (choko — chocolate)"
+      accepted: ["small yo", "xyo", "yo", "ョ"]
+      strokes:
+        - "M 30.2 38 L 69.8 38 L 69.8 79.8"
+        - "M 32.5 58.5 L 69 58.5"
+        - "M 29.5 79.8 L 69.8 79.8"
+
+  - item_id: vocab.shatsu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "シャツ"
+      reading: "シャツ"
+      meaning: "shirt"
+      accepted: ["shirt", "shatsu", "シャツ"]
+
+  - item_id: vocab.jusu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ジュース"
+      reading: "ジュース"
+      meaning: "juice"
+      accepted: ["juice", "juusu", "ジュース"]
+
+  - item_id: vocab.beddo
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "ベッド"
+      reading: "ベッド"
+      meaning: "bed"
+      accepted: ["bed", "beddo", "ベッド"]
+
+  - item_id: vocab.choko
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "チョコ"
+      reading: "チョコ"
+      meaning: "chocolate"
+      accepted: ["chocolate", "choko", "チョコ"]
+
+  # --- Stage 3 · Katakana Mastery / Unit 29 · A Café Story ---
+  - item_id: passage.katakana_cafe
+    kind: passage
+    level: n5
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "コーヒーと パン"
+      translation: "I drink coffee. I eat bread."
+      tokens:
+        - {surface: "わたし", reading: "わたし", gloss: "I", item_id: vocab.watashi}
+        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
+        - {surface: "コーヒー", reading: "コーヒー", gloss: "coffee", item_id: vocab.kohi}
+        - {surface: "を", reading: "を", gloss: "object marker", item_id: cloze.object_wo}
+        - {surface: "のみます", reading: "のみます", gloss: "drink", item_id: morph.nomu_kana}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "パン", reading: "パン", gloss: "bread", item_id: vocab.pan}
+        - {surface: "を", reading: "を", gloss: "object marker", item_id: cloze.object_wo}
+        - {surface: "たべます", reading: "たべます", gloss: "eat", item_id: morph.taberu_kana}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "What does the speaker drink?", accepted: ["coffee", "koohii", "コーヒー"]}
+        - {prompt: "What does the speaker eat?", accepted: ["bread", "pan", "パン"]}
+
+  # --- Stage 4 · First Kanji and Graded Stories / Unit 30 · Kanji: Days and Nature ---
+  - item_id: kanji.nichi
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "日"
+      reading: "nichi"
+      accepted: ["nichi", "hi", "ka", "day", "sun", "日"]
+      strokes:
+        - "M 28 20 L 28 84"
+        - "M 28 20 L 72 20 L 72 84"
+        - "M 28 52 L 72 52"
+        - "M 28 84 L 72 84"
+      phonetic_hint: "Read ニチ in compounds and ひ on its own."
+      example: "日 (ひ — day, sun)"
+
+  - item_id: kanji.getsu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "月"
+      reading: "getsu"
+      accepted: ["getsu", "tsuki", "moon", "month", "月"]
+      strokes:
+        - "M 32 18 L 32 58 Q 32 76 18 88"
+        - "M 32 18 L 72 18 L 72 82 Q 72 88 60 82"
+        - "M 32 42 L 72 42"
+        - "M 32 62 L 72 62"
+      phonetic_hint: "Read ゲツ or ガツ in compounds and つき on its own."
+      example: "月 (つき — moon)"
+
+  - item_id: kanji.sui
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "水"
+      reading: "sui"
+      phonetic_hint: "Read スイ in compounds and みず on its own."
+      example: "水 (みず — water)"
+      accepted: ["sui", "mizu", "water", "水"]
+      strokes:
+        - "M 50 11 L 50 78 C 50 84 46 85 35 83"
+        - "M 15 33 L 38 33 C 42 33 40 40 38 44 C 33 56 25 66 13 74"
+        - "M 80 25 C 74 33 68 39 60 45"
+        - "M 51 34 C 58 54 70 66 85 75"
+
+  - item_id: kanji.moku
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "木"
+      reading: "moku"
+      accepted: ["moku", "ki", "tree", "wood", "木"]
+      strokes:
+        - "M 18 36 L 82 36"
+        - "M 50 14 L 50 88"
+        - "M 50 36 Q 34 62 18 78"
+        - "M 50 36 Q 66 62 82 78"
+      phonetic_hint: "Read モク or ボク in compounds and き on its own."
+      example: "木 (き — tree)"
+
+  - item_id: kanji.yama
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "山"
+      reading: "yama"
+      accepted: ["yama", "san", "mountain", "山"]
+      strokes:
+        - "M 50 16 L 50 80"
+        - "M 22 44 L 22 82 L 78 78"
+        - "M 78 40 L 78 86"
+      phonetic_hint: "Read サン in compounds and やま on its own."
+      example: "山 (やま — mountain)"
+
+  - item_id: kanji.kawa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "川"
+      reading: "kawa"
+      accepted: ["kawa", "sen", "river", "川"]
+      strokes:
+        - "M 26 20 L 26 56 Q 26 76 16 86"
+        - "M 50 20 L 50 76"
+        - "M 76 16 L 76 88"
+      phonetic_hint: "Read セン in compounds and かわ on its own."
+      example: "川 (かわ — river)"
+
+  - item_id: kanji.hito
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "人"
+      reading: "hito"
+      accepted: ["hito", "jin", "nin", "person", "人"]
+      strokes:
+        - "M 52 16 Q 42 54 18 84"
+        - "M 46 42 Q 62 66 84 84"
+      phonetic_hint: "Read ジン or ニン in compounds and ひと on its own."
+      example: "人 (ひと — person)"
+
+  - item_id: kanji.hon
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "本"
+      reading: "hon"
+      accepted: ["hon", "moto", "book", "origin", "本"]
+      strokes:
+        - "M 18 32 L 82 32"
+        - "M 50 12 L 50 88"
+        - "M 50 32 Q 34 58 16 74"
+        - "M 50 32 Q 66 58 84 74"
+        - "M 30 68 L 70 68"
+      phonetic_hint: "Read ホン for 'book' and もと for 'origin'."
+      example: "本 (ほん — book)"
+
+  - item_id: vocab.mizu
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "水"
+      reading: "みず"
+      meaning: "water"
+      accepted: ["water", "mizu", "みず", "水"]
+
+  - item_id: vocab.hon
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "本"
+      reading: "ほん"
+      meaning: "book"
+      accepted: ["book", "hon", "ほん", "本"]
+
+  # --- Stage 4 · First Kanji and Graded Stories / Unit 31 · Kanji: School ---
+  - item_id: kanji.gaku
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "学"
+      reading: "gaku"
+      phonetic_hint: "Read ガク or ガッ: study."
+      example: "学校 (がっこう — school)"
+      accepted: ["gaku", "manabu", "study", "learn", "学"]
+      strokes:
+        - "M 25 12 C 29 17 32 21 34 26"
+        - "M 45 11 C 48 16 50 20 52 26"
+        - "M 75 11 C 72 17 68 22 64 26"
+        - "M 15 26 L 15 40"
+        - "M 15 26 L 82 26 C 85 26 85 28 85 31 L 85 40"
+        - "M 31 39 L 69 39 C 70 41 62 46 51 52"
+        - "M 51 52 L 51 78 C 51 84 46 85 34 82"
+        - "M 14 60 L 86 60"
+
+  - item_id: kanji.kou
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "校"
+      reading: "kou"
+      phonetic_hint: "Read コウ: school."
+      example: "学校 (がっこう — school)"
+      accepted: ["kou", "school", "校"]
+      strokes:
+        - "M 13 29 L 41 29"
+        - "M 27 11 L 27 84"
+        - "M 26 30 C 23 44 18 53 13 61"
+        - "M 28 33 C 32 41 36 45 40 48"
+        - "M 64 11 L 64 23"
+        - "M 44 23 L 85 23"
+        - "M 54 32 C 51 39 47 44 41 49"
+        - "M 69 31 C 74 38 79 44 85 48"
+        - "M 74 49 C 68 66 56 78 39 85"
+        - "M 53 49 C 58 64 70 78 85 84"
+
+  - item_id: kanji.sen
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "先"
+      reading: "sen"
+      phonetic_hint: "Read セン in compounds and さき on its own."
+      example: "先 (さき — ahead)"
+      accepted: ["sen", "saki", "ahead", "before", "先"]
+      strokes:
+        - "M 32 13 C 29 24 25 31 19 37"
+        - "M 28 26 L 79 26"
+        - "M 50 11 L 50 47"
+        - "M 15 47 L 85 47"
+        - "M 39 48 C 39 66 32 77 16 85"
+        - "M 59 48 L 59 78 C 59 83 62 84 70 84 C 84 84 85 81 86 69"
+
+  - item_id: kanji.sei
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "生"
+      reading: "sei"
+      phonetic_hint: "Read セイ: life, student."
+      example: "先生 (せんせい — teacher)"
+      accepted: ["sei", "life", "birth", "生"]
+      strokes:
+        - "M 32 15 C 29 27 24 37 17 46"
+        - "M 28 30 L 79 30"
+        - "M 51 11 L 51 83"
+        - "M 28 56 L 76 56"
+        - "M 14 83 L 85 83"
+
+  - item_id: vocab.gakkou
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "学校"
+      reading: "がっこう"
+      meaning: "school"
+      accepted: ["school", "gakkou", "がっこう", "学校"]
+
+  - item_id: vocab.sensei
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "先生"
+      reading: "せんせい"
+      meaning: "teacher"
+      accepted: ["teacher", "sensei", "せんせい", "先生"]
+
+  # --- Stage 4 · First Kanji and Graded Stories / Unit 32 · Kanji: A School Morning ---
+  - item_id: kanji.asa
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "朝"
+      reading: "asa"
+      phonetic_hint: "Read あさ on its own: morning."
+      example: "朝 (あさ — morning)"
+      accepted: ["asa", "morning", "朝"]
+      strokes:
+        - "M 14 20 L 45 20"
+        - "M 30 10 L 30 32"
+        - "M 18 32 L 18 56"
+        - "M 18 32 L 43 32 L 43 56"
+        - "M 18 44 L 43 44"
+        - "M 18 56 L 43 56"
+        - "M 13 70 L 44 70"
+        - "M 30 56 L 30 86"
+        - "M 57 16 L 57 48 C 57 66 54 76 47 85"
+        - "M 57 16 L 79 16 C 82 16 82 18 82 21 L 82 80 C 82 85 78 86 68 83"
+        - "M 58 34 L 82 34"
+        - "M 57 54 L 82 54"
+
+  - item_id: kanji.shoku
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "食"
+      reading: "shoku"
+      phonetic_hint: "Read ショク in compounds and た in 食べる."
+      example: "食べる (たべる — to eat)"
+      accepted: ["shoku", "eat", "meal", "食"]
+      strokes:
+        - "M 50 11 C 42 21 30 28 14 32"
+        - "M 50 11 C 58 21 70 28 85 32"
+        - "M 50 23 L 50 32"
+        - "M 31 33 L 73 33 L 73 58"
+        - "M 31 46 L 73 46"
+        - "M 31 59 L 73 59"
+        - "M 31 33 L 31 82 C 38 81 44 79 50 77"
+        - "M 83 60 C 78 66 71 70 64 73"
+        - "M 49 59 C 58 72 70 80 86 84"
+
+  - item_id: kanji.in
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "飲"
+      reading: "in"
+      phonetic_hint: "Read イン in compounds and の in 飲む."
+      example: "飲む (のむ — to drink)"
+      accepted: ["in", "drink", "飲"]
+      strokes:
+        - "M 31 12 C 27 20 20 26 13 31"
+        - "M 31 13 C 35 19 40 24 46 28"
+        - "M 31 25 L 31 32"
+        - "M 19 34 L 43 34 L 43 59"
+        - "M 19 46 L 43 46"
+        - "M 19 59 L 43 59"
+        - "M 19 34 L 19 81 C 25 80 30 78 35 77"
+        - "M 35 66 C 39 71 42 76 43 81"
+        - "M 61 11 C 58 24 54 33 48 41"
+        - "M 60 23 L 81 23 C 86 23 84 28 82 33 C 79 40 77 43 75 46"
+        - "M 65 36 C 65 58 58 74 45 85"
+        - "M 65 52 C 68 68 76 78 86 85"
+
+  - item_id: kanji.iku
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "行"
+      reading: "iku"
+      phonetic_hint: "Read コウ in compounds and い in 行く."
+      example: "行く (いく — to go)"
+      accepted: ["iku", "kou", "go", "行"]
+      strokes:
+        - "M 34 12 C 29 21 22 28 14 33"
+        - "M 35 32 C 30 41 23 48 14 55"
+        - "M 27 46 L 27 87"
+        - "M 47 20 L 84 20"
+        - "M 44 40 L 87 40"
+        - "M 72 40 L 72 80 C 72 85 66 86 55 83"
+
+  - item_id: vocab.asagohan
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "朝ごはん"
+      reading: "あさごはん"
+      meaning: "breakfast"
+      accepted: ["breakfast", "asagohan", "あさごはん", "朝ごはん"]
+
+  - item_id: morph.taberu
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "食べる"
+      reading: "たべる"
+      meaning: "to eat"
+      paradigm: "ja.verb.ichidan"
+      forms: [polite, negative, past, te_form, potential, causative]
+
+  - item_id: morph.nomu
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "飲む"
+      reading: "のむ"
+      meaning: "to drink"
+      paradigm: "ja.verb.godan"
+      forms: [polite, negative, past, te_form]
+
+  - item_id: morph.iku
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "行く"
+      reading: "いく"
+      meaning: "to go"
+      paradigm: "ja.verb.godan"
+      forms: [polite, negative, past, te_form]
+
   - item_id: audio.gakkou_ikimasu
     kind: audio
     level: n5
@@ -866,7 +4553,403 @@ items:
       attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.4, 0.7, 0.7, 0.4]
 
-  # --- Stage 2 (N4) Everyday Actions & Commute ---
+  # --- Stage 4 · First Kanji and Graded Stories / Unit 33 · First Kanji Story ---
+  - item_id: passage.asagohan
+    kind: passage
+    level: n5
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "朝ごはん"
+      translation: "In the morning I eat breakfast and drink water. Then I go to school."
+      tokens:
+        - {surface: "朝ごはん", reading: "あさごはん", gloss: "breakfast", item_id: vocab.asagohan}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "食べます", reading: "たべます", gloss: "eat", item_id: morph.taberu}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "水", reading: "みず", gloss: "water", item_id: vocab.mizu}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "飲みます", reading: "のみます", gloss: "drink", item_id: morph.nomu}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "学校", reading: "がっこう", gloss: "school", item_id: vocab.gakkou}
+        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
+        - {surface: "行きます", reading: "いきます", gloss: "go", item_id: morph.iku}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "What does the speaker drink?", accepted: ["water", "mizu", "みず", "水"]}
+        - {prompt: "Where does the speaker go afterwards?", accepted: ["school", "gakkou", "がっこう", "学校"]}
+
+  # --- Stage 4 · First Kanji and Graded Stories / Unit 34 · Kanji: At the Library ---
+  - item_id: kanji.zu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "図"
+      reading: "zu"
+      phonetic_hint: "Read ズ or ト: diagram, plan."
+      example: "図 (ず — diagram)"
+      accepted: ["zu", "to", "map", "diagram", "図"]
+      strokes:
+        - "M 17 17 L 17 86"
+        - "M 17 17 L 85 17 L 85 86"
+        - "M 33 29 C 36 34 38 39 40 43"
+        - "M 48 26 C 51 31 53 35 54 40"
+        - "M 71 28 C 64 46 50 63 32 73"
+        - "M 33 48 C 50 55 66 64 78 74"
+        - "M 17 83 L 85 83"
+
+  - item_id: kanji.sho
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "書"
+      reading: "sho"
+      phonetic_hint: "Read ショ in compounds and か in 書く."
+      example: "書く (かく — to write)"
+      accepted: ["sho", "kaku", "write", "書"]
+      strokes:
+        - "M 27 18 L 68 18 L 68 37"
+        - "M 14 26 L 86 26"
+        - "M 27 36 L 68 36"
+        - "M 26 46 L 73 46"
+        - "M 14 56 L 86 56"
+        - "M 50 10 L 50 56"
+        - "M 28 66 L 28 87"
+        - "M 28 66 L 72 66 L 72 87"
+        - "M 28 75 L 72 75"
+        - "M 28 84 L 72 84"
+
+  - item_id: kanji.kan
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "館"
+      reading: "kan"
+      phonetic_hint: "Read カン: hall, building."
+      example: "図書館 (としょかん — library)"
+      accepted: ["kan", "building", "hall", "館"]
+      strokes:
+        - "M 30 11 C 26 18 20 25 13 29"
+        - "M 30 11 C 34 17 38 21 43 25"
+        - "M 31 23 L 31 32"
+        - "M 19 34 L 42 34 L 42 59"
+        - "M 19 46 L 42 46"
+        - "M 19 59 L 42 59"
+        - "M 19 34 L 19 81 C 25 80 30 78 34 77"
+        - "M 33 66 C 37 72 40 77 43 83"
+        - "M 68 11 L 68 20"
+        - "M 51 20 L 51 32"
+        - "M 51 20 L 85 20 L 85 32"
+        - "M 56 33 L 56 86"
+        - "M 56 33 L 80 33 L 80 50"
+        - "M 56 50 L 80 50"
+        - "M 56 67 L 83 67 L 83 84"
+        - "M 56 84 L 83 84"
+
+  - item_id: kanji.yomu
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "読"
+      reading: "doku"
+      phonetic_hint: "Read ドク in compounds and よ in 読む."
+      example: "読む (よむ — to read)"
+      accepted: ["doku", "yomu", "read", "読"]
+      strokes:
+        - "M 15 15 L 33 15"
+        - "M 13 27 L 35 27"
+        - "M 15 39 L 33 39"
+        - "M 15 51 L 33 51"
+        - "M 16 63 L 16 86"
+        - "M 16 63 L 33 63 L 33 86"
+        - "M 16 83 L 33 83"
+        - "M 44 21 L 86 21"
+        - "M 65 11 L 65 33"
+        - "M 46 33 L 83 33"
+        - "M 46 47 L 46 58"
+        - "M 46 47 L 85 47 L 85 58"
+        - "M 58 55 C 58 71 53 81 42 87"
+        - "M 72 55 L 72 80 C 72 85 74 86 80 86 C 88 86 89 83 90 74"
+
+  - item_id: kanji.taka
+    kind: script
+    level: n5
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "高"
+      reading: "kou"
+      phonetic_hint: "Read コウ in compounds and たか in 高い."
+      example: "高い (たかい — high, expensive)"
+      accepted: ["kou", "takai", "high", "expensive", "高"]
+      strokes:
+        - "M 50 11 L 50 19"
+        - "M 14 19 L 85 19"
+        - "M 29 29 L 29 43"
+        - "M 29 29 L 72 29 L 72 43"
+        - "M 29 43 L 72 43"
+        - "M 17 54 L 17 88"
+        - "M 17 54 L 80 54 C 83 54 82 56 82 58 L 82 81 C 82 86 78 87 69 84"
+        - "M 35 63 L 35 78"
+        - "M 35 63 L 66 63 L 66 78"
+        - "M 35 78 L 66 78"
+
+  - item_id: vocab.toshokan
+    kind: vocab
+    level: n5
+    soul_tree_node: mental/languages/japanese/vocabulary
+    payload:
+      written: "図書館"
+      reading: "としょかん"
+      meaning: "library"
+      accepted: ["library", "toshokan", "としょかん", "図書館"]
+
+  - item_id: morph.kaku
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "書く"
+      reading: "かく"
+      meaning: "to write"
+      paradigm: "ja.verb.godan"
+      forms: [polite, negative, past, te_form]
+
+  - item_id: morph.takai
+    kind: morphology
+    level: n5
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "高い"
+      reading: "たかい"
+      meaning: "high / expensive"
+      paradigm: "ja.adj.i"
+      forms: [negative, past, past_negative, adverbial]
+
+  - item_id: passage.toshokan_benkyou
+    kind: passage
+    level: n5
+    soul_tree_node: mental/languages/japanese/reading
+    payload:
+      title: "図書館で べんきょう"
+      translation: "I go to the library. At the library I read a book. My teacher is kind."
+      tokens:
+        - {surface: "わたし", reading: "わたし", gloss: "I"}
+        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
+        - {surface: "図書館", reading: "としょかん", gloss: "library", item_id: vocab.toshokan}
+        - {surface: "に", reading: "に", gloss: "to (destination)", item_id: cloze.destination_ni}
+        - {surface: "行きます", reading: "いきます", gloss: "go", item_id: morph.iku}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "図書館", reading: "としょかん", gloss: "library", item_id: vocab.toshokan}
+        - {surface: "で", reading: "で", gloss: "at (location of action)", item_id: cloze.ni_vs_de}
+        - {surface: "本", reading: "ほん", gloss: "book", item_id: vocab.hon}
+        - {surface: "を", reading: "を", gloss: "object marker"}
+        - {surface: "読みます", reading: "よみます", gloss: "read"}
+        - {surface: "。", reading: "。", gloss: ""}
+        - {surface: "先生", reading: "せんせい", gloss: "teacher", item_id: vocab.sensei}
+        - {surface: "は", reading: "は", gloss: "topic marker", item_id: cloze.topic_wa}
+        - {surface: "いい", reading: "いい", gloss: "good / kind", item_id: morph.ii}
+        - {surface: "です", reading: "です", gloss: "is"}
+        - {surface: "。", reading: "。", gloss: ""}
+      questions:
+        - {prompt: "Where does the speaker go?", accepted: ["library", "toshokan", "としょかん", "図書館"]}
+        - {prompt: "What does the speaker read at the library?", accepted: ["book", "hon", "ほん", "本"]}
+
+  # --- Stage 5 · Radicals, Te-Form and Commute / Unit 35 · Radicals, Look-Alike Kanji and て-form ---
+  - item_id: rad.gyouninben
+    kind: radical
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "彳"
+      meaning: "step / going person"
+      accepted: ["step", "going", "gyouninben", "彳"]
+      strokes:
+        - "M 66 16 L 26 42"
+        - "M 70 40 L 22 68"
+        - "M 50 54 L 50 90"
+
+  - item_id: rad.tehen
+    kind: radical
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "扌"
+      meaning: "hand"
+      accepted: ["hand", "tehen", "扌"]
+      strokes:
+        - "M 20 36 L 78 36"
+        - "M 50 14 L 50 86 L 32 76"
+        - "M 18 66 L 80 50"
+
+  - item_id: kanji.matsu
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "待"
+      reading: "matsu"
+      accepted: ["matsu", "tai", "wait", "待"]
+      confusables: [kanji.motsu]
+      strokes:
+        - "M 32 16 L 14 38"
+        - "M 34 38 L 12 64"
+        - "M 24 52 L 24 90"
+        - "M 46 30 L 80 30"
+        - "M 62 14 L 62 46"
+        - "M 38 46 L 88 46"
+        - "M 40 62 L 86 62"
+        - "M 72 48 L 72 86 L 60 80"
+        - "M 46 68 L 54 78"
+      phonetic_hint: "Read タイ in compounds and ま in 待つ."
+      example: "待つ (まつ — to wait)"
+
+  - item_id: kanji.motsu
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "持"
+      reading: "motsu"
+      accepted: ["motsu", "ji", "hold", "持"]
+      confusables: [kanji.matsu]
+      strokes:
+        - "M 14 36 L 36 36"
+        - "M 26 14 L 26 86 L 16 78"
+        - "M 12 66 L 36 52"
+        - "M 46 30 L 80 30"
+        - "M 62 14 L 62 46"
+        - "M 38 46 L 88 46"
+        - "M 40 62 L 86 62"
+        - "M 72 48 L 72 86 L 60 80"
+        - "M 46 68 L 54 78"
+      phonetic_hint: "Read ジ in compounds and も in 持つ."
+      example: "持つ (もつ — to hold)"
+
+  - item_id: morph.matsu
+    kind: morphology
+    level: n4
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "待つ"
+      reading: "まつ"
+      meaning: "to wait"
+      paradigm: "ja.verb.godan"
+      forms: [te_form, polite, past, negative]
+
+  - item_id: morph.motsu
+    kind: morphology
+    level: n4
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      lemma: "持つ"
+      reading: "もつ"
+      meaning: "to hold / carry"
+      paradigm: "ja.verb.godan"
+      forms: [te_form, polite, past, negative]
+
+  - item_id: cloze.te_form_wait
+    kind: cloze
+    level: n4
+    soul_tree_node: mental/languages/japanese/grammar
+    payload:
+      prompt: "ちょっと ___ ください。(待つ in te-form)"
+      accepted: ["待って", "まって"]
+      translation: "Please wait a moment."
+
+  # --- Stage 5 · Radicals, Te-Form and Commute / Unit 36 · The Commute ---
+  - item_id: kanji.den
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "電"
+      reading: "den"
+      phonetic_hint: "Read デン: electricity."
+      example: "電車 (でんしゃ — train)"
+      accepted: ["den", "electricity", "電"]
+      strokes:
+        - "M 25 15 L 75 15"
+        - "M 18 25 L 18 39"
+        - "M 18 25 L 82 25 L 82 39"
+        - "M 50 15 L 50 44"
+        - "M 27 33 L 40 33"
+        - "M 27 41 L 40 41"
+        - "M 60 33 L 73 33"
+        - "M 60 41 L 73 41"
+        - "M 27 52 L 27 76"
+        - "M 27 52 L 73 52 L 73 76"
+        - "M 27 63 L 73 63"
+        - "M 27 74 L 73 74"
+        - "M 50 52 L 50 80 C 50 84 54 85 64 85 C 82 85 85 83 86 75"
+
+  - item_id: kanji.kuruma
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "車"
+      reading: "sha"
+      phonetic_hint: "Read シャ in compounds and くるま on its own."
+      example: "車 (くるま — car)"
+      accepted: ["sha", "kuruma", "car", "vehicle", "車"]
+      strokes:
+        - "M 18 21 L 82 21"
+        - "M 28 33 L 28 62"
+        - "M 28 33 L 74 33 L 74 62"
+        - "M 28 47 L 74 47"
+        - "M 28 60 L 74 60"
+        - "M 14 75 L 85 75"
+        - "M 50 11 L 50 89"
+
+  - item_id: kanji.ji
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "時"
+      reading: "ji"
+      phonetic_hint: "Read ジ for hours and とき for a time."
+      example: "時 (とき — time)"
+      accepted: ["ji", "toki", "time", "hour", "時"]
+      strokes:
+        - "M 17 16 L 17 77"
+        - "M 17 16 L 33 16 L 33 77"
+        - "M 17 45 L 33 45"
+        - "M 17 75 L 33 75"
+        - "M 44 21 L 84 21"
+        - "M 63 11 L 63 38"
+        - "M 41 38 L 87 38"
+        - "M 41 53 L 87 53"
+        - "M 75 39 L 75 80 C 75 85 70 86 60 83"
+        - "M 48 62 C 53 67 56 71 59 74"
+
+  - item_id: kanji.aida
+    kind: script
+    level: n4
+    soul_tree_node: mental/languages/japanese/kanji
+    payload:
+      glyph: "間"
+      reading: "kan"
+      phonetic_hint: "Read カン in compounds and あいだ on its own."
+      example: "時間 (じかん — time)"
+      accepted: ["kan", "aida", "interval", "between", "間"]
+      strokes:
+        - "M 18 14 L 18 87"
+        - "M 18 14 L 43 14 L 43 38"
+        - "M 18 26 L 43 26"
+        - "M 18 38 L 43 38"
+        - "M 57 14 L 57 38"
+        - "M 57 14 L 83 14 L 83 80 C 83 85 79 86 68 83"
+        - "M 57 26 L 83 26"
+        - "M 57 38 L 83 38"
+        - "M 36 48 L 36 76"
+        - "M 36 48 L 64 48 L 64 76"
+        - "M 36 61 L 64 61"
+        - "M 36 75 L 64 75"
+
   - item_id: vocab.densha
     kind: vocab
     level: n4
@@ -886,37 +4969,6 @@ items:
       reading: "じかん"
       meaning: "time / hour"
       accepted: ["time", "hour"]
-
-  - item_id: morph.matsu
-    kind: morphology
-    level: n4
-    soul_tree_node: mental/languages/japanese/grammar
-    payload:
-      lemma: "待つ"
-      reading: "まつ"
-      meaning: "to wait"
-      paradigm: ja.verb.godan
-      forms: [te_form, polite, past, negative]
-
-  - item_id: morph.motsu
-    kind: morphology
-    level: n4
-    soul_tree_node: mental/languages/japanese/grammar
-    payload:
-      lemma: "持つ"
-      reading: "もつ"
-      meaning: "to hold / carry"
-      paradigm: ja.verb.godan
-      forms: [te_form, polite, past, negative]
-
-  - item_id: cloze.te_form_wait
-    kind: cloze
-    level: n4
-    soul_tree_node: mental/languages/japanese/grammar
-    payload:
-      prompt: "ちょっと ___ ください。(待つ in te-form)"
-      accepted: ["待って", "まって"]
-      translation: "Please wait a moment."
 
   - item_id: passage.eki_de_matsu
     kind: passage

@@ -61,6 +61,34 @@ export function question(d?: Drill) {
   }
 }
 
+const DRILL_CAP = 50;
+
+interface PackCards {
+  manifest?: {
+    morphology_rules?: Record<string, { forms?: Record<string, { label?: string }> }>;
+  };
+  items: {
+    item_id: string;
+    kind: string;
+    payload: Drill["item"]["payload"] & { lemma?: string; paradigm?: string; forms?: unknown[] };
+  }[];
+  fsrs_summary?: Record<string, { modality: string; state: string; due_at: string | null }[]>;
+}
+
+/** Build a drill card from the pack itself, for unit items the capped drill queue did not return. */
+function packCard(pack: PackCards, item: PackCards["items"][number], reason: string): Drill {
+  const p = item.payload;
+  const card: Drill = { item_id: item.item_id, kind: item.kind, reason, item: { payload: p } };
+  const form = p.forms?.[0];
+  const rules = pack.manifest?.morphology_rules?.[p.paradigm ?? ""];
+  // Without the pack's rules (the offline bundle) there is nothing to grade a form against.
+  if (item.kind === "morphology" && typeof form === "string" && rules) {
+    const label = rules.forms?.[form]?.label ?? form;
+    card.drill_preview = { form_id: form, prompt: `${p.lemma} (${p.meaning ?? ""}) -> ${label}` };
+  }
+  return card;
+}
+
 export async function getLesson(
   conn: HostConnection,
   pack: string,
@@ -71,29 +99,38 @@ export async function getLesson(
   const { queue } = await callAuthed<{ queue: Drill[] }>(
     conn,
     "GET",
-    `/api/bhasa/drill?pack=${encodeURIComponent(pack)}&modality=practice${levelQuery}&limit=50&max_new=50`,
+    `/api/bhasa/drill?pack=${encodeURIComponent(pack)}&modality=practice${levelQuery}&limit=${DRILL_CAP}&max_new=${DRILL_CAP}`,
   );
-  const allowed = options?.itemIds?.length ? new Set(options.itemIds) : null;
+  const unitIds = options?.itemIds?.length ? options.itemIds : null;
+  const allowed = unitIds ? new Set(unitIds) : null;
+  const limit = options?.limit ?? (allowed ? 8 : 5);
   const playable = queue.filter((d) => (!allowed || allowed.has(d.item_id)) && Boolean(question(d)?.text));
-  if (playable.length || !allowed || !options?.practiceAgain) {
-    return playable.slice(0, options?.limit ?? (allowed ? 8 : 5));
+  // The drill is capped across the whole pack, so a unit far down the roadmap can fall outside it.
+  const capped = queue.length >= DRILL_CAP;
+  if (!unitIds || !allowed || (!capped && (playable.length || !options?.practiceAgain))) {
+    return playable.slice(0, limit);
   }
-  // Only re-serve future-scheduled unit cards when the learner explicitly chooses to practice again.
-  const bundle = await callAuthed<{
-    items: { item_id: string; kind: string; payload: Drill["item"]["payload"] }[];
-  }>(conn, "GET", `/api/bhasa/packs/${encodeURIComponent(pack)}`);
-  return bundle.items
+  const bundle = await callAuthed<PackCards>(conn, "GET", `/api/bhasa/packs/${encodeURIComponent(pack)}`);
+  const unit = bundle.items
     .filter((i) => allowed.has(i.item_id))
-    .map(
-      (i): Drill => ({
-        item_id: i.item_id,
-        kind: i.kind,
-        reason: "unit review",
-        item: { payload: i.payload },
-      }),
-    )
+    .sort((a, b) => unitIds.indexOf(a.item_id) - unitIds.indexOf(b.item_id));
+  if (capped) {
+    const queued = new Set(queue.map((d) => d.item_id));
+    for (const item of unit) {
+      if (queued.has(item.item_id)) continue;
+      const row = bundle.fsrs_summary?.[item.item_id]?.find((r) => r.modality === "practice");
+      const isNew = !row || row.state === "new";
+      if (!isNew && !(row.due_at && Date.parse(row.due_at) <= Date.now())) continue;
+      const card = packCard(bundle, item, isNew ? "new" : "due");
+      if (question(card)?.text) playable.push(card);
+    }
+  }
+  if (playable.length || !options?.practiceAgain) return playable.slice(0, limit);
+  // Only re-serve future-scheduled unit cards when the learner explicitly chooses to practice again.
+  return unit
+    .map((i) => packCard(bundle, i, "unit review"))
     .filter((d) => Boolean(question(d)?.text))
-    .slice(0, options?.limit ?? 8);
+    .slice(0, limit);
 }
 
 export function submitLesson(conn: HostConnection, body: Submission) {

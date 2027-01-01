@@ -43,7 +43,9 @@ def test_shipped_ja_and_hi_packs_validate_cleanly():
         assert pack["language"]["name"] == expected_name
         assert pack["language"]["native_name"] == expected_native
         roadmap = pack["roadmap"]
-        assert len(roadmap) == len(pack["levels"])
+        stage_levels = [stage["level"] for stage in roadmap]
+        assert set(stage_levels) == set(pack["levels"])
+        assert stage_levels == sorted(stage_levels, key=pack["levels"].index)
         roadmap_items = {
             iid
             for stage in roadmap

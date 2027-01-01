@@ -276,6 +276,15 @@ def build_drill_queue_from_db(
         """,
         item_params,
     )
+    # The roadmap is the teaching order, so new cards are introduced in it.
+    taught = [
+        iid
+        for stage in manifest.get("roadmap") or []
+        for unit in stage.get("units") or []
+        for iid in unit.get("item_ids") or []
+    ]
+    position = {iid: n for n, iid in enumerate(taught)}
+    items.sort(key=lambda item: position.get(item["item_id"], len(position)))
 
     state_clauses = ["owner_id = %s", "pack_id = %s"]
     state_params: List[Any] = [owner_id, pack_id]
