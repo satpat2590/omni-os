@@ -13,7 +13,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from utils.dharma import complete_task_record
-from utils import connections, dokim, dokim_groups, dokim_signals, exams, mastery, plugins, taxonomy
+from utils import connections, dokim, dokim_groups, dokim_signals, exams, mastery, placement, plugins, taxonomy
 from utils.data import CompletionData
 
 PACK_FILES = sorted(exams.EXAMS_DIR.glob("*.yaml"))
@@ -195,6 +195,18 @@ def test_a_skill_check_teaches_after_each_answer_and_sets_no_level(clean_db):
     done = _sit(clean_db, session)
     assert done["result"]["correct"] == 9
     assert _standing(clean_db)["level"] is None
+
+
+@pytest.mark.parametrize("kind,skill", [("level", None), ("check", "hiragana")])
+def test_only_placement_exams_can_be_reallocated(clean_db, kind, skill):
+    session = _act(clean_db, exams.start, "japanese", kind, level="kana", skill=skill)
+    _sit(clean_db, session)
+    with pytest.raises(ValueError, match="placement exam"):
+        _act(clean_db, placement.allocate_from_session, session["id"])
+    assert not clean_db.query(
+        "SELECT id FROM public.mastery_attempts WHERE session_id = %s AND marking_tier = 'placement'",
+        (session["id"],),
+    )
 
 
 def test_only_the_first_response_counts(clean_db):
