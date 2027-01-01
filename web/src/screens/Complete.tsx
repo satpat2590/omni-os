@@ -1,8 +1,8 @@
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { Connection, Task } from "../api/client";
+import { HomePill, taskCategories } from "../components/TaskHomes";
 import { type CheckInResult, checkIn } from "../store/queue";
-import { domainPalette } from "../theme/domains";
 
 interface Props {
   conn: Connection;
@@ -26,8 +26,6 @@ export function Complete({ conn, task, onDone, onCancel }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const firstPath = task.soul_tree_paths?.[0];
-  const category = firstPath?.category ?? task.category;
-  const palette = category ? domainPalette(category) : null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -60,22 +58,11 @@ export function Complete({ conn, task, onDone, onCancel }: Props) {
           >
             Complete “{task.title}”
           </h1>
-          {palette && task.kind !== "errand" && (
-            <span
-              className="sanctuary-pill"
-              style={{
-                background: `rgba(${palette.rgb[0]}, ${palette.rgb[1]}, ${palette.rgb[2]}, 0.14)`,
-                borderColor: `rgba(${palette.rgb[0]}, ${palette.rgb[1]}, ${palette.rgb[2]}, 0.32)`,
-                color: "var(--ink-primary)",
-              }}
-            >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: palette.base }}
-                aria-hidden="true"
-              />
-              {firstPath?.path?.length ? `${palette.label} → ${firstPath.path.join(" → ")}` : palette.label}
-            </span>
+          {task.kind !== "errand" && (
+            <HomePill
+              categories={taskCategories(task)}
+              detail={firstPath?.path.length ? ` → ${firstPath.path.join(" → ")}` : ""}
+            />
           )}
         </div>
       </div>

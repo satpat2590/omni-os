@@ -806,18 +806,25 @@ def tree_has_path(category: str, path: list[str]) -> bool:
     return tree.find_by_path(category, path) is not None
 
 
-def second_home(category: str, path: list[str]):
+def tree_view():
+    """The configured Soul Tree without the classifier, or None when it can't be read."""
+    from .classifiers import SoulTreeView
+
+    try:
+        return SoulTreeView.load_default(os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or None)
+    except Exception:
+        return None
+
+
+def second_home(category: str, path: list[str], *, tree=None):
     """The node in another root that a task on this Soul Tree path also belongs to, or None.
 
     The same rule whoever chose the node: Atma, the activity catalog, or the owner by hand.
     """
-    from .classifiers import SoulTreeView
-
     if not path or not taxonomy.second_homes_enabled():
         return None
-    try:
-        tree = SoulTreeView.load_default(os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or None)
-    except Exception:  # an unreadable tree must not stop the owner choosing a node
+    tree = tree or tree_view()
+    if tree is None:  # an unreadable tree must not stop the owner choosing a node
         return None
     node = tree.find_by_path(str(category), list(path))
     return tree.second_home(node.id) if node is not None else None

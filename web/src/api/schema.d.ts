@@ -3619,7 +3619,7 @@ export interface components {
             }[];
             /** @description Soul Tree node changes, oldest first. Present on a single-task read. */
             classification_history?: components["schemas"]["ClassificationChange"][];
-            /** @description The Soul Tree nodes the task links now. Present on a single-task read. */
+            /** @description The Soul Tree nodes the task links now, its chosen node first. Present on task reads. */
             soul_tree_paths?: components["schemas"]["TreePath"][];
         } & {
             [key: string]: unknown;
@@ -3629,6 +3629,12 @@ export interface components {
             category: string | null;
             /** @description Below the root, root first */
             path: string[];
+            second_home?: {
+                category: string;
+                path: string[];
+                /** @description Whether this task counts there too */
+                linked: boolean;
+            } | null;
         };
         ClassificationChange: {
             id: number;
@@ -3674,6 +3680,8 @@ export interface components {
             task_id: number;
             task_title: string;
             task_category?: string;
+            /** @description Every category its points go to now, the task's own first */
+            task_categories?: string[];
             /** Format: date-time */
             completed_at: string;
             notes?: string | null;
@@ -3938,6 +3946,30 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description The other place a Soul Tree node belongs to, and the points its check-ins gave there. Those are already in that place's totals. */
+        SecondHome: {
+            tag_id: number | null;
+            category: string;
+            path: string[];
+            points: number;
+            verified_points: number;
+            self_verified_points: number;
+            unverified_points: number;
+        };
+        /** @description A node from another category whose second home is this one. Its points here are already in this node's totals. */
+        LinkedNode: {
+            tag_id: number;
+            name: string;
+            category: string | null;
+            path: string;
+            points: number;
+            verified_points: number;
+            self_verified_points: number;
+            unverified_points: number;
+            completed_tasks: number;
+            active_tasks: number;
+            last_completed_at: string | null;
+        };
         SkillTreeNode: {
             tag_id: number | null;
             name: string;
@@ -3951,6 +3983,8 @@ export interface components {
             verified_completions: number;
             active_tasks: number;
             last_completed_at: string | null;
+            second_home?: components["schemas"]["SecondHome"];
+            linked?: components["schemas"]["LinkedNode"][];
             children: components["schemas"]["SkillTreeNode"][];
         } & {
             [key: string]: unknown;
@@ -4015,6 +4049,7 @@ export interface components {
             completed_tasks: number;
             verified_completions: number;
             last_completed_at: string | null;
+            second_home?: components["schemas"]["SecondHome"] | null;
             active_tasks: components["schemas"]["SkillTreeActiveTask"][];
             recent_completions: components["schemas"]["SkillTreeRecentCompletion"][];
         } & {

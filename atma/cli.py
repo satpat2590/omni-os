@@ -1181,9 +1181,11 @@ def _cmd_task_list(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
     from utils.db import db
+    from utils import homes
     from utils.dharma import fetch_tasks, filter_tasks_by_category
 
     tasks = filter_tasks_by_category(fetch_tasks(active_only=not args.all, owner_id=_owner_id()), args.category)
+    homes.add_task_paths(tasks)
     if getattr(args, "kind", None):
         tasks = [task for task in tasks if task.get("kind") == args.kind]
     tags_by_task = _fetch_task_tags(db, [t["id"] for t in tasks])

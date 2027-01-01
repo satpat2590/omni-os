@@ -89,7 +89,7 @@ def _load_web_build():
 
 
 web_build = _load_web_build()
-from utils import agenda, calendar_sync, change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, plugins, web_auth
+from utils import agenda, calendar_sync, change_feed, connections, dokim, dokim_rules, dokim_runner, external_actions, governance, homes, plugins, web_auth
 from utils.data import CompletionData, CompletionEvidence, TaskCreate
 from utils.dharma import (
     complete_task_record,
@@ -97,7 +97,6 @@ from utils.dharma import (
     fetch_tasks,
     transform_completion_rows,
 )
-from utils.router import tag_paths_for
 from utils.routines import Routine
 from utils.skill_tree import build_skill_tree_node_detail, build_skill_tree_payload
 
@@ -514,7 +513,7 @@ def whoami(credential) -> dict[str, Any]:
 def list_tasks(credential) -> list[dict[str, Any]]:
     """List the owner's active tasks, including kind, routine quotas and check-in availability."""
     connections.read_identity(credential)
-    return fetch_tasks(active_only=True, owner_id=connections.owner_id())
+    return homes.add_task_paths(fetch_tasks(active_only=True, owner_id=connections.owner_id()))
 
 
 def calendar(credential, start: date, days: Annotated[int, Field(ge=1, le=42)] = 7,
@@ -546,8 +545,7 @@ def get_task(credential, task_id: int) -> dict[str, Any]:
     task["verification_history"] = rule_versions.history_for_task(task["id"])
     with db.cursor() as cur:
         task["classification_history"] = governance.history(cur, task["id"])
-        task["soul_tree_paths"] = tag_paths_for(cur, governance.linked_tags(cur, task["id"]))
-    return task
+    return homes.add_task_paths([task])[0]
 
 
 def list_completions(credential, limit: Limit = 20, offset: Offset = 0,
@@ -557,9 +555,9 @@ def list_completions(credential, limit: Limit = 20, offset: Offset = 0,
     Pass task_id to keep one task's history. Omit it for every task, newest first.
     """
     connections.read_identity(credential)
-    return transform_completion_rows(
+    return homes.add_categories(transform_completion_rows(
         fetch_completion_rows(limit, offset, owner_id=connections.owner_id(), task_id=task_id)
-    )
+    ))
 
 
 def edit_task(credential, request_id, task_id, changes, operation):
@@ -943,7 +941,8 @@ async def wait_for_progress(credential, after: Revision | None = None, seconds: 
     await asyncio.to_thread(connections.read_identity, credential)   # revoked while waiting?
     if revision == after:
         return {"revision":revision, "changed":False}
-    tasks = await asyncio.to_thread(fetch_tasks, True, owner_id=connections.owner_id())
+    tasks = await asyncio.to_thread(
+        lambda: homes.add_task_paths(fetch_tasks(active_only=True, owner_id=connections.owner_id())))
     return {"revision":revision, "changed":True, "tasks":tasks}
 
 
@@ -1523,13 +1522,20 @@ RESPONSE_SCHEMAS = {
         },
         "soul_tree_paths": {
             "type": "array",
-            "description": "The Soul Tree nodes the task links now. Present on a single-task read.",
+            "description": "The Soul Tree nodes the task links now, its chosen node first. Present on task reads.",
             "items": ref("TreePath"),
         }},
         "additionalProperties": True},
     "TreePath": {"type": "object", "required": ["tag_id", "category", "path"], "properties": {
         "tag_id": {"type": "integer"}, "category": nullable({"type": "string"}),
-        "path": {"type": "array", "items": {"type": "string"}, "description": "Below the root, root first"}}},
+        "path": {"type": "array", "items": {"type": "string"}, "description": "Below the root, root first"},
+        "second_home": nullable({
+            "type": "object", "required": ["category", "path", "linked"],
+            "description": "On a task's first link: the other place its node belongs to, null when it has one home",
+            "properties": {
+                "category": {"type": "string"},
+                "path": {"type": "array", "items": {"type": "string"}},
+                "linked": {"type": "boolean", "description": "Whether this task counts there too"}}})}},
     "ClassificationChange": {"type": "object", "required": ["id", "kind", "method", "created_at"], "properties": {
         "id": {"type": "integer"},
         "kind": {"type": "string", "enum": ["correction", "confirmation", "manual", "category", "resuggest", "cleared"]},
@@ -1553,7 +1559,10 @@ RESPONSE_SCHEMAS = {
     "Completion": {"type": "object", "required": ["id", "task_id", "task_title", "completed_at", "points",
                                                    "credit_state", "source"], "properties": {
         "id": {"type": "integer"}, "task_id": {"type": "integer"}, "task_title": {"type": "string"},
-        "task_category": {"type": "string"}, "completed_at": {"type": "string", "format": "date-time"},
+        "task_category": {"type": "string"},
+        "task_categories": {"type": "array", "items": {"type": "string"},
+                            "description": "Every category its points go to now, the task's own first"},
+        "completed_at": {"type": "string", "format": "date-time"},
         "notes": nullable({"type": "string"}), "was_late": nullable({"type": "boolean"}),
         "quality": nullable({"type": "integer"}), "time_spent_minutes": nullable({"type": "integer"}),
         "points": {"type": "integer"}, "credit_state": {"type": "string", "enum": ["verified", "self_verified", "unverified"]}, "source": {"type": "string"},
@@ -1747,6 +1756,27 @@ RESPONSE_SCHEMAS = {
         "proactive_completed": {"type": "integer"},
         "results": {"type": "array", "items": {"type": "object", "additionalProperties": True}}},
         "additionalProperties": True},
+    "SecondHome": {"type": "object", "required": [
+        "tag_id", "category", "path", "points", "verified_points", "self_verified_points", "unverified_points"],
+        "description": "The other place a Soul Tree node belongs to, and the points its check-ins gave there. "
+                       "Those are already in that place's totals.",
+        "properties": {
+            "tag_id": nullable({"type": "integer"}), "category": {"type": "string"},
+            "path": {"type": "array", "items": {"type": "string"}},
+            "points": {"type": "number"}, "verified_points": {"type": "number"},
+            "self_verified_points": {"type": "number"}, "unverified_points": {"type": "number"}}},
+    "LinkedNode": {"type": "object", "required": [
+        "tag_id", "name", "category", "path", "points", "verified_points", "self_verified_points",
+        "unverified_points", "completed_tasks", "active_tasks", "last_completed_at"],
+        "description": "A node from another category whose second home is this one. Its points here are already "
+                       "in this node's totals.",
+        "properties": {
+            "tag_id": {"type": "integer"}, "name": {"type": "string"}, "category": nullable({"type": "string"}),
+            "path": {"type": "string"},
+            "points": {"type": "number"}, "verified_points": {"type": "number"},
+            "self_verified_points": {"type": "number"}, "unverified_points": {"type": "number"},
+            "completed_tasks": {"type": "integer"}, "active_tasks": {"type": "integer"},
+            "last_completed_at": nullable({"type": "string", "format": "date-time"})}},
     "SkillTreeNode": {"type": "object", "required": [
         "name", "tag_id", "category", "points", "verified_points", "self_verified_points", "unverified_points",
         "completed_tasks", "verified_completions", "active_tasks", "last_completed_at", "children"], "properties": {
@@ -1762,6 +1792,8 @@ RESPONSE_SCHEMAS = {
         "verified_completions": {"type": "integer"},
         "active_tasks": {"type": "integer"},
         "last_completed_at": nullable({"type": "string", "format": "date-time"}),
+        "second_home": ref("SecondHome"),
+        "linked": {"type": "array", "items": ref("LinkedNode")},
         "children": {"type": "array", "items": ref("SkillTreeNode")}},
         "additionalProperties": True},
     "SkillTree": {"type": "object", "required": [
@@ -1821,6 +1853,7 @@ RESPONSE_SCHEMAS = {
         "completed_tasks": {"type": "integer"},
         "verified_completions": {"type": "integer"},
         "last_completed_at": nullable({"type": "string", "format": "date-time"}),
+        "second_home": nullable(ref("SecondHome")),
         "active_tasks": {"type": "array", "items": ref("SkillTreeActiveTask")},
         "recent_completions": {"type": "array", "items": ref("SkillTreeRecentCompletion")}},
         "additionalProperties": True},

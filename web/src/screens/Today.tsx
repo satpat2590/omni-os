@@ -1,9 +1,9 @@
 import { Archive, Check, Pencil, Plus, Sparkles, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { Task } from "../api/client";
+import { categoriesLabel, HomePill, taskCategories } from "../components/TaskHomes";
 import type { QueuedCheckIn } from "../store/queue";
 import { arrangeToday, canCheckIn, dueLabel, routineLabel } from "../tasks";
-import { domainPalette } from "../theme/domains";
 
 interface Props {
   tasks: Task[] | null;
@@ -34,32 +34,20 @@ function DomainBadge({ task }: { task: Task }) {
     );
   }
 
+  const categories = taskCategories(task);
   const firstPath = task.soul_tree_paths?.[0];
-  const category = firstPath?.category ?? task.category;
-  if (!category && !firstPath) return null;
-
-  const palette = domainPalette(category);
-  const leaf = firstPath?.path?.length ? firstPath.path[firstPath.path.length - 1] : null;
-  const label = leaf ? `${palette.label} · ${leaf}` : palette.label;
-  const [r, g, b] = palette.rgb;
-
+  const leaf = firstPath?.path.at(-1);
   return (
-    <span
-      className="sanctuary-pill max-w-[14rem] truncate"
-      style={{
-        background: `rgba(${r}, ${g}, ${b}, 0.12)`,
-        borderColor: `rgba(${r}, ${g}, ${b}, 0.28)`,
-        color: "var(--ink-primary)",
-      }}
-      title={firstPath ? `${palette.label} → ${firstPath.path.join(" → ")}` : palette.label}
-    >
-      <span
-        className="h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ backgroundColor: palette.base, boxShadow: `0 0 8px rgba(${r}, ${g}, ${b}, 0.8)` }}
-        aria-hidden="true"
-      />
-      <span className="truncate">{label}</span>
-    </span>
+    <HomePill
+      categories={categories}
+      detail={leaf ? ` · ${leaf}` : ""}
+      title={
+        firstPath
+          ? `${categoriesLabel(categories)} → ${firstPath.path.join(" → ")}`
+          : categoriesLabel(categories)
+      }
+      className="max-w-[16rem] truncate"
+    />
   );
 }
 

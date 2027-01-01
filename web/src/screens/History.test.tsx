@@ -250,3 +250,15 @@ it("offers no Soul Tree change without the manage permission", () => {
   );
   expect(screen.queryByRole("button", { name: /Soul Tree node/ })).toBeNull();
 });
+
+it("shows a check-in under every category its points go to", async () => {
+  const yoga = {
+    ...waiting,
+    id: 91,
+    task_title: "Yoga",
+    task_category: "physical",
+    task_categories: ["physical", "mental"],
+  };
+  render(<History conn={conn} completions={[yoga]} queued={[]} canConfirm={false} onConfirmed={() => {}} />);
+  expect(screen.getByText("Physical + Mental")).toBeInTheDocument();
+});

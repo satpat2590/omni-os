@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FolderTree, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderTree, Link2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { domainPalette } from "../../theme/domains";
 import {
@@ -6,6 +6,7 @@ import {
   formatCompactCount,
   formatRecency,
   isWithinSubtree,
+  type LinkedEntry,
   type SoulTreeIndex,
   searchSoulTreeIndex,
 } from "./treeIndex";
@@ -29,6 +30,8 @@ interface VisibleRow {
   hasChildren: boolean;
   isExpanded: boolean;
   isSearchResult?: boolean;
+  /** Set on a node shown under its second home, with its share there. */
+  linked?: LinkedEntry;
 }
 
 const ROW_HEIGHT = 54;
@@ -49,6 +52,11 @@ function HighlightMatch({ text, query, highlightBg }: { text: string; query: str
       {text.slice(idx + q.length)}
     </>
   );
+}
+
+/** Whether opening a row shows anything: its own branches, or nodes linked from other categories. */
+function hasRowsBelow(node: CatalogNode): boolean {
+  return node.childIds.length > 0 || node.linked.length > 0;
 }
 
 function sortChildren(nodes: CatalogNode[]): CatalogNode[] {
@@ -130,13 +138,13 @@ export function CanopyList({
       const toAdd: string[] = [];
       for (const cid of root.childIds) {
         const child = index.byId.get(cid);
-        if (!child || child.childIds.length === 0) continue;
+        if (!child || !hasRowsBelow(child)) continue;
         if (!prev.has(cid)) {
           toAdd.push(cid);
         } else {
           for (const gcid of child.childIds) {
             const grand = index.byId.get(gcid);
-            if (grand && grand.childIds.length > 0) toAdd.push(gcid);
+            if (grand && hasRowsBelow(grand)) toAdd.push(gcid);
           }
         }
       }
@@ -192,11 +200,16 @@ export function CanopyList({
       return [...active, ...dormant];
     };
 
+    const getLinked = (parent: CatalogNode) =>
+      parent.linked.filter(
+        (e) => index.byTagId.has(e.tagId) && (!litOnly || e.points > 0 || e.activeTasks > 0),
+      );
+
     const walk = (parent: CatalogNode, level: number) => {
       const kids = getVisibleChildren(parent, level);
       for (const child of kids) {
         const childVisibleKids = getVisibleChildren(child, level + 1);
-        const hasChildren = childVisibleKids.length > 0;
+        const hasChildren = childVisibleKids.length > 0 || getLinked(child).length > 0;
         const isExpanded = hasChildren && expanded.has(child.id);
         rows.push({
           node: child,
@@ -207,6 +220,11 @@ export function CanopyList({
         if (isExpanded) {
           walk(child, level + 1);
         }
+      }
+      // Nodes whose second home is here come last: the same node, not a copy.
+      for (const linked of getLinked(parent)) {
+        const node = index.byTagId.get(linked.tagId);
+        if (node) rows.push({ node, level, hasChildren: false, isExpanded: false, linked });
       }
     };
 
@@ -326,17 +344,23 @@ export function CanopyList({
             }}
           >
             {slicedRows.map((row) => {
-              const { node, level, hasChildren, isExpanded, isSearchResult } = row;
+              const { node, level, hasChildren, isExpanded, isSearchResult, linked } = row;
               const isSelected = node.id === selectedNodeId;
               const palette = domainPalette(node.category);
               const creditSum = node.verifiedPoints + node.selfVerifiedPoints + node.unverifiedPoints;
               const verifiedRatio =
                 creditSum > 0 ? (node.verifiedPoints + node.selfVerifiedPoints) / creditSum : 0;
-              const recency = formatRecency(node.lastCompletedAt, "short");
+              const recency = formatRecency(linked ? linked.lastCompletedAt : node.lastCompletedAt, "short");
+              const isLit = linked ? linked.points > 0 : node.isLit;
+              const shownPoints = linked ? linked.points : node.points;
               const indentRem = Math.min(6, (level - 1) * 1.1);
 
               return (
-                <li key={node.id} className="pb-1.5" style={{ minHeight: `${ROW_HEIGHT}px` }}>
+                <li
+                  key={linked ? `linked:${node.id}` : node.id}
+                  className="pb-1.5"
+                  style={{ minHeight: `${ROW_HEIGHT}px` }}
+                >
                   <div
                     className="group flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors"
                     style={{
@@ -381,11 +405,14 @@ export function CanopyList({
                           <span
                             className="inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full"
                             style={{
-                              backgroundColor: node.isLit ? palette.base : "transparent",
-                              border: node.isLit
-                                ? `1px solid ${palette.core}`
-                                : `1.5px solid ${palette.base}88`,
-                              boxShadow: node.isLit && isDark ? `0 0 8px ${palette.base}88` : "none",
+                              backgroundColor: node.isLit && !linked ? palette.base : "transparent",
+                              border: linked
+                                ? `1.5px dashed ${palette.base}`
+                                : node.isLit
+                                  ? `1px solid ${palette.core}`
+                                  : `1.5px solid ${palette.base}88`,
+                              boxShadow:
+                                node.isLit && !linked && isDark ? `0 0 8px ${palette.base}88` : "none",
                               opacity: node.isLit || node.activeTasks > 0 ? 1 : 0.48,
                             }}
                           />
@@ -404,7 +431,17 @@ export function CanopyList({
                             <HighlightMatch text={node.name} query={searchQuery} highlightBg={highlightBg} />
                           </span>
 
-                          {node.hasVerified && (
+                          {linked && (
+                            <span
+                              className="inline-flex shrink-0 items-center gap-1 text-[11px]"
+                              style={{ color: "var(--ink-muted)" }}
+                            >
+                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              linked from {palette.label}
+                            </span>
+                          )}
+
+                          {!linked && node.hasVerified && (
                             <span
                               title="Contains Dokim-verified points"
                               className="inline-flex shrink-0 items-center"
@@ -414,7 +451,7 @@ export function CanopyList({
                             </span>
                           )}
 
-                          {node.descendantCount > 0 && (
+                          {!linked && node.descendantCount > 0 && (
                             <span
                               className="shrink-0 font-mono text-[10px] tabular-nums"
                               style={{ color: "var(--ink-muted)" }}
@@ -423,7 +460,17 @@ export function CanopyList({
                             </span>
                           )}
 
-                          {node.activeTasks > 0 && (
+                          {!linked && !isExpanded && node.linked.length > 0 && (
+                            <span
+                              className="inline-flex shrink-0 items-center gap-1 text-[11px]"
+                              style={{ color: "var(--ink-muted)" }}
+                            >
+                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              {node.linked.length} linked
+                            </span>
+                          )}
+
+                          {!linked && node.activeTasks > 0 && (
                             <span
                               className="shrink-0 rounded-full border px-1.5 py-0.5 text-[10px]"
                               style={{ borderColor: "var(--border-subtle)", color: "var(--ink-secondary)" }}
@@ -450,7 +497,7 @@ export function CanopyList({
                           </span>
                         )}
 
-                        {creditSum > 0 && (
+                        {!linked && creditSum > 0 && (
                           <span
                             className="hidden h-1.5 w-12 overflow-hidden rounded-full sm:inline-flex"
                             style={{
@@ -467,15 +514,15 @@ export function CanopyList({
                         <span
                           className="min-w-[3.5rem] text-right font-mono text-xs font-semibold tabular-nums"
                           style={{
-                            color: node.isLit ? (isDark ? palette.core : palette.deep) : "var(--ink-muted)",
+                            color: isLit ? (isDark ? palette.core : palette.deep) : "var(--ink-muted)",
                           }}
                         >
-                          {Math.round(node.points)} pts
+                          {Math.round(shownPoints)} pts
                         </span>
                       </div>
                     </button>
 
-                    {node.childIds.length > 0 && onDrillDown && (
+                    {!linked && node.childIds.length > 0 && onDrillDown && (
                       <button
                         type="button"
                         aria-label={`Drill into ${node.name}`}
