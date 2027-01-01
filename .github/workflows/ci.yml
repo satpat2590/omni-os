@@ -319,6 +319,13 @@ jobs:
           workspaces: |
             raga/desktop/src-tauri
             raga/engine
+      - name: Rust toolchain
+        # The hosted macOS image ships rustup; a self-hosted runner may not have it.
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Check the desktop frontend and native engine
         if: hashFiles('raga/desktop/**') != ''
         working-directory: raga/desktop
