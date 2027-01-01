@@ -433,6 +433,30 @@ def submit_bhasa_session(
                         expected_str = inf.surface
                         error_tags = list(res.error_tags)
                         confused_with = res.confused_with
+                    elif item["kind"] == "passage":
+                        questions = list(payload.get("questions") or [])
+                        if questions:
+                            raw_idx = (att.form_id or "0").strip()
+                            if raw_idx.startswith("q") and raw_idx[1:].isdigit():
+                                q_idx = int(raw_idx[1:])
+                            elif raw_idx.isdigit():
+                                q_idx = int(raw_idx)
+                            else:
+                                raise ValueError(f"invalid question form_id {att.form_id!r} for {att.item_id}")
+                            if q_idx < 0 or q_idx >= len(questions):
+                                raise ValueError(f"question index {q_idx} out of range for {att.item_id}")
+                            accepted = list((questions[q_idx] or {}).get("accepted") or [])
+                        else:
+                            accepted = list(payload.get("accepted") or [])
+                        res = morphology.grade_answer(
+                            accepted,
+                            att.response or "",
+                            default_error_tag="reading_comprehension",
+                        )
+                        correct = bool(res.correct)
+                        expected_str = accepted[0] if accepted else None
+                        error_tags = list(res.error_tags)
+                        confused_with = res.confused_with
                     else:
                         accepted = list(payload.get("accepted") or [])
                         distractors = list(payload.get("distractors") or [])
