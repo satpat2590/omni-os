@@ -41,7 +41,11 @@ describe("Bhasa App", () => {
       "href",
       "#/connect",
     );
-    const [start] = await screen.findAllByRole("link", { name: /Start Unit/ });
+    await user.keyboard("{Escape}");
+    const firstUnit = await screen.findByRole("button", { name: /Unit 1 .*current/ });
+    expect(firstUnit).toHaveAttribute("aria-current", "step");
+    await user.click(firstUnit);
+    const [start] = await screen.findAllByRole("link", { name: /Start Unit/, hidden: true });
     if (!start) throw new Error("Missing start link");
     await user.click(start);
     await waitFor(() => expect(screen.queryByRole("combobox", { name: "Switch language" })).toBeNull());
@@ -227,7 +231,7 @@ describe("Bhasa App", () => {
     window.location.hash = "#/packs/ja";
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Japanese" })).toBeInTheDocument();
-    expect(await screen.findByText("Unit 1 · Hiragana Vowels")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Unit 1 · Hiragana Vowels/ })).toBeInTheDocument();
 
     // Open the compact Omni & Soul Tree drawer to link a real GET /api/tasks Dharma goal.
     const user = userEvent.setup();
