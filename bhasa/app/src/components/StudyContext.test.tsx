@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -109,7 +109,8 @@ it("matches real GET /api/tasks classification payloads and supports creating a 
 
   render(<DharmaGoalBar conn={manageConn} pack="ja" selectedTaskId={undefined} onSelectTask={onSelect} />);
   expect(await screen.findByLabelText("Linked Dharma task")).toBeInTheDocument();
-  expect(onSelect).toHaveBeenCalledWith(10, "Read Japanese stories", false);
+  // The DOM renders once tasks resolve, but auto-linking happens in a passive effect afterwards.
+  await waitFor(() => expect(onSelect).toHaveBeenCalledWith(10, "Read Japanese stories", false));
   await user.click(screen.getByRole("button", { name: /new japanese goal/i }));
   await user.click(screen.getByRole("button", { name: /create & link/i }));
   expect(onSelect).toHaveBeenCalledWith(55, "Practice Japanese 3x a week", true);
