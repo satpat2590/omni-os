@@ -507,6 +507,18 @@ def test_overview_cannot_deadlock_with_another_replay(clean_db, atma_db, monkeyp
             connection.close()
 
 
+def test_hindi_curriculum_overview_and_quiz(clean_db):
+    with clean_db.cursor() as cur:
+        ov = mastery.overview(cur, 1, "mental/languages/hindi")
+        assert ov["subtree"] == "mental/languages/hindi"
+        node_ids = {n["node_id"] for n in ov["nodes"]}
+        assert "mental/languages/hindi/devanagari-script" in node_ids
+        quiz = mastery_quiz.start(cur, 1, "hi.devanagari.vowels")
+        assert quiz["objective_id"] == "hi.devanagari.vowels"
+        assert quiz["node_id"] == "mental/languages/hindi/devanagari-script"
+        assert len(quiz["questions"]) == 5
+
+
 @pytest.mark.parametrize("held, later, read", [
     ("_write_objective_projection", "ja.hiragana.basic",
      lambda cur: mastery.objective_projection(cur, 1, "ja.hiragana.basic")),
@@ -555,3 +567,15 @@ def test_a_slower_replay_cannot_overwrite_a_newer_one(clean_db, atma_db, monkeyp
     finally:
         for connection in (first, second, watch):
             connection.close()
+
+
+def test_hindi_curriculum_overview_and_quiz(clean_db):
+    with clean_db.cursor() as cur:
+        ov = mastery.overview(cur, 1, "mental/languages/hindi")
+        assert ov["subtree"] == "mental/languages/hindi"
+        node_ids = {n["node_id"] for n in ov["nodes"]}
+        assert "mental/languages/hindi/devanagari-script" in node_ids
+        quiz = mastery_quiz.start(cur, 1, "hi.devanagari.vowels")
+        assert quiz["objective_id"] == "hi.devanagari.vowels"
+        assert quiz["node_id"] == "mental/languages/hindi/devanagari-script"
+        assert len(quiz["questions"]) == 5

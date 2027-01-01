@@ -283,6 +283,8 @@ items:
     payload:
       glyph: "あ"
       reading: "a"
+      phonetic_hint: "Open 'a' like the 'a' in 'father', kept short."
+      example: "あさごはん (asagohan — breakfast)"
       accepted: ["a", "あ"]
       strokes:
         - "M 22 30 Q 50 28 76 26"
@@ -296,6 +298,8 @@ items:
     payload:
       glyph: "い"
       reading: "i"
+      phonetic_hint: "Crisp 'ee' sound like 'ee' in 'see', kept short."
+      example: "いい (ii — good)"
       accepted: ["i", "い"]
       strokes:
         - "M 24 22 C 20 50 26 78 40 72"
@@ -308,6 +312,8 @@ items:
     payload:
       glyph: "う"
       reading: "u"
+      phonetic_hint: "Relaxed 'oo' like 'oo' in 'soon' without rounding your lips."
+      example: "うみ (umi — sea)"
       accepted: ["u", "う"]
       strokes:
         - "M 36 16 Q 52 20 64 26"
@@ -320,6 +326,8 @@ items:
     payload:
       glyph: "え"
       reading: "e"
+      phonetic_hint: "Clean 'eh' sound like 'e' in 'bet'."
+      example: "えき (eki — station)"
       accepted: ["e", "え"]
       strokes:
         - "M 38 14 Q 52 18 62 22"
@@ -332,6 +340,8 @@ items:
     payload:
       glyph: "お"
       reading: "o"
+      phonetic_hint: "Pure 'oh' sound like 'o' in 'or', without gliding to 'w'."
+      example: "おはよう (ohayou — good morning)"
       accepted: ["o", "お"]
       strokes:
         - "M 22 32 L 58 28"
@@ -345,6 +355,8 @@ items:
     payload:
       glyph: "し"
       reading: "shi"
+      phonetic_hint: "Soft 'sh' + 'ee' (shaped like a vertical fishhook)."
+      example: "しごと (shigoto — work)"
       accepted: ["shi", "si", "し"]
       strokes:
         - "M 36 16 L 34 68 C 34 86 64 88 78 66"
@@ -356,6 +368,8 @@ items:
     payload:
       glyph: "つ"
       reading: "tsu"
+      phonetic_hint: "'ts' as in 'cats' + 'u' (curved horizontal wave)."
+      example: "つき (tsuki — moon)"
       accepted: ["tsu", "tu", "つ"]
       strokes:
         - "M 16 42 C 46 24 86 30 82 56 C 78 72 60 82 42 86"
@@ -368,6 +382,8 @@ items:
     payload:
       glyph: "シ"
       reading: "shi"
+      phonetic_hint: "Katakana 'shi': two stacked horizontal dashes, long stroke sweeps UP."
+      example: "シャツ (shatsu — shirt)"
       accepted: ["shi", "si", "シ"]
       confusables: [kata.tsu]
       strokes:
@@ -382,6 +398,8 @@ items:
     payload:
       glyph: "ツ"
       reading: "tsu"
+      phonetic_hint: "Katakana 'tsu': two side-by-side vertical dashes, long stroke sweeps DOWN."
+      example: "ツアー (tsuaa — tour)"
       accepted: ["tsu", "tu", "ツ"]
       confusables: [kata.shi]
       strokes:
@@ -396,6 +414,8 @@ items:
     payload:
       glyph: "ソ"
       reading: "so"
+      phonetic_hint: "Katakana 'so': steep downward dash, long stroke sweeps DOWN from top-right."
+      example: "ソファー (sofaa — sofa)"
       accepted: ["so", "ソ"]
       confusables: [kata.n]
       strokes:
@@ -409,6 +429,8 @@ items:
     payload:
       glyph: "ン"
       reading: "n"
+      phonetic_hint: "Katakana 'n': flat dash, long stroke sweeps UP from bottom-left."
+      example: "パン (pan — bread)"
       accepted: ["n", "nn", "ン"]
       confusables: [kata.so]
       strokes:

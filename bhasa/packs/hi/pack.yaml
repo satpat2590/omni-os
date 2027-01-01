@@ -195,6 +195,8 @@ items:
     payload:
       glyph: "अ"
       reading: "a"
+      phonetic_hint: "Short 'a' like the 'u' in 'but' or 'a' in 'about'."
+      example: "अमर (amar — immortal)"
       accepted: ["a", "अ"]
       strokes:
         - "M 18 32 C 42 22 48 42 32 50 C 50 56 46 82 18 72"
@@ -209,6 +211,8 @@ items:
     payload:
       glyph: "आ"
       reading: "aa"
+      phonetic_hint: "Long 'aa' like the 'a' in 'father'."
+      example: "आम (aam — mango)"
       accepted: ["aa", "ā", "आ"]
       strokes:
         - "M 14 32 C 36 22 42 42 28 50 C 44 56 40 82 14 72"
@@ -224,6 +228,8 @@ items:
     payload:
       glyph: "इ"
       reading: "i"
+      phonetic_hint: "Short 'i' like the 'i' in 'sit'."
+      example: "इमली (imli — tamarind)"
       accepted: ["i", "इ"]
       strokes:
         - "M 52 22 L 52 34 L 30 34 C 24 44 38 50 52 52 C 66 56 58 76 32 70 L 60 88"
@@ -236,6 +242,8 @@ items:
     payload:
       glyph: "क"
       reading: "ka"
+      phonetic_hint: "Unaspirated 'k' + short 'a', like 'sk' in 'skip'."
+      example: "कमरा (kamra — room)"
       accepted: ["ka", "k", "क"]
       strokes:
         - "M 50 22 L 50 84"
@@ -249,6 +257,8 @@ items:
     payload:
       glyph: "ग"
       reading: "ga"
+      phonetic_hint: "Hard 'g' + short 'a', like 'go' without rounding."
+      example: "गरम (garam — hot)"
       accepted: ["ga", "g", "ग"]
       strokes:
         - "M 36 22 L 36 62 C 36 74 20 72 24 58"
@@ -262,6 +272,8 @@ items:
     payload:
       glyph: "न"
       reading: "na"
+      phonetic_hint: "'n' + short 'a', tongue behind the upper teeth."
+      example: "नाम (naam — name)"
       accepted: ["na", "n", "न"]
       strokes:
         - "M 66 48 L 28 48 C 22 60 36 64 38 48"
@@ -275,6 +287,8 @@ items:
     payload:
       glyph: "म"
       reading: "ma"
+      phonetic_hint: "'m' + short 'a', as in 'mother'."
+      example: "मेज़ (mez — table)"
       accepted: ["ma", "m", "म"]
       strokes:
         - "M 32 22 L 32 66 L 22 54 L 68 54"
@@ -288,6 +302,8 @@ items:
     payload:
       glyph: "स"
       reading: "sa"
+      phonetic_hint: "'s' + short 'a', as in 'sun'."
+      example: "सुबह (subah — morning)"
       accepted: ["sa", "s", "स"]
       strokes:
         - "M 22 30 C 44 28 42 56 22 54 L 46 84"
@@ -302,6 +318,8 @@ items:
     payload:
       glyph: "प"
       reading: "pa"
+      phonetic_hint: "Unaspirated 'p' + short 'a', like 'sp' in 'spin'."
+      example: "पानी (paani — water)"
       accepted: ["pa", "p", "प"]
       strokes:
         - "M 30 22 L 30 52 Q 32 64 66 56"
@@ -315,6 +333,8 @@ items:
     payload:
       glyph: "त"
       reading: "ta"
+      phonetic_hint: "Soft dental 't' + short 'a', tongue touching the upper teeth."
+      example: "ताला (taala — lock)"
       accepted: ["ta", "t", "त"]
       strokes:
         - "M 66 48 L 32 48 Q 22 62 34 82"

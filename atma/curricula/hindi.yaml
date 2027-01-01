@@ -1,0 +1,103 @@
+# Hindi curriculum for Dokim mastery. Separate from Soul Tree YAML.
+# Item sets are original practice material.
+curriculum_id: hi
+version: "1.0.0"
+policy_version: "1"
+locale: hi
+pass_score: 80
+unlock_score: 80
+review_days: 14
+stage2_hours: 24
+stage3_days: 7
+qualify_responses: 10
+qualify_distinct_items: 5
+
+objectives:
+  - id: hi.devanagari.vowels
+    node: mental/languages/hindi/devanagari-script
+    progress_mode: mastery
+    modalities: [visual_reading]
+    qualify_distinct_items: 5
+    items:
+      - {id: deva.a, prompt: "अ", accepted: [a]}
+      - {id: deva.aa, prompt: "आ", accepted: [aa, a]}
+      - {id: deva.i, prompt: "इ", accepted: [i]}
+      - {id: deva.u, prompt: "उ", accepted: [u]}
+      - {id: deva.e, prompt: "ए", accepted: [e]}
+
+  - id: hi.devanagari.basic
+    node: mental/languages/hindi/devanagari-script
+    progress_mode: mastery
+    modalities: [visual_reading]
+    items:
+      - {id: deva.a, prompt: "अ", accepted: [a]}
+      - {id: deva.aa, prompt: "आ", accepted: [aa]}
+      - {id: deva.i, prompt: "इ", accepted: [i]}
+      - {id: deva.ka, prompt: "क", accepted: [ka]}
+      - {id: deva.na, prompt: "न", accepted: [na]}
+      - {id: deva.ma, prompt: "म", accepted: [ma]}
+      - {id: deva.ga, prompt: "ग", accepted: [ga]}
+      - {id: deva.sa, prompt: "स", accepted: [sa]}
+      - {id: deva.pa, prompt: "प", accepted: [pa]}
+      - {id: deva.ta, prompt: "त", accepted: [ta]}
+
+  - id: hi.vocabulary.beginner-1
+    node: mental/languages/hindi/vocabulary
+    progress_mode: mastery
+    modalities: [recognition]
+    prerequisites:
+      - {objective: hi.devanagari.basic, min_score: 80, coverage: 1.0}
+    items:
+      - {id: vocab.subah, prompt: "सुबह", accepted: [morning]}
+      - {id: vocab.chai, prompt: "चाय", accepted: [tea]}
+      - {id: vocab.ghar, prompt: "घर", accepted: [home, house]}
+      - {id: vocab.paani, prompt: "पानी", accepted: [water]}
+      - {id: vocab.kitaab, prompt: "किताब", accepted: [book]}
+
+  - id: hi.grammar.basic-1
+    node: mental/languages/hindi/grammar
+    progress_mode: mastery
+    modalities: [recognition]
+    prerequisites:
+      - {objective: hi.vocabulary.beginner-1, min_score: 80, coverage: 1.0}
+    items:
+      - {id: gram.mein, prompt: "घर ___ (in the house)", accepted: [में, mein]}
+      - {id: gram.par, prompt: "मेज़ ___ (on the table)", accepted: [पर, par]}
+      - {id: gram.kii, prompt: "सुबह ___ चाय (morning tea)", accepted: [की, kii, ki]}
+      - {id: gram.kamre, prompt: "कमरा → कमरे ___ (in the room)", accepted: [में, mein]}
+      - {id: gram.kijiye, prompt: "करना polite imperative", accepted: [कीजिए, kiijiye, kijiye]}
+
+  - id: hi.listening.beginner-1
+    node: mental/languages/hindi/listening
+    progress_mode: mastery
+    modalities: [listening_comprehension]
+    items:
+      - {id: listen.namaste, prompt: "नमस्ते", accepted: [hello, namaste]}
+      - {id: listen.dhanyavaad, prompt: "धन्यवाद", accepted: [thank you, dhanyavaad]}
+      - {id: listen.chai, prompt: "चाय गरम है", accepted: [the tea is hot, tea is hot]}
+      - {id: listen.paani, prompt: "पानी दीजिए", accepted: [please give water, water please]}
+      - {id: listen.subah, prompt: "शुभ प्रभात", accepted: [good morning]}
+
+  - id: hi.reading.beginner-1
+    node: mental/languages/hindi/reading
+    progress_mode: mastery
+    modalities: [reading_comprehension]
+    prerequisites:
+      - {objective: hi.grammar.basic-1, min_score: 80, coverage: 1.0}
+      - {objective: hi.vocabulary.beginner-1, min_score: 80, coverage: 1.0}
+    items:
+      - {id: read.chai, prompt: "सुबह की चाय गरम है।", accepted: [morning tea is hot, the morning tea is hot]}
+      - {id: read.paani, prompt: "मैं पानी पीता हूँ।", accepted: [i drink water, drink water]}
+      - {id: read.kitaab, prompt: "मेज़ पर किताब है।", accepted: [the book is on the table, there is a book on the table]}
+      - {id: read.ghar, prompt: "मैं घर में पढ़ता हूँ।", accepted: [i study at home, i study in the house]}
+      - {id: read.bazaar, prompt: "मेरा दोस्त बाज़ार जाएगा।", accepted: [my friend will go to the market]}
+
+rank_policy:
+  developing_below: 80
+  established_below: 100
+  curriculum_required:
+    - hi.devanagari.basic
+    - hi.vocabulary.beginner-1
+    - hi.grammar.basic-1
+    - hi.listening.beginner-1
+    - hi.reading.beginner-1
