@@ -220,6 +220,9 @@ elif [ -x "$OMNI_GARDENER_PYTHON" ]; then
 else
     export OMNI_PYTHON="python3"
 fi
+if [ -z "${ATMA_NLP_DIR:-}" ] && [ -f "$DEV_ROOT/.omni-local/nlp/encoder.onnx" ]; then
+    export ATMA_NLP_DIR="$DEV_ROOT/.omni-local/nlp"
+fi
 export OMNI_GARDENER="1"
 
 # Detect non-interactive print mode or explicit session/theme flags so we don't collide.

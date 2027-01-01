@@ -17,7 +17,7 @@ Follow this procedure when adding or refining Soul Tree domains without imposing
    - Keep `max_depth <= 3` below root (`root/L1/L2/L3`).
    - Never create a 1-child degenerate chain: add `>= 2` sibling children or fold single children into their parent.
    - If a concept overlaps an existing branch across roots/subtrees, decide whether to sharpen boundaries, merge, or keep distinct and cross-link via `tag_dependencies`.
-   - If nearly every task on a node develops two roots, give it a second home with `also_in: [<node id in another root>]`; tasks are then linked to both.
+   - One activity gets one node. If nearly every task on it develops two roots (at least four of five ordinary ones), give it a second home with `also_in: [<node id in another root>]`; tasks are then linked to both. See [Activities that belong to two roots](../../../docs/GARDENER.md#activities-that-belong-to-two-roots).
 3. **Author high-signal node metadata:**
    - Clear `description` and first-person `outcome` hypothesis.
    - Contrastive `includes` (2–3 concrete scope items) and `excludes` (2–3 boundary statements naming nearest sibling or cross-branch node IDs).

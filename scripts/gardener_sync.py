@@ -69,12 +69,12 @@ def split_cases(cases):
     return parts["dev_cal"], parts["holdout"]
 
 
-def preserve_holdout(previous, current):
-    _, held = split_cases(previous)
-    _, proposed = split_cases(current)
-    by_id = {row["id"]: row for row in proposed}
-    if any(by_id.get(row["id"]) != row for row in held):
-        raise ValueError("Holdout cases changed or disappeared. Review benchmark migrations separately.")
+def preserve_cases(previous, current):
+    """A batch may add cases. It may not change or remove one."""
+    split_cases(current)
+    by_id = {row["id"]: row for row in current}
+    if any(by_id.get(row["id"]) != row for row in previous):
+        raise ValueError("Existing cases changed or disappeared. Review benchmark migrations separately.")
 
 
 def gate(report, count):
@@ -400,8 +400,8 @@ def release(card, reviewed):
         if p == str(PACK) or SNAPS in Path(p).parents or Path(p).is_symlink():
             raise ValueError(f"Reserved release path or symlink: {p}")
     if str(BENCH) in paths:
-        preserve_holdout(json.loads(git("show", f"HEAD:{BENCH}"))["cases"],
-                         json.loads(BENCH.read_text())["cases"])
+        preserve_cases(json.loads(git("show", f"HEAD:{BENCH}"))["cases"],
+                       json.loads(BENCH.read_text())["cases"])
     baseline = trained_baseline()
     drift = tree("drift", "--against", baseline)
     audit = tree("audit", "--strict", "--semantic")

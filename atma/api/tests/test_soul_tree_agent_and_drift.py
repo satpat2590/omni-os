@@ -129,9 +129,10 @@ class _StubDenseEncoder:
         self.seen_docs: list[str] = []
 
     def encode(self, texts: Sequence[str]):
-        self.seen_docs = list(texts)
         rows: list[list[float]] = []
-        for idx, doc in enumerate(texts):
+        for doc in texts:
+            idx = len(self.seen_docs)
+            self.seen_docs.append(doc)
             matched = None
             for key, vec in self.mapping.items():
                 if key in doc:

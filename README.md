@@ -105,7 +105,7 @@ The [user guide](docs/USER-GUIDE.md) covers connecting devices, choosing how tas
 - **Mac, Linux and Windows hosts and desktop apps.** Install the host on macOS, Linux (`./install.sh`) or Windows (`.\install.ps1`), and run Omni Desktop on all three. On macOS, Atma now starts at boot by default.
 - **Passkeys and OAuth 2.1.** Pair a remote browser with a device-bound WebAuthn passkey, or connect an MCP assistant over OAuth 2.1 with PKCE.
 - **Skill mastery and placement.** Dokim tracks durable item recall, timed mastery quizzes, Japanese study and immersion evidence, and opt-out placement alongside level exams.
-- **Sharded 1,059-node Soul Tree (Schema v3).** Each top-level branch lives in its own file with typed facets, depth budgets and fast semantic search.
+- **Sharded Soul Tree of over 1,000 nodes (Schema v3).** Each top-level branch lives in its own file with typed facets, depth budgets and fast semantic search.
 - **WHOOP sleep and recovery.** Dokim can verify sleep and recovery routines alongside workouts.
 
 ### v0.0.18 (December 25, 2026)

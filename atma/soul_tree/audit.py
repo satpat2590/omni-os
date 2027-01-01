@@ -411,7 +411,9 @@ def _run_semantic_audit(
         }
 
     positive_docs = [node_positive_doc(node) for node in ordered]
-    raw_embeddings = active_encoder.encode(positive_docs)
+    # One at a time: a batch pads its texts to one length, which moves the scores a little, so a node
+    # added anywhere could push an unrelated pair over the threshold.
+    raw_embeddings = [active_encoder.encode([doc])[0] for doc in positive_docs]
     vectors = _l2_normalize_rows(raw_embeddings)
     n_nodes = len(ordered)
     total_possible_pairs = n_nodes * (n_nodes - 1) // 2

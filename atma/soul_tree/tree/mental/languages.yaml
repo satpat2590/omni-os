@@ -1445,11 +1445,11 @@ nodes:
     name: Reading
     category: mental
     parent: mental/languages/mandarin-chinese
-    description: Reading Mandarin graded readers, articles, web fiction, and everyday texts.
+    description: Reading Chinese characters in Mandarin texts, from graded readers to web novels.
     outcome: I intend to read Chinese.
     includes:
       - Reading Mandarin graded readers and articles
-      - Web fiction and everyday texts
+      - Recognizing hanzi in menus, signs, and web novels
     excludes:
       - Mandarin conversation practice (use mental/languages/mandarin-chinese/speaking)
       - Reading Spanish news and short stories (use mental/languages/spanish/reading)
