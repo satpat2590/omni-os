@@ -1,10 +1,10 @@
 import { CheckCircle2, Mic, Play, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { callAuthed, isLocalConnection } from "../lib/api";
+import { callAuthed } from "../lib/api";
 import { sessionId } from "../lib/lesson";
+import { loadPackAudio } from "../lib/packAudio";
 import { listenDetailed, type PitchComparison, playPitchMelody } from "../lib/pitch";
 import type { HostConnection } from "../lib/storage";
-import { hostFetch } from "../lib/transport";
 
 interface Clip {
   item_id: string;
@@ -133,31 +133,7 @@ export function Shadowing({
     let objectUrl = "";
     setBusy(true);
     async function prepare(item: Clip) {
-      if (isLocalConnection(conn) || item.asset_url.startsWith("./")) {
-        const response = await fetch(item.asset_url, { signal: controller.signal });
-        if (!response.ok) throw new Error();
-        const blob = await response.blob();
-        if (controller.signal.aborted) return;
-        objectUrl = URL.createObjectURL(blob);
-        player.src = objectUrl;
-        return;
-      }
-      const url = new URL(item.asset_url, conn.bridge);
-      if (url.origin !== new URL(conn.bridge).origin || !url.pathname.startsWith("/api/bhasa/packs/"))
-        throw new Error();
-      const passkey = conn.auth === "passkey";
-      const response = await hostFetch(url.href, {
-        headers: passkey
-          ? { "X-Atma-Connection": conn.connectionId }
-          : { Authorization: `Bearer ${conn.credential}` },
-        credentials: passkey ? "same-origin" : "omit",
-        redirect: "error",
-        cache: "no-store",
-        signal: controller.signal,
-        timeoutMs: 12000,
-      });
-      if (!response.ok) throw new Error();
-      const blob = await response.blob();
+      const blob = await loadPackAudio(conn, item.asset_url, controller.signal);
       if (controller.signal.aborted) return;
       objectUrl = URL.createObjectURL(blob);
       player.src = objectUrl;

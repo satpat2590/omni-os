@@ -65,3 +65,25 @@ describe("localEngine", () => {
     expect(quiz[0]?.choices).toContain(quiz[0]?.answer);
   });
 });
+
+it.each(["ja", "hi"])(
+  "opens every bundled %s story with questions and learner-specific glosses",
+  async (pack) => {
+    const { buildAnnotatedPassage } = await import("./localEngine");
+    const bundle = await handleLocalBhasaRequest<import("./roadmap").LanguageBundle>(
+      "GET",
+      `/api/bhasa/packs/${pack}?include_annotated=true`,
+    );
+    const stories = bundle.items.filter((i) => i.kind === "passage");
+    expect(stories.length).toBeGreaterThanOrEqual(3);
+    for (const story of stories) {
+      expect(story.payload.questions?.length).toBeGreaterThan(0);
+      expect(story.annotated?.tokens.length).toBeGreaterThan(0);
+      const token = story.annotated?.tokens.find((t) => t.item_id);
+      if (!token?.item_id) throw new Error("Expected a linked word");
+      expect(token.show_gloss).toBe(true);
+      const learned = buildAnnotatedPassage(story, bundle.items, [token.item_id]);
+      expect(learned?.tokens.find((t) => t.item_id === token.item_id)?.show_gloss).toBe(false);
+    }
+  },
+);

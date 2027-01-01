@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { Reader } from "./Reader";
@@ -46,19 +46,21 @@ it.each([
   const ui = <Reader conn={conn} pack={pack} />;
   const view = render(ui);
   await user.click(screen.getByText("Read a passage"));
+  await user.click(await screen.findByText("Story"));
   const word = await screen.findByRole("button", { name: surface });
   expect(screen.queryByText(/water/)).toBeNull();
-  expect(screen.getByText(/a new/)).toBeVisible();
+  expect(screen.getByText("new")).toBeVisible();
   word.focus();
   await user.keyboard("{Enter}");
   expect(screen.getByText(/water/)).toBeVisible();
-  const button = screen.getAllByText("Save sentence")[0] as HTMLElement;
+  const button = screen.getAllByRole("button", { name: "Save sentence" })[0] as HTMLElement;
   await user.dblClick(button);
   expect(fetcher.mock.calls.filter((c) => c[1].method === "POST")).toHaveLength(1);
   expect(rows).toMatchObject([{ sentence: surface + stop, source_ref: "p#1", target_item_id: "v" }]);
   view.unmount();
   render(<Reader conn={{ ...conn, connectionId: "two" }} pack={pack} />);
   await user.click(screen.getByText("Read a passage"));
+  await user.click(await screen.findByText("Saved (1)"));
   expect(await screen.findByText(surface + stop)).toBeVisible();
 });
 
@@ -98,13 +100,14 @@ it("restores a pending sentence after reopening a cached passage offline", async
   const ui = <Reader conn={conn} pack="ja" backup={{ scope: "first", hash: "v1" }} />;
   const view = render(ui);
   await user.click(screen.getByText("Read a passage"));
-  await user.click(await screen.findByText("Save sentence"));
+  await user.click(await screen.findByText("Story"));
+  await user.click(await screen.findByRole("button", { name: "Save sentence" }));
   expect(await screen.findByText(/Saved on device/)).toBeVisible();
   view.unmount();
   render(ui);
   await user.click(screen.getByText("Read a passage"));
-  expect(await screen.findByText("Review saved sentences")).toBeVisible();
-  expect(screen.getByText("Saved")).toBeDisabled();
+  await user.click(await screen.findByText("Story"));
+  expect(screen.getByRole("button", { name: "Saved" })).toBeDisabled();
 });
 
 it("submits passage comprehension checks under modality=reading", async () => {
@@ -144,6 +147,8 @@ it("submits passage comprehension checks under modality=reading", async () => {
   vi.stubGlobal("fetch", fetcher);
 
   render(<Reader conn={conn} pack="ja" dharmaTaskId={104} onSaved={onSaved} autoOpen />);
+  await user.click(await screen.findByText("朝ごはん"));
+  await user.click(screen.getByText(/Finished reading/));
   const input = await screen.findByLabelText("What does the speaker drink?");
   await user.type(input, "water");
   await user.click(screen.getByRole("button", { name: "Check understanding" }));
@@ -195,6 +200,8 @@ it("never displays Expected: null when a stale host returns expected: null", asy
   vi.stubGlobal("fetch", fetcher);
 
   render(<Reader conn={conn} pack="ja" autoOpen />);
+  await user.click(await screen.findByText("朝ごはん"));
+  await user.click(screen.getByText(/Finished reading/));
   const input = await screen.findByLabelText("What does the speaker drink?");
   await user.type(input, "water");
   await user.click(screen.getByRole("button", { name: "Check understanding" }));
@@ -202,4 +209,105 @@ it("never displays Expected: null when a stale host returns expected: null", asy
   expect(await screen.findByText(/Checked locally \(1 of 1 correct\)/)).toBeVisible();
   expect(screen.queryByText(/Expected: null/)).toBeNull();
   expect(screen.getByText("Correct")).toBeVisible();
+  await user.clear(input);
+  await user.type(input, "juice");
+  await user.click(screen.getByRole("button", { name: "Check understanding" }));
+  expect(await screen.findByText("Expected: water")).toBeVisible();
+});
+
+it("follows local sentences at the selected rate and cancels stale playback", async () => {
+  const { LOCAL_CONNECTION } = await import("../lib/api");
+  const user = userEvent.setup();
+  class VoiceLine {
+    constructor(public text: string) {}
+    rate = 1;
+    onend?: () => void;
+  }
+  const spoken: VoiceLine[] = [];
+  const pause = vi.fn(),
+    resume = vi.fn(),
+    cancel = vi.fn();
+  vi.stubGlobal("SpeechSynthesisUtterance", VoiceLine);
+  vi.stubGlobal("speechSynthesis", {
+    getVoices: () => [{ lang: "ja-JP", localService: true }],
+    speak: (line: VoiceLine) => spoken.push(line),
+    cancel,
+    pause,
+    resume,
+  });
+  render(<Reader conn={LOCAL_CONNECTION} pack="ja" autoOpen />);
+  await user.click(await screen.findByText("朝ごはん"));
+  await user.click(screen.getByText("1.0×"));
+  await user.click(screen.getByText("Play Story"));
+  expect(spoken[0]).toMatchObject({ rate: 0.75, text: "朝ごはんを食べます。" });
+  expect(document.querySelector('[aria-current="step"]')).toHaveTextContent("食べます");
+  await user.click(screen.getByText("Pause"));
+  expect(pause).toHaveBeenCalledOnce();
+  await user.click(screen.getByText("Resume"));
+  expect(resume).toHaveBeenCalledOnce();
+  act(() => spoken[0]?.onend?.());
+  expect(document.querySelector('[aria-current="step"]')).toHaveTextContent("飲みます");
+  await user.click(screen.getByRole("button", { name: "Play sentence 3" }));
+  expect(spoken[2]?.text).toBe("学校に行きます。");
+  await user.click(screen.getByRole("button", { name: "水" }));
+  await user.click(screen.getByRole("button", { name: "Speak word" }));
+  expect(spoken[3]?.text).toBe("水");
+  await user.click(screen.getByText("Story Library"));
+  act(() => spoken[1]?.onend?.());
+  expect(spoken).toHaveLength(4);
+});
+
+it("uses authenticated pack recordings and releases audio when leaving a story", async () => {
+  const conn = {
+    bridge: "https://host.example",
+    connectionId: "test",
+    credential: "fixture",
+    permissions: ["read"],
+    name: "test",
+    source: "bhasa" as const,
+  };
+  const asset = "/api/bhasa/packs/ja/assets/audio/story.wav";
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.endsWith(asset)) return new Response(new Blob(["test"], { type: "audio/wav" }));
+    if (url.includes("mined-sentences")) return Response.json({ items: [] });
+    return Response.json({
+      items: [
+        {
+          item_id: "story",
+          kind: "passage",
+          asset_url: asset,
+          annotated: { title: "Recorded", tokens: [{ surface: "水" }] },
+        },
+      ],
+    });
+  });
+  const play = vi.fn(async () => {}),
+    pause = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal(
+    "Audio",
+    class {
+      play = play;
+      pause = pause;
+    },
+  );
+  const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
+  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  try {
+    const user = userEvent.setup();
+    render(<Reader conn={conn} pack="ja" autoOpen />);
+    await user.click(await screen.findByText("Recorded"));
+    await user.click(screen.getByText("Play Story"));
+    expect(play).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledWith(
+      conn.bridge + asset,
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer fixture" }) }),
+    );
+    await user.click(screen.getByText("Story Library"));
+    expect(pause).toHaveBeenCalled();
+    expect(revoke).toHaveBeenCalledWith("blob:test");
+  } finally {
+    create.mockRestore();
+    revoke.mockRestore();
+  }
 });
