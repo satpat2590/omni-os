@@ -101,15 +101,18 @@ export function NavShell({
             <ChevronDown size={15} aria-hidden="true" />
             <select
               aria-label="Switch language"
-              value={pack?.pack_id ?? ""}
+              value={pack?.pack_id ?? (route.name === "packs" ? "" : "settings")}
               onChange={(e) => {
                 const packId = e.target.value;
                 window.location.hash = hashForRoute(packId ? { name: "pack", packId } : { name: "packs" });
               }}
             >
-              <option value="" disabled={route.name !== "pack" && route.name !== "packs"}>
-                All languages
-              </option>
+              {route.name !== "pack" && route.name !== "packs" && (
+                <option value="settings" disabled>
+                  Switch language
+                </option>
+              )}
+              <option value="">All languages</option>
               {packs.map((p) => {
                 const lang = describeLanguage(p);
                 return (
