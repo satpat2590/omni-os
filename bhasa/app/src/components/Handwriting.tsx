@@ -2,6 +2,7 @@ import { type PointerEvent, useCallback, useEffect, useRef, useState } from "rea
 import { callAuthed } from "../lib/api";
 import { sessionId } from "../lib/lesson";
 import type { HostConnection } from "../lib/storage";
+import { parseSvgStroke, validateGuidedStroke } from "../lib/strokes";
 
 type Point = [number, number];
 interface Character {
@@ -150,18 +151,33 @@ function Pad({
 }) {
   const [lines, setLines] = useState<Point[][]>([]);
   const [live, setLive] = useState<Point[]>([]);
+  const [rejectedLine, setRejectedLine] = useState<Point[] | null>(null);
+  const [recallMode, setRecallMode] = useState(false);
+  const [peekStroke, setPeekStroke] = useState(false);
+  const rejectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const active = useRef<number | null>(null);
   const [result, setResult] = useState("");
   const [passed, setPassed] = useState(false);
   const [failed, setFailed] = useState(false);
   const id = useRef("");
   const paths = item.payload.strokes;
+  const activeGuidePath = paths[lines.length];
+  const activeGuideStart = !recallMode && activeGuidePath ? parseSvgStroke(activeGuidePath)[0] : undefined;
+
+  useEffect(() => {
+    return () => {
+      if (rejectTimer.current) clearTimeout(rejectTimer.current);
+    };
+  }, []);
+
   function cancel() {
     active.current = null;
     setLive([]);
   }
   function change(next: Point[][]) {
     setLines(next);
+    setRejectedLine(null);
+    setPeekStroke(false);
     setResult("");
     setPassed(false);
     setFailed(false);
@@ -197,10 +213,37 @@ function Pad({
   const locked = busy || (!!result && !failed);
   return (
     <>
-      <p className="text-sm">
-        Trace <strong className="text-lg">{item.payload.glyph}</strong> ({item.payload.reading}) in order ·{" "}
-        {lines.length} of {paths.length} strokes
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm">
+          Trace <strong className="text-lg">{item.payload.glyph}</strong> ({item.payload.reading}) in order ·{" "}
+          {lines.length} of {paths.length} strokes
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            className="bhasa-btn-ghost text-xs"
+            aria-pressed={recallMode}
+            disabled={busy}
+            onClick={() => {
+              setRecallMode((prev) => !prev);
+              setPeekStroke(false);
+              setResult("");
+            }}
+          >
+            {recallMode ? "Show guides" : "Recall (hide guides)"}
+          </button>
+          {recallMode && lines.length < paths.length && (
+            <button
+              type="button"
+              className="bhasa-btn-ghost text-xs"
+              disabled={busy}
+              onClick={() => setPeekStroke(true)}
+            >
+              Peek next stroke
+            </button>
+          )}
+        </div>
+      </div>
       <svg
         className="mx-auto block w-full max-w-sm rounded-xl bg-white"
         viewBox="0 0 100 100"
@@ -221,9 +264,24 @@ function Pad({
         onPointerUp={(e) => {
           if (active.current !== e.pointerId) return;
           const end = pointAt(e);
-          if (live.some((p) => Math.hypot(p[0] - end[0], p[1] - end[1]) > 0.5))
-            change([...lines, [...live, end]]);
-          else cancel();
+          const drawn: Point[] = [...live, end];
+          if (!drawn.some((p) => Math.hypot(p[0] - end[0], p[1] - end[1]) > 0.5)) {
+            cancel();
+            return;
+          }
+          const targetPath = paths[lines.length];
+          if (!recallMode && targetPath) {
+            const checkResult = validateGuidedStroke(drawn, targetPath);
+            if (!checkResult.valid) {
+              cancel();
+              setRejectedLine(drawn);
+              setResult(checkResult.feedback);
+              if (rejectTimer.current) clearTimeout(rejectTimer.current);
+              rejectTimer.current = setTimeout(() => setRejectedLine(null), 650);
+              return;
+            }
+          }
+          change([...lines, drawn]);
         }}
         onPointerCancel={(e) => {
           if (active.current === e.pointerId) cancel();
@@ -235,9 +293,21 @@ function Pad({
         <title>Trace the highlighted stroke, then lift your pointer</title>
         <path d="M50 0 V100 M0 50 H100" stroke="#d1d5db" strokeWidth=".4" strokeDasharray="2 2" />
         <g fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="4">
-          {paths.map((d, i) => (
-            <path key={d} d={d} stroke={i === lines.length ? "#84b954" : "#d1d5db"} />
-          ))}
+          {paths.map((d, i) => {
+            if (recallMode && !(peekStroke && i === lines.length)) return null;
+            return <path key={d} d={d} stroke={i === lines.length ? "#84b954" : "#d1d5db"} />;
+          })}
+          {activeGuideStart && (
+            <circle cx={activeGuideStart[0]} cy={activeGuideStart[1]} r="3" fill="#84b954" />
+          )}
+          {rejectedLine && rejectedLine.length > 0 && (
+            <polyline
+              stroke="#f28b82"
+              strokeWidth="3"
+              strokeDasharray="3 2"
+              points={rejectedLine.join(" ")}
+            />
+          )}
           {[...lines, live].map(
             (line, i) =>
               line.length > 0 && (
