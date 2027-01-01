@@ -369,7 +369,7 @@ test("omni studio domain rail, command palette, theme toggle, and zero external 
 // different pack and they can run in parallel. A leftover session is only this project's own retry.
 const EXAM_BY_BROWSER: Record<string, { subject: string; level: string; skill: string }> = {
   chromium: { subject: "Japanese", level: "Kana", skill: "Hiragana" },
-  firefox: { subject: "Hindi", level: "Vowels", skill: "Devanagari script" },
+  firefox: { subject: "Hindi", level: "Devanagari Script", skill: "Devanagari" },
   webkit: { subject: "Music Theory", level: "Foundations", skill: "Notation" },
 };
 
