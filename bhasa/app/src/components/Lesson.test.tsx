@@ -56,8 +56,12 @@ it.each([
   expect(screen.getByText(written)).toBeVisible();
   fireEvent.compositionEnd(field);
   await user.keyboard("{Enter}");
+  expect(await screen.findByRole("button", { name: "Continue →" })).toBeVisible();
+  await user.keyboard("{Enter}");
   expect(screen.getByText("Past form")).toBeVisible();
   await user.keyboard("wrong{Enter}");
+  expect(await screen.findByRole("button", { name: "Finish & save →" })).toBeVisible();
+  await user.keyboard("{Enter}");
   await screen.findByRole("alert");
   view.unmount();
   render(ui);
@@ -116,6 +120,7 @@ it("links only a chosen active language task to the submission", async () => {
   expect(screen.queryByText("Archived")).toBeNull();
   await user.click(screen.getByText("Start lesson"));
   await user.type(await screen.findByRole("textbox"), "water{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Finish & save →" }));
   await screen.findByText(/Saved ·/);
   expect(JSON.parse(fetcher.mock.calls[2]?.[1].body).dharma_task_id).toBe(32);
 });
@@ -157,6 +162,8 @@ it("scopes drill queries to modality=practice and advances via nextStep without 
   await user.click(screen.getByText("Start lesson"));
   expect(String(fetcher.mock.calls[0]?.[0])).toContain("modality=practice");
   await user.type(await screen.findByRole("textbox"), "a{Enter}");
+  expect(await screen.findByText(/✓ Correct · a/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Finish & save →" }));
   await screen.findByText(/Saved ·/);
 
   const nextBtn = screen.getByRole("button", { name: "Continue to Unit 2 · Morning →" });
@@ -203,4 +210,60 @@ it("teaches new Devanagari script items with phonetic cue before quizzing", asyn
   await user.click(screen.getByRole("button", { name: "Hint" }));
   expect(screen.getByText(/Short 'a' like the 'u' in 'but'/)).toBeVisible();
   expect(screen.queryByText(/1 strokes/)).toBeNull();
+});
+
+it("shows segmented progress and immediate inline feedback for correct and wrong answers", async () => {
+  const user = userEvent.setup();
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        queue: [
+          {
+            kind: "script",
+            item_id: "hira.a",
+            reason: "review",
+            item: { payload: { glyph: "あ", accepted: ["a"] } },
+          },
+          {
+            kind: "script",
+            item_id: "hira.ka",
+            reason: "review",
+            item: { payload: { glyph: "か", accepted: ["ka"] } },
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        correct_count: 1,
+        results: [
+          { item_id: "hira.a", correct: true, expected: "a", due_at: "2027-01-04T00:00:00Z" },
+          { item_id: "hira.ka", correct: false, expected: "ka", due_at: "2027-01-02T00:00:00Z" },
+        ],
+      }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+
+  render(<Lesson conn={conn} pack="ja" onSaved={vi.fn()} />);
+  await user.click(screen.getByText("Start lesson"));
+
+  const progress = await screen.findByRole("progressbar", { name: "Lesson progress" });
+  expect(progress).toHaveAttribute("aria-valuemax", "2");
+
+  await user.type(screen.getByRole("textbox"), "a{Enter}");
+  expect(await screen.findByText("✓ Correct · a")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue →" }));
+
+  await user.type(await screen.findByRole("textbox"), "sa{Enter}");
+  expect(await screen.findByText("Review · Expected: ka")).toBeVisible();
+  expect(screen.getByText("Your answer: sa")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Finish & save →" }));
+
+  expect(await screen.findByText("Saved · 1 of 2 correct")).toBeVisible();
+  const postCall = fetcher.mock.calls.find((c) => String(c[0]).endsWith("/api/bhasa/sessions"));
+  expect(JSON.parse(String(postCall?.[1]?.body)).attempts).toEqual([
+    { item_id: "hira.a", response: "a", hint_used: false },
+    { item_id: "hira.ka", response: "sa", hint_used: false },
+  ]);
 });

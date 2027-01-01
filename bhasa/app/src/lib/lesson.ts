@@ -105,3 +105,32 @@ export function sessionId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return `bhasa:${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
+
+export function normalizeAnswer(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[.,!?;:'"()[\]{}\-_/\\…\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\u0964\u0965]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface LocalCardCheck {
+  verifiable: boolean;
+  correct: boolean;
+  expected: string;
+}
+
+export function checkCardLocally(card: Drill, response: string): LocalCardCheck {
+  const accepted = card.item.payload.accepted?.filter((a) => a.trim().length > 0) ?? [];
+  if (!accepted.length) {
+    return { verifiable: false, correct: true, expected: "" };
+  }
+  const normalized = normalizeAnswer(response);
+  const correct = normalized.length > 0 && accepted.some((a) => normalizeAnswer(a) === normalized);
+  return {
+    verifiable: true,
+    correct,
+    expected: accepted[0] ?? "",
+  };
+}
