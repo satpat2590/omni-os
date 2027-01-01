@@ -132,10 +132,11 @@ def undo(nid):
                                           check=True).stdout)
     old, benchmark = {c["id"] for c in committed["cases"]}, json.loads(BENCH.read_text())
     mine = {c["id"] for c in benchmark["cases"] if _case_ids(nid).fullmatch(c["id"])}
-    if not mine or mine & old:
+    # Case ids leave out the root, so look for the node itself too: git grep finds it in the last commit.
+    found = subprocess.run(["git", "grep", "-qE", rf"^ *- id: {re.escape(nid)}$", "HEAD", "--", str(TREE.parent)])
+    if not mine or mine & old or found.returncode != 1:
         raise ValueError(f"{nid} is not in the draft and was not added since the last commit, so it stays.")
-    tree = load_tree(TREE)
-    tree = remove_node(tree, nid)
+    tree = remove_node(load_tree(TREE), nid)
     benchmark["cases"] = [c for c in benchmark["cases"] if c["id"] not in mine]
     write_batch(tree, TREE, benchmark, BENCH)
 

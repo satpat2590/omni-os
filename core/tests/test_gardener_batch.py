@@ -105,7 +105,8 @@ def test_drop_takes_back_an_added_node_but_not_a_committed_one(tmp_path, monkeyp
     monkeypatch.chdir(tmp_path)
     for path in (batch.TREE, batch.BENCH):
         path.parent.mkdir(parents=True)
-    tree = SoulTree(version=2, name="t", roots=["mental"], nodes=[node("mental/crafts"), node("mental/old")])
+    tree = SoulTree(version=2, name="t", roots=["mental"], nodes=[node("mental/crafts"), node("mental/old"),
+                                                                     node("mental/crafts-soldering")])
     save_tree(tree, batch.TREE)
     old = _case("gardener-old-1", "an old task")
     batch.BENCH.write_text(json.dumps({"cases": [old]}))
@@ -116,6 +117,8 @@ def test_drop_takes_back_an_added_node_but_not_a_committed_one(tmp_path, monkeyp
     save_tree(tree, batch.TREE)
     batch.BENCH.write_text(json.dumps({"cases": [old, _case("gardener-crafts-soldering-1", "melt tin")]}))
 
+    with pytest.raises(ValueError, match="so it stays"):  # committed, though the new node's case ids match it
+        batch.draft([], ["mental/crafts-soldering"])
     assert batch.draft([], [SOLDER]) == {"ok": True, "dropped": [SOLDER], "draft": [], "need_cases": []}
     assert SOLDER not in load_tree(batch.TREE).node_map()
     assert json.loads(batch.BENCH.read_text())["cases"] == [old]
