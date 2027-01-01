@@ -8114,7 +8114,7 @@
       },
       "ReclassifyBody": {
         "additionalProperties": false,
-        "description": "The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.\n\nset links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the\ncurrent title and description again; accept links the pending suggestion at index.",
+        "description": "The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.\n\nset links tag_id, and the node's second home if it has one (second_home false leaves that out,\ntrue puts it back); clear removes the Soul Tree node (unclassified); resuggest classifies the\ncurrent title and description again; accept links the pending suggestion at index.",
         "properties": {
           "action": {
             "enum": [
@@ -8145,6 +8145,18 @@
             "minimum": 0,
             "title": "Index",
             "type": "integer"
+          },
+          "second_home": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Second Home"
           },
           "request_id": {
             "anyOf": [
@@ -8637,7 +8649,7 @@
           },
           "soul_tree_paths": {
             "type": "array",
-            "description": "The Soul Tree nodes the task links now. Present on a single-task read.",
+            "description": "The Soul Tree nodes the task links now, its chosen node first. Present on task reads.",
             "items": {
               "$ref": "#/components/schemas/TreePath"
             }
@@ -8672,6 +8684,37 @@
               "type": "string"
             },
             "description": "Below the root, root first"
+          },
+          "second_home": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "category",
+                  "path",
+                  "linked"
+                ],
+                "description": "On a task's first link: the other place its node belongs to, null when it has one home",
+                "properties": {
+                  "category": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "linked": {
+                    "type": "boolean",
+                    "description": "Whether this task counts there too"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -8830,6 +8873,13 @@
           },
           "task_category": {
             "type": "string"
+          },
+          "task_categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every category its points go to now, the task's own first"
           },
           "completed_at": {
             "type": "string",
@@ -9969,6 +10019,119 @@
         },
         "additionalProperties": true
       },
+      "SecondHome": {
+        "type": "object",
+        "required": [
+          "tag_id",
+          "category",
+          "path",
+          "points",
+          "verified_points",
+          "self_verified_points",
+          "unverified_points"
+        ],
+        "description": "The other place a Soul Tree node belongs to, and the points its check-ins gave there. Those are already in that place's totals.",
+        "properties": {
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "points": {
+            "type": "number"
+          },
+          "verified_points": {
+            "type": "number"
+          },
+          "self_verified_points": {
+            "type": "number"
+          },
+          "unverified_points": {
+            "type": "number"
+          }
+        }
+      },
+      "LinkedNode": {
+        "type": "object",
+        "required": [
+          "tag_id",
+          "name",
+          "category",
+          "path",
+          "points",
+          "verified_points",
+          "self_verified_points",
+          "unverified_points",
+          "completed_tasks",
+          "active_tasks",
+          "last_completed_at"
+        ],
+        "description": "A node from another category whose second home is this one. Its points here are already in this node's totals.",
+        "properties": {
+          "tag_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "points": {
+            "type": "number"
+          },
+          "verified_points": {
+            "type": "number"
+          },
+          "self_verified_points": {
+            "type": "number"
+          },
+          "unverified_points": {
+            "type": "number"
+          },
+          "completed_tasks": {
+            "type": "integer"
+          },
+          "active_tasks": {
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "SkillTreeNode": {
         "type": "object",
         "required": [
@@ -10043,6 +10206,15 @@
                 "type": "null"
               }
             ]
+          },
+          "second_home": {
+            "$ref": "#/components/schemas/SecondHome"
+          },
+          "linked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedNode"
+            }
           },
           "children": {
             "type": "array",
@@ -10343,6 +10515,16 @@
               {
                 "type": "string",
                 "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second_home": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecondHome"
               },
               {
                 "type": "null"

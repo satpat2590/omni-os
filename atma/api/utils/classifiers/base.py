@@ -517,11 +517,21 @@ class SoulTreeView:
         Read from the node's ``also_in``, or from its nearest ancestor that has one, so declaring
         Yoga covers every style of yoga under it.
         """
+        node = self.second_home_source(node_id)
+        found = [self._by_id.get(other) for other in node.also_in] if node is not None else []
+        return [home for home in found if home is not None]
+
+    def second_home_source(self, node_id: str) -> TreeNode | None:
+        """The node whose ``also_in`` applies to this one: itself or its nearest ancestor that has one."""
         node = self._by_id.get(node_id)
         while node is not None and not node.also_in:
             node = self._by_id.get(node.parent) if node.parent else None
-        found = [self._by_id.get(other) for other in node.also_in] if node is not None else []
-        return [home for home in found if home is not None]
+        return node
+
+    def second_home(self, node_id: str) -> TreeNode | None:
+        """The one second home a task on this node is linked to: the first in another root."""
+        node = self._by_id.get(node_id)
+        return next((h for h in self.second_homes(node_id) if h.category != node.category), None) if node else None
 
     def children_of(self, category: str, parent_id: str | None = None) -> list[TreeNode]:
         return list(self._children.get((category, parent_id), ()))

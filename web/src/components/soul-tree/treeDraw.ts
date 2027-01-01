@@ -43,6 +43,7 @@ export interface DrawTreeFrameParams {
   aura: AtmaAura;
   theme: "dark" | "light";
   selectedNodeId: string | null;
+  homeLinkIds?: readonly string[];
   hoveredNode: LayoutNode | null;
   activePulse: ActivePulse | null;
   hitIndex: Quadtree<LayoutNode>;
@@ -365,6 +366,7 @@ export function drawTreeFrame(params: DrawTreeFrameParams): { pulseExpired: bool
     aura,
     theme,
     selectedNodeId,
+    homeLinkIds = [],
     hoveredNode,
     activePulse,
     hitIndex,
@@ -551,6 +553,13 @@ export function drawTreeFrame(params: DrawTreeFrameParams): { pulseExpired: bool
       }
     }
   }
+  // A two-home node is joined to its other place while it is selected.
+  const selectedNode = selectedNodeId ? layout.byId.get(selectedNodeId) : undefined;
+  const homeLinks = selectedNode
+    ? homeLinkIds.flatMap((id) => layout.byId.get(id) ?? []).filter((n) => n !== selectedNode)
+    : [];
+  if (focusNode === selectedNode) for (const other of homeLinks) focusSubtreeSet.add(other.id);
+
   const hasBranchFocus = Boolean(focusNode && focusNode.depth > 0);
   const focusCrownSet = new Set<string>();
   if (focusNode && layout.crowns.length > 0) {
@@ -827,6 +836,25 @@ export function drawTreeFrame(params: DrawTreeFrameParams): { pulseExpired: bool
     }
   }
   ctx.globalAlpha = 1;
+
+  // --- Layer 2B: Dashed link from the selected node to its other home ---
+  if (selectedNode && homeLinks.length > 0) {
+    ctx.save();
+    ctx.setLineDash([6 / k, 5 / k]);
+    ctx.lineWidth = 1.8 / k;
+    ctx.strokeStyle = isDark ? "rgba(200, 250, 132, 0.85)" : "rgba(63, 109, 19, 0.85)";
+    for (const other of homeLinks) {
+      const dx = other.x - selectedNode.x;
+      const dy = other.y - selectedNode.y;
+      // Bow the line upward so it stays clear of the branches between the two.
+      const lift = Math.hypot(dx, dy) * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(selectedNode.x, selectedNode.y);
+      ctx.quadraticCurveTo(selectedNode.x + dx / 2, selectedNode.y + dy / 2 - lift, other.x, other.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   // Query ONLY nodes intersecting the current world viewport via O(log N + K) quadtree!
   queryViewportNodes(hitIndex, viewMinX, viewMinY, viewMaxX, viewMaxY, visibleNodesScratch);
@@ -1120,7 +1148,8 @@ export function drawTreeFrame(params: DrawTreeFrameParams): { pulseExpired: bool
 
   // Priority 1: Hovered & selected nodes always claim label space first.
   pushCandidate(hoveredNode);
-  if (selectedNodeId) pushCandidate(layout.byId.get(selectedNodeId));
+  pushCandidate(selectedNode);
+  for (const other of homeLinks) pushCandidate(other);
 
   // Priority 2: Direct children of the focus root at every zoom tier.
   for (const node of labelOrder) {

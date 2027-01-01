@@ -10,10 +10,16 @@ import {
   type SkillTree,
   type Task,
 } from "../api/client";
+import { HomePill, SecondHomeSwitch } from "../components/TaskHomes";
 import type { QueuedCheckIn } from "../store/queue";
 import { CREDIT_LABELS, CREDIT_OPTIONS, type Credit, creditOf } from "../tasks";
 import { computeAtmaAura, domainPalette } from "../theme/domains";
 import { type Picked, SoulTreePicker, tagLabel } from "./TaskForm";
+
+/** Every category a check-in's points go to, its task's own first. */
+function completionCategories(completion: Completion): string[] {
+  return completion.task_categories ?? (completion.task_category ? [completion.task_category] : []);
+}
 
 interface Props {
   conn: Connection;
@@ -153,6 +159,7 @@ export function ReclassifyPanel({
           {task ? now : "Loading…"}
         </span>
       </p>
+      {task && <SecondHomeSwitch conn={conn} task={task} onChanged={onDone} />}
       <SoulTreePicker
         conn={conn}
         title={title}
@@ -233,7 +240,6 @@ function Row({
 }) {
   const credit = creditOf(completion);
   const attribution = guideAttribution(completion);
-  const domain = completion.task_category ? domainPalette(completion.task_category) : null;
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -266,23 +272,7 @@ function Row({
             >
               {completion.task_title}
             </span>
-            {domain && (
-              <span
-                className="sanctuary-pill"
-                style={{
-                  background: `rgba(${domain.rgb[0]}, ${domain.rgb[1]}, ${domain.rgb[2]}, 0.12)`,
-                  borderColor: `rgba(${domain.rgb[0]}, ${domain.rgb[1]}, ${domain.rgb[2]}, 0.28)`,
-                  color: "var(--ink-primary)",
-                }}
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: domain.base }}
-                  aria-hidden="true"
-                />
-                {domain.label}
-              </span>
-            )}
+            <HomePill categories={completionCategories(completion)} />
           </div>
 
           <div
@@ -427,7 +417,7 @@ export function History({
   const filterDomains = useMemo(() => {
     const keys = new Set<string>();
     for (const c of completions ?? []) {
-      if (c.task_category) keys.add(c.task_category.trim().toLowerCase());
+      for (const category of completionCategories(c)) keys.add(category.trim().toLowerCase());
     }
     for (const d of activeDomains) {
       const k = (d.category ?? d.name).trim().toLowerCase();
@@ -463,7 +453,10 @@ export function History({
     const needle = search.trim().toLowerCase();
     return completions.filter((c) => {
       if (creditFilter !== "all" && creditOf(c) !== creditFilter) return false;
-      if (domainFilter !== "all" && (c.task_category ?? "").trim().toLowerCase() !== domainFilter) {
+      if (
+        domainFilter !== "all" &&
+        !completionCategories(c).some((category) => category.trim().toLowerCase() === domainFilter)
+      ) {
         return false;
       }
       if (needle) {

@@ -4,6 +4,23 @@ import { recencyTier } from "../../theme/domains";
 export type TreeNodeKind = "root" | "category" | "tag";
 export type RecencyTier = "hot" | "warm" | "calm" | "none";
 
+/** The other place a node belongs to, and what its check-ins gave there. */
+export interface SecondHome {
+  tagId: number | null;
+  category: string;
+  path: string[];
+  points: number;
+}
+
+/** A node from another category whose second home is this one. Its points are already in this node's. */
+export interface LinkedEntry {
+  tagId: number;
+  category: string;
+  points: number;
+  activeTasks: number;
+  lastCompletedAt: string | null;
+}
+
 export interface CatalogNode {
   id: string;
   kind: TreeNodeKind;
@@ -27,6 +44,8 @@ export interface CatalogNode {
   subtreeActive: boolean;
   parentId: string | null;
   childIds: string[];
+  secondHome: SecondHome | null;
+  linked: LinkedEntry[];
   /** Nearest parent first, ending with "root" (empty for root itself). */
   ancestorIds: string[];
   /** Total catalog descendants strictly below this node. */
@@ -125,6 +144,8 @@ export function buildSoulTreeIndex(treeData: SkillTree, nowMs = Date.now()): Sou
     subtreeActive: rootPoints > 0 || rootActiveTasks > 0,
     parentId: null,
     childIds: [],
+    secondHome: null,
+    linked: [],
     ancestorIds: [],
     descendantCount: 0,
     litDescendantCount: 0,
@@ -193,6 +214,21 @@ export function buildSoulTreeIndex(treeData: SkillTree, nowMs = Date.now()): Sou
       subtreeActive: isLit || activeTasks > 0,
       parentId: parent.id,
       childIds: [],
+      secondHome: src.second_home
+        ? {
+            tagId: src.second_home.tag_id,
+            category: normalizeCategory(src.second_home.category, "unclassified"),
+            path: src.second_home.path,
+            points: safePoints(src.second_home.points),
+          }
+        : null,
+      linked: (src.linked ?? []).map((entry) => ({
+        tagId: entry.tag_id,
+        category: normalizeCategory(entry.category, "unclassified"),
+        points: safePoints(entry.points),
+        activeTasks: safeCount(entry.active_tasks),
+        lastCompletedAt: entry.last_completed_at ?? null,
+      })),
       ancestorIds: [parent.id, ...parent.ancestorIds],
       descendantCount: 0,
       litDescendantCount: 0,
@@ -415,4 +451,15 @@ export function formatRecency(
   if (diffDays < 30) return `Practiced ${diffDays} days ago`;
   const months = Math.floor(diffDays / 30);
   return months === 1 ? "Practiced 1 month ago" : `Practiced ${months} months ago`;
+}
+
+/** The nodes this one is joined to across categories: its second home, and the nodes linked to it. */
+export function linkedNodeIds(index: SoulTreeIndex, nodeId: string | null): string[] {
+  const node = nodeId ? index.byId.get(nodeId) : undefined;
+  if (!node) return [];
+  const tagIds = [node.secondHome?.tagId, ...node.linked.map((entry) => entry.tagId)];
+  return tagIds.flatMap((tagId) => {
+    const found = tagId == null ? undefined : index.byTagId.get(tagId);
+    return found ? [found.id] : [];
+  });
 }

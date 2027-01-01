@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from utils import governance, routines
+from utils import governance, homes, router, routines
 from utils.db import db
 from utils.dharma import (
     DEFAULT_CATEGORIES,
@@ -61,6 +61,19 @@ def _completion_totals(task_ids: Optional[List[int]] = None) -> List[Dict]:
     )
 
 
+_CREDIT_FIELDS = ("points", "verified_points", "self_verified_points", "unverified_points")
+
+
+def _add_credit(into: Dict[str, float], effective: float, raw: float, state: str) -> None:
+    """Add one share of a check-in to a set of ``_CREDIT_FIELDS`` totals."""
+    into["points"] += effective
+    into[f"{state}_points"] += raw
+
+
+def _rounded(credit: Dict[str, float]) -> Dict:
+    return {field: _round_pts(credit[field]) for field in _CREDIT_FIELDS}
+
+
 def build_skill_tree_payload(
     credit: CreditFilter = "all",
     *,
@@ -83,6 +96,10 @@ def build_skill_tree_payload(
     Points are split equally between a task's tags, and a category gets the parts of its own tags, so
     it always equals the sum of its nodes plus untagged tasks. A check-in that gives points to two
     categories counts once in each and once at the root.
+
+    A node with a second home carries ``second_home``: where it is, and the points that check-ins on
+    this node gave there. The second home carries ``linked``: the nodes that give it points that way.
+    Both describe points already counted in the second home's own totals, so never add them up.
 
     ``credit`` controls effective ``points``:
     - ``all``: all credit states (except tasks with ``verification.credit_mode == 'verified_only'``,
@@ -162,9 +179,9 @@ def build_skill_tree_payload(
         if task.get("is_active") and task.get("category"):
             category_active_tasks[task["category"]].add(task["id"])
 
-    path_cache: Dict[int, str] = {}
+    path_cache: Dict[int, List[str]] = {}
 
-    def get_local_tag_path(tag_id: int) -> str:
+    def get_local_path_parts(tag_id: int) -> List[str]:
         if tag_id in path_cache:
             return path_cache[tag_id]
 
@@ -179,8 +196,14 @@ def build_skill_tree_payload(
             parts.insert(0, tag["name"])
             current_id = tag.get("parent_tag_id")
 
-        path_cache[tag_id] = "/".join(parts)
-        return path_cache[tag_id]
+        path_cache[tag_id] = parts
+        return parts
+
+    home_of = homes.second_homes(tags, get_local_path_parts) if active_tree_id == taxonomy.active_tree_identity()[0].strip() else {}
+    # By tag: what its check-ins gave to its second home, and by declaring tag: how many there were.
+    home_credit: Dict[int, Dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    linked_counts = Counter()
+    linked_last: Dict[int, datetime] = {}
 
     task_counts = Counter()
     verified_task_counts = Counter()
@@ -245,6 +268,14 @@ def build_skill_tree_payload(
         split_eff = eff_points / len(tag_ids)
         split_raw = raw_points / len(tag_ids)
         for tag_id in tag_ids:
+            home = home_of.get(tag_id)
+            if home is not None and home.tag_id in tag_ids:
+                _add_credit(home_credit[tag_id], split_eff, split_raw, state)
+                if earned:
+                    linked_counts[home.declared_by] += earned
+                    last = linked_last.get(home.declared_by)
+                    if comp_at is not None and (last is None or comp_at > last):
+                        linked_last[home.declared_by] = comp_at
             if earned:
                 task_counts[tag_id] += earned
                 if comp_at is not None and (
@@ -261,6 +292,27 @@ def build_skill_tree_payload(
             else:
                 tag_unverified_points[tag_id] += split_raw
 
+    linked_by_home: Dict[int, List[Dict]] = defaultdict(list)
+    for source_id, home in home_of.items():
+        if home.declared_by != source_id or home.tag_id is None:
+            continue
+        members = [tag_id for tag_id, other in home_of.items() if other.declared_by == source_id]
+        credit_sum = defaultdict(float)
+        for member in members:
+            for field, value in home_credit[member].items():
+                credit_sum[field] += value
+        active = set().union(*(tag_active_tasks.get(member, set()) for member in members))
+        linked_by_home[home.tag_id].append({
+            "tag_id": source_id,
+            "name": tags_by_id[source_id]["name"],
+            "category": tags_by_id[source_id].get("category"),
+            "path": "/".join(get_local_path_parts(source_id)),
+            **_rounded(credit_sum),
+            "completed_tasks": linked_counts[source_id],
+            "active_tasks": len(active & tag_active_tasks.get(home.tag_id, set())),
+            "last_completed_at": _iso_utc(linked_last.get(source_id)),
+        })
+
     def build_tag_node(tag: Dict):
         tag_id = tag["id"]
         pts = tag_points.get(tag_id, 0.0)
@@ -271,10 +323,18 @@ def build_skill_tree_payload(
         v_completed = verified_task_counts[tag_id]
         subtree_active = set(tag_active_tasks.get(tag_id, ()))
         last_at = tag_last_completed.get(tag_id)
+        home = home_of.get(tag_id)
+        # What this subtree gave to second homes, by their category.
+        given: Dict[str, Dict[str, float]] = defaultdict(lambda: defaultdict(float))
+        if home is not None:
+            given[home.category].update(home_credit[tag_id])
         children = []
 
         for child in sorted(children_by_parent.get(tag["id"], []), key=lambda item: item["name"]):
-            child_node, child_active, child_last = build_tag_node(child)
+            child_node, child_active, child_last, child_given = build_tag_node(child)
+            for home_category, credit_sum in child_given.items():
+                for field, value in credit_sum.items():
+                    given[home_category][field] += value
             children.append(child_node)
             pts += float(child_node["points"])
             v_pts += float(child_node["verified_points"])
@@ -298,10 +358,15 @@ def build_skill_tree_payload(
             "verified_completions": v_completed,
             "active_tasks": len(subtree_active),
             "last_completed_at": _iso_utc(last_at),
-            "path": get_local_tag_path(tag_id),
+            "path": "/".join(get_local_path_parts(tag_id)),
             "children": children,
         }
-        return node, subtree_active, last_at
+        if home is not None:
+            node["second_home"] = {"tag_id": home.tag_id, "category": home.category, "path": home.path,
+                                   **_rounded(given[home.category])}
+        if linked_by_home.get(tag_id):
+            node["linked"] = sorted(linked_by_home[tag_id], key=lambda item: item["name"])
+        return node, subtree_active, last_at, given
 
     root_active_tasks = sum(
         1 for task in tasks if task.get("is_active") and task.get("category") != governance.ERRAND
@@ -340,7 +405,7 @@ def build_skill_tree_payload(
         )
 
         for tag in root_tags:
-            tag_node, tag_active, tag_last = build_tag_node(tag)
+            tag_node, tag_active, tag_last, _ = build_tag_node(tag)
             category_children.append(tag_node)
             cat_active |= tag_active
             if tag_last is not None and (cat_last is None or tag_last > cat_last):
@@ -425,6 +490,7 @@ def build_skill_tree_node_detail(
         node_name = root_tag["name"]
         node_category = root_tag.get("category") or ""
         node_path = "/".join(get_tag_path_parts(root_tag["id"]))
+        home_of = homes.second_homes(tags, get_tag_path_parts)
 
         if owner_id is not None:
             matching_tasks = db.query(
@@ -455,6 +521,7 @@ def build_skill_tree_node_detail(
         node_name = category_key.title()
         node_category = category_key
         node_path = ""
+        home_of = {}
 
         if owner_id is not None:
             matching_tasks = db.query(
@@ -496,6 +563,8 @@ def build_skill_tree_node_detail(
     completed_tasks = 0
     verified_completions = 0
     last_completed_at: Optional[datetime] = None
+    home = home_of.get(node_tag_id) if node_tag_id is not None else None
+    home_credit: Dict[str, float] = defaultdict(float)
 
     if matching_task_ids:
         for total in _completion_totals(matching_task_ids):
@@ -516,6 +585,10 @@ def build_skill_tree_node_detail(
                 times, weight = 1, shares_by_task.get(tid, {}).get(category_key, 0)
             if not weight:
                 continue
+            if home is not None:
+                given = sum(1 for link_id in all_tids if link_id in subtree_tag_ids and link_id in home_of
+                            and home_of[link_id].category == home.category and home_of[link_id].tag_id in all_tids)
+                _add_credit(home_credit, eff_points * given / len(all_tids), raw_points * given / len(all_tids), state)
             pts += eff_points * weight
             if state == "verified":
                 v_pts += raw_points * weight
@@ -550,6 +623,7 @@ def build_skill_tree_node_detail(
             )
 
     active_rows.sort(key=lambda t: (due_sort_key(t), t["id"]))
+    tree = router.tree_view() if active_rows else None
     active_summaries = [
         {
             "id": t["id"],
@@ -558,7 +632,7 @@ def build_skill_tree_node_detail(
             "is_active": bool(t.get("is_active")),
             "due_date": _iso_utc(t.get("due_date")),
             "progress": progress_by_task.get(t["id"]),
-            "soul_tree_paths": [
+            "soul_tree_paths": homes.describe(t, [
                 {
                     "tag_id": link_id,
                     "category": tags_by_id[link_id].get("category"),
@@ -566,7 +640,7 @@ def build_skill_tree_node_detail(
                 }
                 for link_id in sorted(set(task_tags_map.get(t["id"], [])))
                 if link_id in tags_by_id
-            ],
+            ], tree),
         }
         for t in active_rows
     ]
@@ -625,6 +699,8 @@ def build_skill_tree_node_detail(
         "completed_tasks": completed_tasks,
         "verified_completions": verified_completions,
         "last_completed_at": _iso_utc(last_completed_at),
+        "second_home": None if home is None else {
+            "tag_id": home.tag_id, "category": home.category, "path": home.path, **_rounded(home_credit)},
         "active_tasks": active_summaries,
         "recent_completions": recent_completions,
     }

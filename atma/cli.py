@@ -1181,9 +1181,11 @@ def _cmd_task_list(args: argparse.Namespace) -> int:
     _ensure_api_on_path()
     _resolve_db_url()
     from utils.db import db
+    from utils import homes
     from utils.dharma import fetch_tasks, filter_tasks_by_category
 
     tasks = filter_tasks_by_category(fetch_tasks(active_only=not args.all, owner_id=_owner_id()), args.category)
+    homes.add_task_paths(tasks)
     if getattr(args, "kind", None):
         tasks = [task for task in tasks if task.get("kind") == args.kind]
     tags_by_task = _fetch_task_tags(db, [t["id"] for t in tasks])
@@ -1424,7 +1426,10 @@ def _cmd_task_reclassify(args: argparse.Namespace) -> int:
         action = "accept"
     else:
         action = "resuggest"
-    task = governance.reclassify(args.id, action, tag_id=tag_id, index=args.accept or 0, actor="cli")
+    if args.one_home and action != "set":
+        raise ValueError("--one-home goes with --tag or --path.")
+    task = governance.reclassify(args.id, action, tag_id=tag_id, index=args.accept or 0, actor="cli",
+                                 second_home=False if args.one_home else None)
     if not task:
         raise LookupError(f"Task #{args.id} not found.")
     task = _normalize_row(dict(task))
@@ -2234,6 +2239,8 @@ def _add_task_reclassify_args(p: argparse.ArgumentParser) -> None:
     which.add_argument("--resuggest", action="store_true", help="Classify the current title and description again.")
     which.add_argument("--accept", type=int, nargs="?", const=0, default=None, metavar="N",
                        help="Accept pending suggestion N (default 0).")
+    p.add_argument("--one-home", action="store_true",
+                   help="With --tag or --path: leave out the node's second home for this task.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_task_reclassify)
 

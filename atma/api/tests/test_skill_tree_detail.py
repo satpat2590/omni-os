@@ -424,6 +424,79 @@ def test_two_category_check_in_shares_points_and_every_view_agrees(clean_db):
     assert snapshot["counts"]["verified_completions"] == 1
 
 
+def _find_path(node, *names):
+    for name in names:
+        node = _find_child(node, name)
+    return node
+
+
+@pytest.mark.asyncio
+async def test_a_two_home_node_shows_in_both_places_without_counting_twice(clean_db, bridge):
+    """Yoga is one node: Physical holds it, Mindfulness lists it as linked, and the totals count it once."""
+    from utils import governance
+    from utils.data import TaskCreate
+
+    yoga = governance.create(TaskCreate(title="Yoga", priority=2), 1, 1)
+    # A style of yoga made later gets a lower place in tag order than its second home: order must not matter.
+    with clean_db.cursor() as cur:
+        from utils import router
+        flow_tag = router.resolve_tree_tag(cur, "physical", ["Movement", "Yoga", "Vinyasa and Power Yoga"])
+    flow = governance.create(TaskCreate(title="Flow hour", tag_id=flow_tag, priority=2), 1, 1)
+    once = governance.create(TaskCreate(title="Yoga for the back", tag_id=yoga["classification"]["tag_id"], priority=2), 1, 1)
+    governance.reclassify(once["id"], "set", tag_id=once["classification"]["tag_id"], second_home=False)
+    for row in (yoga, flow, once):
+        clean_db.query("INSERT INTO public.task_completions (task_id, points, credit_state, source)"
+                       " VALUES (%s, 10, 'verified', 'verifier')", (row["id"],))
+
+    tree = build_skill_tree_payload(owner_id=1)
+    node = _find_path(tree, "Physical", "Movement", "Yoga")
+    focus = _find_path(tree, "Mental", "Mindfulness and Focus")
+    assert tree["points"] == 30 and node["points"] == 20 and focus["points"] == 10
+    assert sum(child["points"] for child in tree["children"]) == 30
+    assert focus["children"] == []  # a linked node is not a child: nothing is added twice
+    home = node["second_home"]
+    assert (home["category"], home["path"], home["tag_id"]) == ("mental", ["Mindfulness and Focus"], focus["tag_id"])
+    assert home["points"] == home["verified_points"] == 10 and home["unverified_points"] == 0
+    [linked] = focus["linked"]
+    assert (linked["tag_id"], linked["name"], linked["category"]) == (node["tag_id"], "Yoga", "physical")
+    assert linked["points"] == 10 and linked["completed_tasks"] == 2 and linked["active_tasks"] == 2
+    assert linked["last_completed_at"] and linked["path"] == "Movement/Yoga"
+    # A style inherits the second home and shows its own share; the parent that has none shows nothing.
+    style = _find_path(node, "Vinyasa and Power Yoga")
+    assert style["second_home"]["points"] == 5 and "linked" not in style
+    assert "second_home" not in _find_path(tree, "Physical", "Movement")
+
+    detail = build_skill_tree_node_detail(tag_id=node["tag_id"], owner_id=1)
+    assert detail["second_home"] == home and detail["points"] == node["points"]
+    assert build_skill_tree_node_detail(tag_id=focus["tag_id"], owner_id=1)["second_home"] is None
+    shown = {t["id"]: t["soul_tree_paths"] for t in detail["active_tasks"]}
+    assert [p["category"] for p in shown[flow["id"]]] == ["physical", "mental"]
+    assert shown[flow["id"]][0]["second_home"] == {"category": "mental", "path": ["Mindfulness and Focus"], "linked": True}
+    assert len(shown[once["id"]]) == 1 and shown[once["id"]][0]["second_home"]["linked"] is False
+
+    # The bridge: lists carry the paths too, and every shape matches the API document.
+    _, token = connections.issue("observer", ["read"])
+    headers = {"Authorization": f"Bearer {token}"}
+    schema = bridge.openapi_document()
+    def check(name, value):
+        Draft202012Validator({"$ref": f"#/components/schemas/{name}", "components": schema["components"]}).validate(value)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=bridge.http_app(bridge.build_server(), {})),
+                               base_url="http://127.0.0.1:8765", headers=headers)
+    async with client as http:
+        tasks = {t["id"]: t for t in (await http.get("/api/tasks")).json()}
+        for row in tasks.values():
+            check("Task", row)
+        assert tasks[flow["id"]]["soul_tree_paths"] == shown[flow["id"]]
+        assert (await http.get(f"/api/tasks/{once['id']}")).json()["soul_tree_paths"] == shown[once["id"]]
+        history = {c["task_id"]: c for c in (await http.get("/api/completions")).json()}
+        for row in history.values():
+            check("Completion", row)
+        assert history[flow["id"]]["task_categories"] == ["physical", "mental"]
+        assert history[once["id"]]["task_categories"] == ["physical"]
+        check("SkillTree", (await http.get("/api/skill-tree")).json())
+        check("SkillTreeNodeDetail", (await http.get(f"/api/skill-tree/nodes/{node['tag_id']}")).json())
+
+
 def test_rest_skill_tree_detail_endpoints(clean_db, owner_app):
     ids = _seed_tree_hierarchy(clean_db)
     client = owner_app

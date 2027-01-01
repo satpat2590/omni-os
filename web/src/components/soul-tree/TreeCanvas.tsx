@@ -36,6 +36,8 @@ export interface TreeCanvasProps {
   aura: AtmaAura;
   theme: "dark" | "light";
   selectedNodeId: string | null;
+  /** Nodes joined to the selected one across categories (see ``linkedNodeIds``). */
+  homeLinkIds?: readonly string[];
   onSelectNode: (node: LayoutNode | null) => void;
   onDrillDown?: (nodeId: string) => void;
   onStepUp?: () => void;
@@ -43,6 +45,8 @@ export interface TreeCanvasProps {
   dharmaDocked?: boolean;
   inspectorOpen?: boolean;
 }
+
+const NO_LINKS: readonly string[] = [];
 
 interface HoverState {
   node: LayoutNode;
@@ -56,6 +60,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
     aura,
     theme,
     selectedNodeId,
+    homeLinkIds = NO_LINKS,
     onSelectNode,
     onDrillDown,
     onStepUp,
@@ -350,6 +355,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
         aura,
         theme,
         selectedNodeId,
+        homeLinkIds,
         hoveredNode: hoveredNodeRef.current,
         activePulse: pulseRef.current,
         hitIndex,
@@ -373,6 +379,7 @@ export const TreeCanvas = forwardRef<TreeCanvasHandle, TreeCanvasProps>(function
       aura,
       directChildrenByParentId,
       hitIndex,
+      homeLinkIds,
       labelOrder,
       layout,
       minimapBackdrop,

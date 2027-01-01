@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Clock,
   FolderTree,
+  Link2,
   Search,
   ShieldCheck,
   Sparkles,
@@ -21,6 +22,7 @@ import {
   type Task,
 } from "../../api/client";
 import { domainPalette } from "../../theme/domains";
+import { SecondHomeSwitch } from "../TaskHomes";
 import {
   type CatalogNode,
   formatCompactCount,
@@ -40,6 +42,8 @@ export interface NodeInspectorProps {
   dharmaDocked?: boolean;
   onClose: () => void;
   onCompleteTask: (task: Task) => void;
+  /** Called after a task's second home was switched. Without it, the switch is not offered. */
+  onTaskChanged?: (task: Task) => void;
   onSelectNodeId?: (id: string) => void;
   onDrillDown?: (id: string) => void;
   onStepUp?: () => void;
@@ -87,6 +91,7 @@ export function NodeInspector({
   dharmaDocked = false,
   onClose,
   onCompleteTask,
+  onTaskChanged,
   onSelectNodeId,
   onDrillDown,
   onStepUp,
@@ -155,10 +160,33 @@ export function NodeInspector({
     };
   }, [conn, credit, node.category, node.kind, node.tagId]);
 
-  const points = detail ? detail.points : node.points;
-  const verifiedPoints = detail ? detail.verified_points : node.verifiedPoints;
-  const selfVerifiedPoints = detail ? detail.self_verified_points : node.selfVerifiedPoints;
-  const unverifiedPoints = detail ? detail.unverified_points : node.unverifiedPoints;
+  async function secondHomeChanged(task: Task) {
+    onTaskChanged?.(task);
+    if (node.tagId === null) return;
+    try {
+      const fresh = await api.getSkillTreeNode(conn, node.tagId, credit);
+      setDetail((current) => (current?.tag_id === fresh.tag_id ? fresh : current));
+    } catch {
+      // The change is saved; the page catches up the next time it is opened.
+    }
+  }
+
+  const home = node.secondHome;
+  const homePalette = domainPalette(home?.category);
+  const homeNode = home?.tagId != null ? index.byTagId.get(home.tagId) : undefined;
+  const ownPoints = detail ? detail.points : node.points;
+  const homePoints = detail ? (detail.second_home?.points ?? 0) : (home?.points ?? 0);
+  // A two-home node's page is about everything done on it; each category counts only its own share.
+  const points = ownPoints + homePoints;
+  const verifiedPoints = detail
+    ? detail.verified_points + (detail.second_home?.verified_points ?? 0)
+    : node.verifiedPoints;
+  const selfVerifiedPoints = detail
+    ? detail.self_verified_points + (detail.second_home?.self_verified_points ?? 0)
+    : node.selfVerifiedPoints;
+  const unverifiedPoints = detail
+    ? detail.unverified_points + (detail.second_home?.unverified_points ?? 0)
+    : node.unverifiedPoints;
   const lastCompletedAt = detail ? detail.last_completed_at : node.lastCompletedAt;
   const creditSum = Math.max(0, verifiedPoints + selfVerifiedPoints + unverifiedPoints);
 
@@ -266,6 +294,25 @@ export function NodeInspector({
             </div>
           )}
 
+          {home && (
+            <div
+              className="mb-1 flex flex-wrap items-center gap-1 text-[11px]"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              <Link2 className="h-3 w-3" aria-hidden="true" />
+              <span>Also in</span>
+              <button
+                type="button"
+                disabled={!homeNode}
+                className="cursor-pointer border-0 bg-transparent p-0 text-left text-[11px] font-medium hover:underline disabled:cursor-default disabled:no-underline"
+                style={{ color: isDark ? homePalette.core : homePalette.deep, minHeight: "auto" }}
+                onClick={() => homeNode && onSelectNodeId?.(homeNode.id)}
+              >
+                {[homePalette.label, ...home.path].join(" › ")}
+              </button>
+            </div>
+          )}
+
           <h2
             className="m-0 truncate text-xl leading-tight font-semibold tracking-tight"
             style={{
@@ -347,6 +394,34 @@ export function NodeInspector({
 
       {/* Scrollable body */}
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        {home && (
+          <section aria-label="Where its points go">
+            <p className="m-0 text-xs" style={{ color: "var(--ink-secondary)" }}>
+              Builds {palette.label} and {homePalette.label}. Points are split equally.
+            </p>
+            {points > 0 && (
+              <>
+                <div
+                  className="mt-2 flex h-2 overflow-hidden rounded-full"
+                  style={{ background: "var(--border-subtle)" }}
+                  aria-hidden="true"
+                >
+                  <span style={{ width: `${(ownPoints / points) * 100}%`, background: palette.base }} />
+                  <span style={{ width: `${(homePoints / points) * 100}%`, background: homePalette.base }} />
+                </div>
+                <div className="mt-1 flex justify-between font-mono text-[11px] tabular-nums">
+                  <span style={{ color: isDark ? palette.core : palette.deep }}>
+                    {palette.label} {Math.round(ownPoints)}
+                  </span>
+                  <span style={{ color: isDark ? homePalette.core : homePalette.deep }}>
+                    {homePalette.label} {Math.round(homePoints)}
+                  </span>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
         {/* Dokim Credit Breakdown Bar */}
         <section aria-label="Dokim credit breakdown">
           <div
@@ -546,6 +621,56 @@ export function NodeInspector({
           </section>
         )}
 
+        {/* Nodes from other categories whose second home is here */}
+        {node.linked.length > 0 && (
+          <section aria-label="Linked from other categories">
+            <div
+              className="mb-2 text-[11px] font-medium tracking-wide uppercase"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              Linked here
+            </div>
+            <ul className="m-0 list-none space-y-1.5 p-0">
+              {node.linked.map((entry) => {
+                const other = index.byTagId.get(entry.tagId);
+                if (!other) return null;
+                const otherPalette = domainPalette(entry.category);
+                return (
+                  <li key={entry.tagId}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectNodeId?.(other.id)}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs"
+                      style={{
+                        background: surfaceCard,
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--ink-primary)",
+                      }}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ border: `1.5px dashed ${otherPalette.base}` }}
+                        />
+                        <span className="truncate font-medium">{other.name}</span>
+                        <span className="shrink-0 text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                          from {otherPalette.label}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums">
+                        {Math.round(entry.points)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-1.5 mb-0 text-[11px]" style={{ color: "var(--ink-muted)" }}>
+              Already counted in the points above.
+            </p>
+          </section>
+        )}
+
         {/* Loading / Offline / Error state */}
         {loading && (
           <div className="space-y-2.5 py-2" aria-live="polite">
@@ -617,6 +742,11 @@ export function NodeInspector({
                           )}
                           {task.due_date && <span>Due {task.due_date}</span>}
                         </div>
+                        {onTaskChanged && (
+                          <div className="mt-1">
+                            <SecondHomeSwitch conn={conn} task={task} onChanged={secondHomeChanged} />
+                          </div>
+                        )}
                       </div>
 
                       {canCheckIn && (

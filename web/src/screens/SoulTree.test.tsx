@@ -228,6 +228,149 @@ describe("SoulTree screen", () => {
     );
   });
 
+  it("shows a two-home node in both places, as one node with a split", async () => {
+    const yogaCredit = { verified_points: 15, self_verified_points: 0, unverified_points: 0 };
+    const counts = { completed_tasks: 3, verified_completions: 3, active_tasks: 1, last_completed_at: null };
+    const branch = (name: string, children: SkillTree["children"]) => ({
+      ...yogaCredit,
+      ...counts,
+      tag_id: null,
+      name,
+      category: name.toLowerCase(),
+      points: 15,
+      children,
+    });
+    const home = {
+      tag_id: 86,
+      category: "mental",
+      path: ["Mindfulness and Focus"],
+      points: 15,
+      ...yogaCredit,
+    };
+    const tree: SkillTree = {
+      ...sampleTree,
+      points: 30,
+      children: [
+        branch("Physical", [
+          {
+            ...yogaCredit,
+            ...counts,
+            tag_id: 12,
+            name: "Yoga",
+            category: "physical",
+            path: "Yoga",
+            points: 15,
+            second_home: home,
+            children: [],
+          },
+        ]),
+        branch("Mental", [
+          {
+            ...yogaCredit,
+            ...counts,
+            tag_id: 86,
+            name: "Mindfulness and Focus",
+            category: "mental",
+            path: "Mindfulness and Focus",
+            points: 15,
+            linked: [
+              {
+                tag_id: 12,
+                name: "Yoga",
+                category: "physical",
+                path: "Yoga",
+                points: 15,
+                ...yogaCredit,
+                completed_tasks: 3,
+                active_tasks: 1,
+                last_completed_at: null,
+              },
+            ],
+            children: [],
+          },
+        ]),
+      ],
+    };
+    const detail = (linked: boolean): SkillTreeNodeDetail => ({
+      ...strengthDetail,
+      tag_id: 12,
+      name: "Yoga",
+      path: "Yoga",
+      points: linked ? 15 : 30,
+      verified_points: linked ? 15 : 30,
+      self_verified_points: 0,
+      unverified_points: 0,
+      second_home: linked ? home : { ...home, points: 0, verified_points: 0 },
+      active_tasks: [
+        {
+          id: 5,
+          title: "Evening yoga",
+          kind: "task",
+          is_active: true,
+          due_date: null,
+          progress: null,
+          soul_tree_paths: [
+            {
+              tag_id: 12,
+              category: "physical",
+              path: ["Yoga"],
+              second_home: { category: "mental", path: ["Mindfulness and Focus"], linked },
+            },
+          ],
+        },
+      ],
+      recent_completions: [],
+    });
+    let linked = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") linked = false;
+        return new Response(JSON.stringify(init?.method === "POST" ? { id: 5 } : detail(linked)));
+      }),
+    );
+    const onTaskChanged = vi.fn();
+    render(
+      <SoulTree
+        conn={conn}
+        skillTree={tree}
+        credit="all"
+        onCreditChange={vi.fn()}
+        theme="dark"
+        canCheckIn
+        canManage
+        onCompleteTask={vi.fn()}
+        onTaskChanged={onTaskChanged}
+        onAddTask={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "List" }));
+    const list = screen.getByRole("list", { name: "Soul Tree canopy list" });
+    const expand = within(list).queryByRole("button", { name: /Expand Mindfulness and Focus/ });
+    if (expand) await userEvent.click(expand);
+    const entry = within(list).getByText("linked from Physical");
+    await userEvent.click(entry);
+
+    const page = await screen.findByRole("complementary", { name: "Inspect Yoga" });
+    const split = within(page).getByRole("region", { name: "Where its points go" });
+    expect(split).toHaveTextContent("Builds Physical and Mental. Points are split equally.");
+    expect(split).toHaveTextContent("Physical 15");
+    expect(split).toHaveTextContent("Mental 15");
+
+    await userEvent.click(
+      await within(page).findByRole("checkbox", { name: "Count Evening yoga as Mental too" }),
+    );
+    await waitFor(() => expect(split).toHaveTextContent("Mental 0"));
+    expect(split).toHaveTextContent("Physical 30");
+    expect(onTaskChanged).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(within(page).getByRole("button", { name: "Mental › Mindfulness and Focus" }));
+    const other = await screen.findByRole("complementary", { name: "Inspect Mindfulness and Focus" });
+    expect(within(other).getByRole("region", { name: "Linked from other categories" })).toHaveTextContent(
+      "from Physical",
+    );
+  });
+
   it("shows a serene dormant seed invitation with Add your first task CTA when empty", async () => {
     const onAddTask = vi.fn();
     const emptyTree: SkillTree = {

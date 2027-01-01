@@ -161,8 +161,11 @@ def tree_node_id(category, path):
     return node.id if node is not None else None
 
 
-def selection(cur, title, description, hint, tag_id, kind=None):
+def selection(cur, title, description, hint, tag_id, kind=None, second_home=None):
     """(category, decision) for a task. ``kind`` is the owner's choice: errand, task/routine, or None.
+
+    A node the owner picks (``tag_id``) brings its second home with it, as it does when Atma picks
+    the node. ``second_home=False`` links the picked node alone, and the decision remembers that.
 
     An errand links no tags and is stored under the ``errand`` category. ``task``/``routine`` tells
     the router this is growth, so it never files the task as an errand.
@@ -207,6 +210,13 @@ def selection(cur, title, description, hint, tag_id, kind=None):
             raise ValueError("The selected tag no longer exists")
         method, tags = "manual", [tag_id]
         node_id = tree_node_id(category, path)
+        home = router.second_home(category, path)
+        if home is None and second_home:
+            raise ValueError("This Soul Tree node has no second home")
+        if home is not None and second_home is False:
+            routed = dict(second_home=False)
+        elif home is not None:
+            tags.append(router.resolve_tree_tag(cur, home.category, list(home.path)))
     decision = dict(method=method, tag_id=tags[0] if tags else None, node_id=node_id, path=path, policy_version=2,
                     catalog_revision=taxonomy.revision(), assigned_category=category, hint=hint, input_title=title,
                     input_description=description, **routed)
@@ -403,21 +413,26 @@ def owner_feedback_kind(cur, previous, decision):
     suggested = [] if predicted or not automatic_before else [
         tag for tag in (router.find_tree_tag(cur, item["category"], item["path"])
                         for item in suggested_paths(previous)) if tag]
+    # The owner picks one node; its second home comes with it and is not a disagreement.
     chosen = set(decision_tags(decision))
-    if (predicted and set(predicted) == chosen) or (suggested and chosen and chosen <= set(suggested)):
+    picked = {decision["tag_id"]} if decision.get("tag_id") else set()
+    if (predicted and set(predicted) in (chosen, picked)) or (picked and picked <= set(suggested)):
         return "confirmation"
     return "correction" if automatic_before else "manual"
 
 
-def _refile(cur, task, tag_id, *, title, description, hint=None, kind=None, actor=None):
+def _refile(cur, task, tag_id, *, title, description, hint=None, kind=None, actor=None, second_home=None):
     """Replace a task's Soul Tree link and record the change in its history.
 
     ``tag_id`` is the owner's choice; None asks Atma to classify the task again (``kind`` keeps a
-    growth task growth). Returns the ``category`` and ``classification`` to write to the task.
+    growth task growth). Saving the same node again keeps an earlier choice to leave out its second
+    home, unless ``second_home`` says otherwise. Returns the ``category`` and ``classification`` to write to the task.
     """
     previous = task["classification"]
     before = linked_tags(cur, task["id"])
-    category, decision = selection(cur, title, description, hint, tag_id, kind)
+    if second_home is None and tag_id is not None and previous and previous.get("tag_id") == tag_id:
+        second_home = previous.get("second_home")
+    category, decision = selection(cur, title, description, hint, tag_id, kind, second_home)
     if tag_id is None and kind and not (previous or {}).get("kind_source"):
         decision.pop("kind_source", None)  # Atma kept the kind; the owner did not choose it
     for key in ("kind_source", "schedule_inferred"):
@@ -433,10 +448,11 @@ def _refile(cur, task, tag_id, *, title, description, hint=None, kind=None, acto
     return dict(category=category, classification=Json(decision))
 
 
-def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None, actor=None):
+def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None, actor=None, second_home=None):
     """Set, clear or re-suggest a task's Soul Tree node. Archived tasks too, without unarchiving them.
 
-    ``set`` links ``tag_id``; ``clear`` unlinks every tag and files the task as unclassified;
+    ``set`` links ``tag_id`` and its second home, if the node has one (``second_home=False`` leaves
+    that out for this task, True puts it back); ``clear`` unlinks every tag and files the task as unclassified;
     ``resuggest`` asks Atma to classify the current title and description again; ``accept`` links
     the pending suggestion at ``index``. Each records a classification_feedback row with ``actor``
     and the tags linked before. The task's points follow it: credit reads its current tags.
@@ -450,6 +466,8 @@ def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None
         raise ValueError(f"Action must be one of {', '.join(RECLASSIFY_ACTIONS)}")
     if (action == "set") != (tag_id is not None):
         raise ValueError("Pass tag_id with set, and only with set")
+    if second_home is not None and action != "set":
+        raise ValueError("Pass second_home only with set")
     with (nullcontext(cursor) if cursor is not None else db.cursor()) as cur:
         cur.execute(LOCK)
         cur.execute("SELECT * FROM tasks WHERE id=%s FOR UPDATE", (task_id,))
@@ -468,7 +486,7 @@ def reclassify(task_id, action, *, tag_id=None, index=0, owner=None, cursor=None
                 raise ValueError("This suggestion is no longer in the Soul Tree. Request a new suggestion.")
             values = _refile(cur, task, router.resolve_tree_tag(cur, item["category"], list(item["path"])), **text)
         elif action == "set":
-            values = _refile(cur, task, tag_id, **text)
+            values = _refile(cur, task, tag_id, second_home=second_home, **text)
         elif action == "resuggest":
             values = _refile(cur, task, None, kind=growth_kind(task), **text)
         else:

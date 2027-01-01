@@ -24,6 +24,7 @@ import {
   formatCompactCount,
   getAncestryTrail,
   getSiblings,
+  linkedNodeIds,
   searchSoulTreeIndex,
 } from "../components/soul-tree/treeIndex";
 import {
@@ -49,6 +50,7 @@ export interface SoulTreeProps {
   canCheckIn: boolean;
   canManage: boolean;
   onCompleteTask: (task: Task) => void;
+  onTaskChanged?: (task: Task) => void;
   onAddTask: () => void;
   pulseSignal?: SoulTreePulse | null;
   dharmaDocked?: boolean;
@@ -65,6 +67,7 @@ export function SoulTree({
   canCheckIn,
   canManage,
   onCompleteTask,
+  onTaskChanged,
   onAddTask,
   pulseSignal,
   dharmaDocked = false,
@@ -231,6 +234,17 @@ export function SoulTree({
     return catalogIndex.byId.get(selectedNodeId) ?? null;
   }, [catalogIndex, selectedNodeId]);
 
+  // The selected node's links across categories, each drawn to the nearest branch in view.
+  const homeLinkIds = useMemo(() => {
+    if (!catalogIndex || !layout) return [];
+    const seen = linkedNodeIds(catalogIndex, selectedNodeId).flatMap((id) => {
+      const trail = [id, ...(catalogIndex.byId.get(id)?.ancestorIds ?? [])];
+      const shown = trail.find((other) => layout.byId.has(other));
+      return shown && shown !== "root" && shown !== selectedNodeId ? [shown] : [];
+    });
+    return Array.from(new Set(seen));
+  }, [catalogIndex, layout, selectedNodeId]);
+
   const handleSelectNode = useCallback((node: { id: string } | null) => {
     setSelectedNodeId(node ? node.id : null);
   }, []);
@@ -284,6 +298,7 @@ export function SoulTree({
             aura={aura}
             theme={theme}
             selectedNodeId={selectedNodeId}
+            homeLinkIds={homeLinkIds}
             onSelectNode={handleSelectNode}
             onDrillDown={handleDrillDown}
             onStepUp={handleStepUp}
@@ -1046,6 +1061,7 @@ export function SoulTree({
           dharmaDocked={dharmaDocked}
           onClose={() => setSelectedNodeId(null)}
           onCompleteTask={onCompleteTask}
+          onTaskChanged={canManage ? onTaskChanged : undefined}
           onSelectNodeId={navigateToCatalogNode}
           onDrillDown={handleDrillDown}
           onStepUp={handleStepUp}

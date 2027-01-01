@@ -1047,6 +1047,7 @@ export function App() {
                   canCheckIn={canCheckInPerm}
                   canManage={canManage}
                   onCompleteTask={(task) => setView({ name: "complete", task, returnTo: "tree" })}
+                  onTaskChanged={reclassified}
                   onAddTask={() => setView({ name: "add", returnTo: "tree" })}
                   pulseSignal={pulseSignal}
                   dharmaDocked={dharmaDocked}

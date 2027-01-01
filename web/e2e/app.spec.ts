@@ -451,3 +451,74 @@ test("Dharma calendar plans an untimed errand and a daily routine", async ({ pag
   await calendar.getByRole("button", { name: "Day", exact: true }).click();
   await expect(calendar.getByText(gym, { exact: true })).toHaveCount(1);
 });
+
+test("a yoga task shows in both of its categories, and one of them can be switched off", async ({
+  page,
+}, info) => {
+  const shot = async (name: string) => {
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` });
+  };
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const title = unique(info.project.name, "Yoga");
+  await pairHere(page);
+  const headers = { Authorization: `Bearer ${await storedCredential(page)}` };
+  const post = async (url: string, data: object) => {
+    const answer = await page.request.post(url, {
+      headers: { ...headers, "Idempotency-Key": `${title} ${url} ${JSON.stringify(data)}` },
+      data,
+    });
+    expect(answer.ok(), await answer.text()).toBe(true);
+    return answer.json();
+  };
+  // "Yoga" is an everyday phrase the tree knows, so this needs no classifier. It gives the node to pick.
+  const known = await post("/api/tasks", { title: "Yoga", kind: "task" });
+  const task = await post("/api/tasks", {
+    title,
+    kind: "routine",
+    routine: { kind: "weekly", count: 3 },
+    tag_id: known.classification.tag_id,
+  });
+  await post(`/api/tasks/${task.id}/complete`, {});
+  await page.reload();
+  await goToDharma(page);
+  const card = page.getByTestId(`task-${task.id}`);
+  await expect(card).toContainText("Physical + Mental · Yoga");
+  await shot("1-today");
+
+  await nav.getByRole("button", { name: "Soul Tree" }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const list = page.getByRole("list", { name: "Soul Tree canopy list" });
+  await expect(list).toBeVisible();
+  await shot("2-list");
+  await expect(list).toContainText("1 linked");
+  await page.getByRole("button", { name: "Expand tier" }).click();
+  await shot("2b-list-open");
+  await list.getByText("linked from Physical").first().click();
+  const inspector = page.getByRole("complementary", { name: "Inspect Yoga" });
+  const split = inspector.getByRole("region", { name: "Where its points go" });
+  await expect(split).toContainText("Builds Physical and Mental. Points are split equally.");
+  // Other browsers add yoga to the same database, so this only looks for both shares.
+  await expect(split).toContainText(/Physical [1-9]/);
+  await expect(split).toContainText(/Mental [1-9]/);
+  await shot("3-page");
+  await page.getByRole("button", { name: "Tree", exact: true }).click();
+  await page.waitForTimeout(process.env.E2E_SHOTS ? 2500 : 0);
+  await shot("4-tree");
+
+  const toggle = inspector.getByRole("checkbox", { name: `Count ${title} as Mental too` });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await shot("5-switched-off");
+  const saved = await (await page.request.get(`/api/tasks/${task.id}`, { headers })).json();
+  expect(saved.soul_tree_paths).toHaveLength(1);
+  expect(saved.soul_tree_paths[0].second_home.linked).toBe(false);
+
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await goToHistory(page);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: title }).getByText("Physical + Mental", { exact: true }),
+  ).toBeVisible();
+  await shot("6-history");
+});

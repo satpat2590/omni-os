@@ -128,7 +128,14 @@ If it is slow or down, the scores decide alone.
 
 **Two homes.** Some activities belong to two roots: yoga is physical and mental. Such a node names
 the other one in the tree (`also_in`), and a task on it, or on a node under it, is linked to both.
+That holds whoever chose the node: the activity catalog, the classifier, or you by hand. One task can
+leave its second home out (`second_home: false` when setting its node, `--one-home` in the CLI).
 `ATMA_CLASSIFIER_MULTI_ROOT=0` links one root only.
+
+The app shows such a node in both places. Under its second home it is a *linked* entry: the same node,
+with only the points it gave there, which that place's totals already include. In the skill-tree payload the
+node carries `second_home` and its second home carries `linked`; neither is ever added to a total. A task's
+`soul_tree_paths` starts with its chosen node, whose `second_home.linked` says whether the task counts there too.
 
 The older `local` backend scores each tree level with lexical, stem and n-gram overlap.
 

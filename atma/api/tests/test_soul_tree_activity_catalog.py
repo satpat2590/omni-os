@@ -114,7 +114,8 @@ def test_every_entry_matches_itself_to_its_own_nodes():
             if entry.is_errand:
                 assert hit.is_errand, text
             else:
-                assert [p.node_id for p in hit.paths] == list(entry.nodes), text
+                # A node's second home comes after the entry's own nodes, marked as such.
+                assert [p.node_id for p in hit.paths if p.source is None] == list(entry.nodes), text
                 assert hit.how in ("phrase", "alias", "tokens")
 
 
