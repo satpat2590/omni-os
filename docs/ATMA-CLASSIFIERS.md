@@ -128,6 +128,8 @@ If it is slow or down, the scores decide alone.
 
 **Two homes.** Some activities belong to two roots: yoga is physical and mental. Such a node names
 the other one in the tree (`also_in`), and a task on it, or on a node under it, is linked to both.
+That holds whoever chose the node: the activity catalog, the classifier, or you by hand. One task can
+leave its second home out (`second_home: false` when setting its node, `--one-home` in the CLI).
 `ATMA_CLASSIFIER_MULTI_ROOT=0` links one root only.
 
 The older `local` backend scores each tree level with lexical, stem and n-gram overlap.

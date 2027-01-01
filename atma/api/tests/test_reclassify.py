@@ -400,6 +400,111 @@ async def test_patch_archived_automatic_task_resuggests_without_unarchiving(rout
         assert [c["kind"] for c in shown["classification_history"]][-1] == "resuggest"
 
 
+YOGA = ("Movement", "Yoga")
+FOCUS = ("Mindfulness and Focus",)
+
+
+def _homes(db, task_id):
+    with db.cursor() as cur:
+        paths = router.tag_paths_for(cur, governance.linked_tags(cur, task_id))
+    return sorted((p["category"], tuple(p["path"])) for p in paths)
+
+
+BOTH = [("mental", FOCUS), ("physical", YOGA)]
+
+
+@pytest.mark.parametrize("title", ["Yoga", "yoga class", "Practice yoga every day"])
+def test_an_everyday_activity_links_both_homes(routing, clean_db, title):
+    """The activity catalog answers before the classifier, and follows the same rule."""
+    routing(_ByTitle(ROUTES))
+    shown = governance.preview(title)
+    assert shown["method"] == "catalog" and [s["category"] for s in shown["suggestions"]] == ["physical", "mental"]
+    task = governance.create(TaskCreate(title=title, priority=2), 1, 1)
+    assert task["category"] == "physical" and _homes(clean_db, task["id"]) == BOTH
+
+
+def test_one_root_only_when_the_setting_says_so(routing, clean_db, monkeypatch):
+    routing(_ByTitle(ROUTES))
+    monkeypatch.setenv("ATMA_CLASSIFIER_MULTI_ROOT", "0")
+    typed = governance.create(TaskCreate(title="Yoga", priority=2), 1, 1)
+    picked = governance.create(TaskCreate(title="Studio hour", tag_id=_tag(clean_db, "physical", *YOGA), priority=2), 1, 1)
+    assert _homes(clean_db, typed["id"]) == _homes(clean_db, picked["id"]) == [("physical", YOGA)]
+
+
+def test_a_node_picked_by_hand_brings_its_second_home(routing, clean_db):
+    routing(_ByTitle(ROUTES))
+    yoga = _tag(clean_db, "physical", *YOGA)
+    created = governance.create(TaskCreate(title="Studio hour", tag_id=yoga, priority=2), 1, 1)
+    assert created["category"] == "physical" and created["classification"]["tag_id"] == yoga
+    assert _homes(clean_db, created["id"]) == BOTH
+
+    # A style under Yoga inherits the second home; a node without one still links alone.
+    flow = _tag(clean_db, "physical", *YOGA, "Vinyasa and Power Yoga")
+    governance.reclassify(created["id"], "set", tag_id=flow)
+    assert _homes(clean_db, created["id"]) == [("mental", FOCUS), ("physical", (*YOGA, "Vinyasa and Power Yoga"))]
+    bells = _tag(clean_db, "physical", "Strength Training", "Kettlebell Training")
+    governance.edit(created["id"], {"tag_id": bells})
+    assert _linked(clean_db, created["id"]) == [bells]
+    with pytest.raises(ValueError, match="no second home"):
+        governance.reclassify(created["id"], "set", tag_id=bells, second_home=True)
+
+
+def test_one_task_can_leave_out_its_second_home(routing, clean_db):
+    routing(_ByTitle(ROUTES))
+    yoga = _tag(clean_db, "physical", *YOGA)
+    task = governance.create(TaskCreate(title="Yoga", priority=2), 1, 1)
+    complete_task_record(task["id"], CompletionData())
+    both = build_skill_tree_payload(owner_id=1)
+    assert _node(both, "Mental")["points"] == _node(both, "Physical")["points"] > 0
+
+    row = governance.reclassify(task["id"], "set", tag_id=yoga, second_home=False)
+    assert row["classification"]["second_home"] is False and _linked(clean_db, task["id"]) == [yoga]
+    one = build_skill_tree_payload(owner_id=1)
+    assert _node(one, "Mental")["points"] == 0 and one["points"] == both["points"]
+
+    # Saving the same node again keeps the choice; asking for the second home restores it.
+    governance.edit(task["id"], {"tag_id": yoga, "title": "Evening yoga"})
+    assert _linked(clean_db, task["id"]) == [yoga]
+    row = governance.reclassify(task["id"], "set", tag_id=yoga, second_home=True)
+    assert "second_home" not in row["classification"] and _homes(clean_db, task["id"]) == BOTH
+    with pytest.raises(ValueError, match="only with set"):
+        governance.reclassify(task["id"], "clear", second_home=False)
+    assert [c["kind"] for c in _history(clean_db, task["id"])] == ["correction", "manual", "manual"]
+
+
+def test_picking_what_atma_predicted_is_a_confirmation_with_or_without_the_second_home(routing, clean_db):
+    routing(_ByTitle({"studio": ("physical", list(YOGA))}))
+    yoga = _tag(clean_db, "physical", *YOGA)
+    sure = governance.create(TaskCreate(title="Studio hour", priority=2), 1, 1)
+    governance.reclassify(sure["id"], "set", tag_id=yoga)
+    routing(_ByTitle({"studio": ("physical", list(YOGA))}, confidence=0.3))
+    unsure = governance.create(TaskCreate(title="Studio hour two", priority=2), 1, 1)
+    assert _linked(clean_db, unsure["id"]) == []
+    governance.accept_suggestion(unsure["id"])
+    for task in (sure, unsure):
+        assert _homes(clean_db, task["id"]) == BOTH
+        assert [c["kind"] for c in _history(clean_db, task["id"])] == ["confirmation"]
+
+
+async def test_rest_and_cli_can_leave_out_the_second_home(routing, clean_db, bridge):
+    routing(_ByTitle(ROUTES))
+    yoga = _tag(clean_db, "physical", *YOGA)
+    task = governance.create(TaskCreate(title="Yoga", priority=2), 1, 1)
+    _, writer = connections.issue("desk", ["manage"])
+    server = bridge.build_server()
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=bridge.http_app(server, {})), base_url=BASE)
+    async with client as http:
+        for n, (choice, homes) in enumerate([(False, BOTH[1:]), (True, BOTH)]):
+            r = await http.post(f"/api/tasks/{task['id']}/classification", headers=_auth(writer, f"home-{n}"),
+                                json={"action": "set", "tag_id": yoga, "second_home": choice})
+            assert r.status_code == 200, r.text
+            assert _homes(clean_db, task["id"]) == homes
+    tid = str(task["id"])
+    _cli("task", "reclassify", tid, "--path", "physical/Movement/Yoga", "--one-home")
+    assert _homes(clean_db, task["id"]) == BOTH[1:]
+    assert atma_cli.main(["task", "reclassify", tid, "--clear", "--one-home"]) != 0
+
+
 def test_cli_reclassify_and_edit_follow_the_same_rules(routing, clean_db):
     routing(_ByTitle(ROUTES))
     wrong = _tag(clean_db, "mental", "Writing", "Creative Writing")

@@ -165,6 +165,7 @@ class CatalogPath:
     category: str
     path: tuple[str, ...]
     node_id: str
+    source: str | None = None  # "also_in" for a node's second home
 
 
 @dataclass(frozen=True)
@@ -188,7 +189,8 @@ class Match:
         return out
 
     def items(self) -> list[dict[str, Any]]:
-        return [dict(category=p.category, path=list(p.path), node_id=p.node_id, confidence=1.0)
+        return [dict(category=p.category, path=list(p.path), node_id=p.node_id, confidence=1.0,
+                     **({"source": p.source} if p.source else {}))
                 for p in self.paths]
 
 
@@ -199,6 +201,8 @@ class Catalog:
     entries: tuple[Activity, ...] = ()
     source: str | None = None
     resolved: dict[str, tuple[CatalogPath, ...]] = field(default_factory=dict)
+    # The second home of each entry that names one node, when that node has one (Yoga: mental too).
+    homes: dict[str, CatalogPath] = field(default_factory=dict)
     skipped: tuple[str, ...] = ()
     _exact: dict[str, tuple[Activity, str]] = field(default_factory=dict)
     _tokens: dict[frozenset[str], Activity] = field(default_factory=dict)
@@ -244,6 +248,9 @@ class Catalog:
         paths = self.resolved.get(entry.phrase, ())
         if not paths or (hint and paths[0].category != hint):
             return None
+        home = self.homes.get(entry.phrase)
+        if home is not None and second_homes_enabled():
+            paths = (*paths, home)
         return Match(entry, paths, how, self.revision)
 
     def paths(self, hint: str | None = None) -> dict[str, dict[tuple[str, ...], tuple[str, ...]]]:
@@ -566,6 +573,7 @@ def load() -> Catalog:
         print(f"[WARN] activity catalog {path}: {len(errors)} problem(s), e.g. {errors[0]}")
     catalog.source = str(path)
     resolved: dict[str, tuple[CatalogPath, ...]] = {}
+    homes: dict[str, CatalogPath] = {}
     skipped: list[str] = []
     if any(not e.is_errand for e in catalog.entries):
         try:
@@ -581,10 +589,14 @@ def load() -> Catalog:
                 skipped.append(entry.phrase)
                 continue
             resolved[entry.phrase] = tuple(CatalogPath(n.category, tuple(n.path), n.id) for n in nodes)
+            home = tree.second_home(nodes[0].id) if len(nodes) == 1 else None
+            if home is not None:
+                homes[entry.phrase] = CatalogPath(home.category, tuple(home.path), home.id, "also_in")
     if skipped:
         print(f"[WARN] activity catalog {path}: {len(skipped)} entr(ies) point at missing Soul Tree "
               f"nodes and are skipped (run `atma soul-tree validate`).")
     catalog.resolved = resolved
+    catalog.homes = homes
     catalog.skipped = tuple(skipped)
     with _lock:
         _cache.clear()
@@ -620,6 +632,11 @@ def reset() -> None:
 def revision() -> int:
     """The active catalog's revision, recorded on every decision as ``catalog_revision``."""
     return load().revision
+
+
+def second_homes_enabled() -> bool:
+    """Whether a task may link nodes in two roots (``ATMA_CLASSIFIER_MULTI_ROOT``, on by default)."""
+    return os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0"
 
 
 def match(title: str, description: str | None = "", hint: str | None = None, *,

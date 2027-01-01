@@ -3430,7 +3430,8 @@ export interface components {
          * ReclassifyBody
          * @description The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.
          *
-         *     set links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the
+         *     set links tag_id, and the node's second home if it has one (second_home false leaves that out,
+         *     true puts it back); clear removes the Soul Tree node (unclassified); resuggest classifies the
          *     current title and description again; accept links the pending suggestion at index.
          */
         ReclassifyBody: {
@@ -3449,6 +3450,11 @@ export interface components {
              * @default 0
              */
             index?: number;
+            /**
+             * Second Home
+             * @default null
+             */
+            second_home?: boolean | null;
             /**
              * Request Id
              * @default null

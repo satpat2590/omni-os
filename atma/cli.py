@@ -1424,7 +1424,10 @@ def _cmd_task_reclassify(args: argparse.Namespace) -> int:
         action = "accept"
     else:
         action = "resuggest"
-    task = governance.reclassify(args.id, action, tag_id=tag_id, index=args.accept or 0, actor="cli")
+    if args.one_home and action != "set":
+        raise ValueError("--one-home goes with --tag or --path.")
+    task = governance.reclassify(args.id, action, tag_id=tag_id, index=args.accept or 0, actor="cli",
+                                 second_home=False if args.one_home else None)
     if not task:
         raise LookupError(f"Task #{args.id} not found.")
     task = _normalize_row(dict(task))
@@ -2234,6 +2237,8 @@ def _add_task_reclassify_args(p: argparse.ArgumentParser) -> None:
     which.add_argument("--resuggest", action="store_true", help="Classify the current title and description again.")
     which.add_argument("--accept", type=int, nargs="?", const=0, default=None, metavar="N",
                        help="Accept pending suggestion N (default 0).")
+    p.add_argument("--one-home", action="store_true",
+                   help="With --tag or --path: leave out the node's second home for this task.")
     p.add_argument("--json", action="store_true", help="Emit JSON output.")
     p.set_defaults(func=_cmd_task_reclassify)
 

@@ -8114,7 +8114,7 @@
       },
       "ReclassifyBody": {
         "additionalProperties": false,
-        "description": "The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.\n\nset links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the\ncurrent title and description again; accept links the pending suggestion at index.",
+        "description": "The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.\n\nset links tag_id, and the node's second home if it has one (second_home false leaves that out,\ntrue puts it back); clear removes the Soul Tree node (unclassified); resuggest classifies the\ncurrent title and description again; accept links the pending suggestion at index.",
         "properties": {
           "action": {
             "enum": [
@@ -8145,6 +8145,18 @@
             "minimum": 0,
             "title": "Index",
             "type": "integer"
+          },
+          "second_home": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Second Home"
           },
           "request_id": {
             "anyOf": [

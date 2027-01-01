@@ -326,12 +326,14 @@ ReclassifyAction = Literal["set", "clear", "resuggest", "accept"]
 class ReclassifyBody(BaseModel):
     """The body of ``POST /api/tasks/{task_id}/classification``. Works on archived tasks.
 
-    set links tag_id; clear removes the Soul Tree node (unclassified); resuggest classifies the
+    set links tag_id, and the node's second home if it has one (second_home false leaves that out,
+    true puts it back); clear removes the Soul Tree node (unclassified); resuggest classifies the
     current title and description again; accept links the pending suggestion at index."""
     model_config = ConfigDict(extra="forbid")
     action: ReclassifyAction
     tag_id: Annotated[int, Field(ge=1)] | None = None
     index: Annotated[int, Field(ge=0, le=20)] = 0
+    second_home: bool | None = None
     request_id: RequestId | None = None
 
 
@@ -606,19 +608,23 @@ def archive_task(credential, request_id: RequestId, task_id: int) -> dict[str, A
 def reclassify_task(credential, task_id: int, action: ReclassifyAction,
                     request_id: RequestId | None = None,
                     tag_id: Annotated[int, Field(ge=1)] | None = None,
-                    index: Annotated[int, Field(ge=0, le=20)] = 0) -> dict[str, Any]:
+                    index: Annotated[int, Field(ge=0, le=20)] = 0,
+                    second_home: bool | None = None) -> dict[str, Any]:
     """Change a task's Soul Tree node, including a completed or archived task, without unarchiving it.
-    action set links tag_id (see atma_list_tags); clear removes the node (unclassified);
+    action set links tag_id (see atma_list_tags). A node that builds two areas (Yoga: physical and
+    mental) links both; second_home false counts this task in the first only, true restores it. clear removes the node (unclassified);
     resuggest classifies the current title and description again; accept links pending suggestion
     index. Pass a stable request_id for idempotent retries; omit it to generate a one-off ID.
     Its points move with it. Every change is kept in the task's classification_history."""
     def apply(cur, identity):
         result = governance.reclassify(task_id, action, tag_id=tag_id, index=index, owner=connections.owner_id(),
-                                       cursor=cur, actor=f"connection:{identity['id']}")
+                                       cursor=cur, actor=f"connection:{identity['id']}", second_home=second_home)
         if not result:
             raise NotFound("Unknown task")
         return result
     args = {"task_id": task_id, "action": action, "tag_id": tag_id, "index": index}
+    if second_home is not None:
+        args["second_home"] = second_home
     rid = request_id or f"mcp:{uuid.uuid4()}"
     return connections.command(credential, "manage", rid, "reclassify", args, apply)
 

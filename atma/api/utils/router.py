@@ -241,7 +241,7 @@ def _settings() -> tuple:
         _backend(),
         nlp_dir(),
         index_cache_dir(),
-        os.environ.get("ATMA_CLASSIFIER_MULTI_ROOT", "1").strip() != "0",
+        taxonomy.second_homes_enabled(),
         os.environ.get("ATMA_SOUL_TREE_PATH", "").strip(),
         os.environ.get("ATMA_SOUL_TREE_PACK", "").strip(),
         os.environ.get("ATMA_SOUL_TREE_REGISTRY", "").strip(),
@@ -692,9 +692,8 @@ def _route_tree(title: str, description: str | None = "", hint: str | None = Non
     # A second home is written in the tree by a person, so it needs no score of its own: it is as sure
     # as the primary. It takes the one spare place before a guessed second tag does.
     if paths and _settings()[3]:
-        homes = [h for h in tree.second_homes(paths[0]["node_id"]) if h.category != paths[0]["category"]]
-        if homes:
-            home = homes[0]
+        home = tree.second_home(paths[0]["node_id"])
+        if home is not None:
             rest = [p for p in paths[1:] if p["node_id"] != home.id]
             paths = [paths[0], {"category": home.category, "path": list(home.path), "node_id": home.id,
                                 "confidence": paths[0]["confidence"], "source": "also_in"}]
@@ -805,6 +804,23 @@ def tree_has_path(category: str, path: list[str]) -> bool:
         return False
     tree = SoulTreeView.load_default(os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or None)
     return tree.find_by_path(category, path) is not None
+
+
+def second_home(category: str, path: list[str]):
+    """The node in another root that a task on this Soul Tree path also belongs to, or None.
+
+    The same rule whoever chose the node: Atma, the activity catalog, or the owner by hand.
+    """
+    from .classifiers import SoulTreeView
+
+    if not path or not taxonomy.second_homes_enabled():
+        return None
+    try:
+        tree = SoulTreeView.load_default(os.environ.get("ATMA_SOUL_TREE_PATH", "").strip() or None)
+    except Exception:  # an unreadable tree must not stop the owner choosing a node
+        return None
+    node = tree.find_by_path(str(category), list(path))
+    return tree.second_home(node.id) if node is not None else None
 
 
 def tag_path(cur, tag_id: int) -> tuple[str | None, list[str]]:
