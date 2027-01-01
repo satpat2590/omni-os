@@ -15,7 +15,9 @@ from utils.dharma import (
     _iso_utc,
     _normalize_credit_state,
     _task_credit_mode,
+    category_shares,
     due_sort_key,
+    fetch_category_shares,
     parse_datetime,
 )
 
@@ -78,6 +80,10 @@ def build_skill_tree_payload(
     tag nodes. A negative penalty still changes the point totals and does not
     count. ``credit`` does not change these counters.
 
+    Points are split equally between a task's tags, and a category gets the parts of its own tags, so
+    it always equals the sum of its nodes plus untagged tasks. A check-in that gives points to two
+    categories counts once in each and once at the root.
+
     ``credit`` controls effective ``points``:
     - ``all``: all credit states (except tasks with ``verification.credit_mode == 'verified_only'``,
       which contribute 0 effective points until ``credit_state == 'verified'``)
@@ -136,7 +142,10 @@ def build_skill_tree_payload(
     for tag in tags:
         children_by_parent[tag.get("parent_tag_id")].append(tag)
 
-    task_category_by_id = {task["id"]: task.get("category") for task in tasks}
+    shares_by_task = category_shares(
+        tasks, [(row["task_id"], tags_by_id[row["tag_id"]].get("category")) for row in task_tag_rows
+                if row["tag_id"] in tags_by_id]
+    )
     task_credit_mode_by_id = {task["id"]: _task_credit_mode(task) for task in tasks}
     active_task_ids = {task["id"] for task in tasks if task.get("is_active")}
     task_tags_map = defaultdict(list)
@@ -212,9 +221,8 @@ def build_skill_tree_payload(
             if comp_at is not None and (root_last_completed is None or comp_at > root_last_completed):
                 root_last_completed = comp_at
 
-        category = task_category_by_id.get(task_id)
-        if category:
-            category_points[category] += eff_points
+        for category, share in shares_by_task.get(task_id, {}).items():
+            category_points[category] += eff_points * share
             if earned:
                 category_completions[category] += earned
                 if comp_at is not None and (
@@ -222,13 +230,13 @@ def build_skill_tree_payload(
                 ):
                     category_last_completed[category] = comp_at
             if state == "verified":
-                category_verified_points[category] += raw_points
+                category_verified_points[category] += raw_points * share
                 if earned:
                     category_verified_completions[category] += earned
             elif state == "self_verified":
-                category_self_verified_points[category] += raw_points
+                category_self_verified_points[category] += raw_points * share
             else:
-                category_unverified_points[category] += raw_points
+                category_unverified_points[category] += raw_points * share
 
         tag_ids = task_tags_map.get(task_id, [])
         if not tag_ids:
@@ -452,22 +460,25 @@ def build_skill_tree_node_detail(
             matching_tasks = db.query(
                 """SELECT t.*
                      FROM public.tasks t
-                    WHERE t.category = %s
+                    WHERE (t.category = %s OR EXISTS (SELECT 1 FROM public.task_tags tt
+                                                       WHERE tt.task_id = t.id AND tt.tag_id = ANY(%s)))
                       AND (t.assigned_to = %s OR t.assigned_to IS NULL)
                     ORDER BY t.id""",
-                (category_key, int(owner_id)),
+                (category_key, list(subtree_tag_ids), int(owner_id)),
             )
         else:
             matching_tasks = db.query(
                 """SELECT t.*
                      FROM public.tasks t
-                    WHERE t.category = %s
+                    WHERE (t.category = %s OR EXISTS (SELECT 1 FROM public.task_tags tt
+                                                       WHERE tt.task_id = t.id AND tt.tag_id = ANY(%s)))
                     ORDER BY t.id""",
-                (category_key,),
+                (category_key, list(subtree_tag_ids)),
             )
 
     matching_task_ids = [t["id"] for t in matching_tasks]
     task_credit_mode_by_id = {t["id"]: _task_credit_mode(t) for t in matching_tasks}
+    shares_by_task = fetch_category_shares(matching_tasks) if node_kind == "category" else {}
 
     task_tags_map: Dict[int, List[int]] = defaultdict(list)
     if matching_task_ids:
@@ -496,41 +507,28 @@ def build_skill_tree_node_detail(
             earned = total["earned"]
             comp_at = parse_datetime(total["completed_at"]) if earned else None
 
+            # ``weight`` is this node's part of the points; ``times`` is how often the check-in counts here.
             if node_kind == "tag":
                 all_tids = task_tags_map.get(tid, [])
-                if not all_tids:
-                    continue
-                in_subtree = sum(1 for link_id in all_tids if link_id in subtree_tag_ids)
-                if not in_subtree:
-                    continue
-                weight = in_subtree / len(all_tids)
-                pts += eff_points * weight
-                if state == "verified":
-                    v_pts += raw_points * weight
-                elif state == "self_verified":
-                    sv_pts += raw_points * weight
-                else:
-                    uv_pts += raw_points * weight
-                if earned:
-                    completed_tasks += earned * in_subtree
-                    if state == "verified":
-                        verified_completions += earned * in_subtree
-                    if comp_at is not None and (last_completed_at is None or comp_at > last_completed_at):
-                        last_completed_at = comp_at
+                times = sum(1 for link_id in all_tids if link_id in subtree_tag_ids)
+                weight = times / len(all_tids) if all_tids else 0
             else:
-                pts += eff_points
+                times, weight = 1, shares_by_task.get(tid, {}).get(category_key, 0)
+            if not weight:
+                continue
+            pts += eff_points * weight
+            if state == "verified":
+                v_pts += raw_points * weight
+            elif state == "self_verified":
+                sv_pts += raw_points * weight
+            else:
+                uv_pts += raw_points * weight
+            if earned:
+                completed_tasks += earned * times
                 if state == "verified":
-                    v_pts += raw_points
-                elif state == "self_verified":
-                    sv_pts += raw_points
-                else:
-                    uv_pts += raw_points
-                if earned:
-                    completed_tasks += earned
-                    if state == "verified":
-                        verified_completions += earned
-                    if comp_at is not None and (last_completed_at is None or comp_at > last_completed_at):
-                        last_completed_at = comp_at
+                    verified_completions += earned * times
+                if comp_at is not None and (last_completed_at is None or comp_at > last_completed_at):
+                    last_completed_at = comp_at
 
     active_rows = [t for t in matching_tasks if t.get("is_active")]
     progress_by_task: Dict[int, Dict] = {}

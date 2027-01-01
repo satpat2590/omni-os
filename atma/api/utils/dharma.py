@@ -10,7 +10,7 @@ import re
 from collections import Counter, defaultdict
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Literal, Optional
+from typing import Dict, List, Literal, Optional, Tuple
 
 from psycopg2 import IntegrityError
 from psycopg2.extras import Json
@@ -73,6 +73,43 @@ def _effective_points(points: float, credit_state: str, credit_filter: str, task
     if credit_filter == "trusted":
         return points if state in ("verified", "self_verified") else 0.0
     return points
+
+
+def category_shares(tasks: List[Dict], links: List[Tuple[int, Optional[str]]]) -> Dict[int, Dict[str, float]]:
+    """The part of each task's points that goes to each category, by task id.
+
+    A check-in's points are split equally between its task's tags, so a category gets one part per
+    tag it holds and its total is the sum of its nodes. ``links`` is (task id, tag category) per tag.
+    A task without tags gives everything to its own category. The parts of a task always add up to 1.
+    """
+    linked = defaultdict(list)
+    for task_id, category in links:
+        linked[task_id].append(category)
+    shares = {}
+    for task in tasks:
+        own = task.get("category")
+        if own:
+            found = Counter(category or own for category in linked[task["id"]]) or {own: 1}
+            total = sum(found.values())
+            shares[task["id"]] = {category: count / total for category, count in found.items()}
+    return shares
+
+
+def fetch_category_shares(tasks: List[Dict]) -> Dict[int, Dict[str, float]]:
+    """``category_shares`` from the stored links to the active Soul Tree."""
+    from utils import taxonomy
+
+    active = taxonomy.active_tree_identity()[0]
+    # to_jsonb: tree_id is missing before migration 035.
+    rows = db.query(
+        "SELECT l.task_id, g.category, to_jsonb(l)->>'tree_id' AS link_tree, to_jsonb(g)->>'tree_id' AS tag_tree"
+        " FROM public.task_tags l JOIN public.tags g ON g.id = l.tag_id WHERE l.task_id = ANY(%s)",
+        ([task["id"] for task in tasks],),
+    )
+    return category_shares(tasks, [
+        (row["task_id"], row["category"]) for row in rows
+        if row["link_tree"] in (None, active) and (row["tag_tree"] or active) == active
+    ])
 
 
 def _completion_earns_points(points) -> bool:
@@ -648,6 +685,8 @@ def build_domain_summary_payload(
     completion_rows = fetch_completion_rows(owner_id=owner_id)
     categories = collect_category_set(tasks, completion_rows)
     credit_mode_by_task = {task["id"]: _task_credit_mode(task) for task in tasks}
+    shares_by_task = fetch_category_shares(tasks)
+    categories += sorted({c for shares in shares_by_task.values() for c in shares} - set(categories))
 
     active_counts = Counter(task["category"] for task in active_tasks if task.get("category"))
     overdue_counts = Counter(task["category"] for task in overdue_tasks if task.get("category"))
@@ -666,37 +705,40 @@ def build_domain_summary_payload(
     last_completed_at: Dict[str, Optional[datetime]] = {}
     # Counters follow book credit (points > 0). Point totals below are unchanged.
     earning_completions = 0
+    verified_completions = 0
 
     for row in completion_rows:
         raw_pts = int(row.get("points", 0) or 0)
         earns = _completion_earns_points(raw_pts)
         if earns:
             earning_completions += 1
-        task_info = row.get("tasks") or {}
-        category = task_info.get("category")
+        category = (row.get("tasks") or {}).get("category")
         if not category:
             continue
         state = _normalize_credit_state(row.get("credit_state"))
+        if earns and state == "verified":
+            verified_completions += 1
         task_mode = credit_mode_by_task.get(row.get("task_id"), "standard")
-        eff_pts = int(_effective_points(raw_pts, state, credit, task_mode))
-
-        if earns:
-            completed_counts[category] += 1
-        points_by_category[category] += eff_pts
-        if state == "verified":
-            if earns:
-                verified_counts[category] += 1
-            verified_by_category[category] += raw_pts
-        elif state == "self_verified":
-            self_verified_by_category[category] += raw_pts
-        else:
-            unverified_by_category[category] += raw_pts
-
+        eff_pts = _effective_points(raw_pts, state, credit, task_mode)
         completed_at = parse_datetime(row.get("completed_at"))
-        if completed_at and (
-            category not in last_completed_at or completed_at > last_completed_at[category]
-        ):
-            last_completed_at[category] = completed_at
+
+        # A check-in counts once in each category it gives points to, and once in the totals.
+        for category, share in shares_by_task.get(row["task_id"], {category: 1}).items():
+            if earns:
+                completed_counts[category] += 1
+            points_by_category[category] += eff_pts * share
+            if state == "verified":
+                if earns:
+                    verified_counts[category] += 1
+                verified_by_category[category] += raw_pts * share
+            elif state == "self_verified":
+                self_verified_by_category[category] += raw_pts * share
+            else:
+                unverified_by_category[category] += raw_pts * share
+            if completed_at and (
+                category not in last_completed_at or completed_at > last_completed_at[category]
+            ):
+                last_completed_at[category] = completed_at
 
     domains = []
     for category in categories:
@@ -709,10 +751,10 @@ def build_domain_summary_payload(
                 recurring_tasks=recurring_counts.get(category, 0),
                 completed_tasks=completed_counts.get(category, 0),
                 verified_completions=verified_counts.get(category, 0),
-                total_points=points_by_category.get(category, 0),
-                verified_points=verified_by_category.get(category, 0),
-                self_verified_points=self_verified_by_category.get(category, 0),
-                unverified_points=unverified_by_category.get(category, 0),
+                total_points=round(points_by_category.get(category, 0), 2),
+                verified_points=round(verified_by_category.get(category, 0), 2),
+                self_verified_points=round(self_verified_by_category.get(category, 0), 2),
+                unverified_points=round(unverified_by_category.get(category, 0), 2),
                 last_completed_at=last_completed_at.get(category),
             ).model_dump()
         )
@@ -723,11 +765,11 @@ def build_domain_summary_payload(
         due_soon_tasks=len(due_soon_tasks),
         recurring_tasks=sum(1 for task in active_tasks if task.get("is_recurring")),
         completed_tasks=earning_completions,
-        verified_completions=sum(verified_counts.values()),
-        total_points=sum(points_by_category.values()),
-        verified_points=sum(verified_by_category.values()),
-        self_verified_points=sum(self_verified_by_category.values()),
-        unverified_points=sum(unverified_by_category.values()),
+        verified_completions=verified_completions,
+        total_points=round(sum(points_by_category.values())),
+        verified_points=round(sum(verified_by_category.values())),
+        self_verified_points=round(sum(self_verified_by_category.values())),
+        unverified_points=round(sum(unverified_by_category.values())),
     ).model_dump()
 
     return DomainSummaryResponse(
@@ -753,6 +795,7 @@ def build_maintenance_snapshot_payload(
     all_tasks = fetch_tasks(active_only=False, owner_id=owner_id)
     active_tasks = [task for task in all_tasks if task.get("is_active")]
     credit_mode_by_task = {task["id"]: _task_credit_mode(task) for task in all_tasks}
+    shares_by_task = fetch_category_shares(all_tasks)
     overdue_tasks, due_soon_tasks, no_due_date_tasks = classify_active_tasks(active_tasks, due_soon_hours, now)
     task_tags = db.table("task_tags").select("*").execute().data or []
     tagged_task_ids = {row["task_id"] for row in task_tags}
@@ -784,15 +827,17 @@ def build_maintenance_snapshot_payload(
             continue
         state = _normalize_credit_state(row.get("credit_state"))
         task_mode = credit_mode_by_task.get(row.get("task_id"), "standard")
-        points_by_category[category] += int(_effective_points(raw_pts, state, credit, task_mode))
-        if state == "verified":
-            if earns:
-                verified_completions += 1
-            verified_points_by_category[category] += raw_pts
-        elif state == "self_verified":
-            self_verified_points_by_category[category] += raw_pts
-        else:
-            unverified_points_by_category[category] += raw_pts
+        if earns and state == "verified":
+            verified_completions += 1
+        eff_pts = _effective_points(raw_pts, state, credit, task_mode)
+        by_state = {
+            "verified": verified_points_by_category,
+            "self_verified": self_verified_points_by_category,
+            "unverified": unverified_points_by_category,
+        }[state]
+        for category, share in shares_by_task.get(row["task_id"], {category: 1}).items():
+            points_by_category[category] += eff_pts * share
+            by_state[category] += raw_pts * share
 
     return MaintenanceSnapshotResponse(
         generated_at=now,
@@ -812,10 +857,10 @@ def build_maintenance_snapshot_payload(
         active_by_category=dict(Counter(task["category"] for task in active_tasks if task.get("category"))),
         overdue_by_category=dict(Counter(task["category"] for task in overdue_tasks if task.get("category"))),
         due_soon_by_category=dict(Counter(task["category"] for task in due_soon_tasks if task.get("category"))),
-        points_by_category=dict(points_by_category),
-        verified_points_by_category=dict(verified_points_by_category),
-        self_verified_points_by_category=dict(self_verified_points_by_category),
-        unverified_points_by_category=dict(unverified_points_by_category),
+        points_by_category={c: round(p, 2) for c, p in points_by_category.items()},
+        verified_points_by_category={c: round(p, 2) for c, p in verified_points_by_category.items()},
+        self_verified_points_by_category={c: round(p, 2) for c, p in self_verified_points_by_category.items()},
+        unverified_points_by_category={c: round(p, 2) for c, p in unverified_points_by_category.items()},
         overdue_tasks=[with_time_remaining(task, now) for task in overdue_tasks],
         due_soon_tasks=[with_time_remaining(task, now) for task in due_soon_tasks],
         untagged_active_tasks=[with_time_remaining(task, now) for task in sorted(untagged_active_tasks, key=due_sort_key)],
