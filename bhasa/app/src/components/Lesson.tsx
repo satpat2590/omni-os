@@ -1,4 +1,4 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OfflineError } from "../lib/api";
 import {
@@ -11,6 +11,7 @@ import {
   submitLesson,
 } from "../lib/lesson";
 import { enqueue } from "../lib/outbox";
+import { hasLocalVoiceForLocale, speakLocalText } from "../lib/pitch";
 import type { HostConnection } from "../lib/storage";
 import { checkInDharmaTask, TaskPicker } from "./StudyContext";
 
@@ -306,8 +307,20 @@ export function Lesson({
         >
           <label className="block space-y-2">
             <span className="block text-sm">{prompt.title}</span>
-            <span aria-live="polite" className="block text-2xl" lang={pack}>
-              {prompt.text}
+            <span className="flex flex-wrap items-center gap-2">
+              <span aria-live="polite" className="text-2xl" lang={pack}>
+                {prompt.text}
+              </span>
+              {prompt.text && hasLocalVoiceForLocale(pack) && (
+                <button
+                  type="button"
+                  aria-label="Speak prompt"
+                  className="bhasa-btn-ghost px-2 py-1 text-xs"
+                  onClick={() => speakLocalText(String(prompt.text), pack)}
+                >
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
             </span>
             <input
               ref={input}

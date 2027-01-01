@@ -210,7 +210,7 @@ def test_beta_lessons_audio_assets_and_cross_references():
             p = item["payload"]
             asset_path = pack_dir / p["audio_file"]
             assert asset_path.is_file()
-            assert p["license"] == "CC0-1.0"
+            assert p["license"] in {"CC0-1.0", "Apache-2.0", "MIT", "CC-BY-4.0"}
             assert p["attribution"]
             with wave.open(str(asset_path), "rb") as wf:
                 assert wf.getnchannels() == 1

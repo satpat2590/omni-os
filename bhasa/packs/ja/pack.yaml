@@ -806,10 +806,10 @@ items:
       translation: "Good morning (polite)"
       accepted: ["good morning", "ohayou gozaimasu", "ohayo gozaimasu"]
       audio_file: "audio/ohayou.wav"
-      duration_ms: 1440
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1285
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.8, 0.8, 0.4, 0.3]
 
   - item_id: audio.arigatou
@@ -822,10 +822,10 @@ items:
       translation: "Thank you (polite)"
       accepted: ["thank you", "arigatou gozaimasu", "arigato gozaimasu"]
       audio_file: "audio/arigatou.wav"
-      duration_ms: 1440
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1430
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.4, 0.3, 0.3, 0.7, 0.7, 0.4, 0.3]
 
   - item_id: audio.gakkou_ikimasu
@@ -838,10 +838,10 @@ items:
       translation: "I go to school."
       accepted: ["i go to school", "gakkou ni ikimasu", "gakko ni ikimasu"]
       audio_file: "audio/gakkou_ikimasu.wav"
-      duration_ms: 1440
-      recording_kind: "pitch_reference"
-      license: "CC0-1.0"
-      attribution: "Omni OS Bhasa contributors (CC0-1.0)"
+      duration_ms: 1337
+      recording_kind: "spoken_speech"
+      license: "Apache-2.0"
+      attribution: "Synthesized offline with Kokoro-82M (Apache-2.0) by Omni OS Bhasa contributors"
       pitch_contour: [0.3, 0.7, 0.7, 0.7, 0.7, 0.4, 0.7, 0.7, 0.4]
 
   # --- Stage 2 (N4) Everyday Actions & Commute ---
