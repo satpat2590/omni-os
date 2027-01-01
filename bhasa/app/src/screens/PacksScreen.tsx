@@ -1,4 +1,6 @@
-import { AlertTriangle, BookOpen, ChevronRight, Link2, WifiOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Compass, Link2, WifiOff } from "lucide-react";
+import { readStoredDharmaTaskId } from "../components/StudyContext";
+import { describeLanguage, formatLevelBadge } from "../lib/roadmap";
 import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 
@@ -7,14 +9,16 @@ interface PacksScreenProps {
   onRetry: () => void;
 }
 
+const PRIORITY_ORDER = ["ja", "hi"];
+
 export function PacksScreen({ session, onRetry }: PacksScreenProps) {
   if (session.phase === "loading") {
     return (
-      <section aria-label="Loading language packs" className="space-y-4">
-        <div className="bhasa-cap">Language Packs</div>
+      <section aria-label="Loading language roadmaps" className="space-y-4">
+        <div className="bhasa-cap">Language Roadmaps</div>
         <div className="grid gap-3 sm:grid-cols-2" aria-busy="true">
           {["a", "b"].map((k) => (
-            <div key={k} className="bhasa-card h-28 animate-pulse p-4" />
+            <div key={k} className="bhasa-card h-36 animate-pulse p-5" />
           ))}
         </div>
       </section>
@@ -33,7 +37,7 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
         <p className="text-sm leading-relaxed" style={{ color: "var(--ink-muted)" }}>
           {session.mounted
             ? "No active Omni session was found in this browser yet. Sign in through Omni or pair Bhasa directly with your host."
-            : "Bhasa keeps your language packs, FSRS schedule, and mined sentences on your own Omni host. Pair or sign in to load your packs."}
+            : "Bhasa keeps your language roadmaps, FSRS review schedule, and Dharma goal links on your own Omni host. Sign in or pair to start learning."}
         </p>
         {session.error && (
           <p className="text-sm" role="alert" style={{ color: "var(--accent-rose)" }}>
@@ -54,18 +58,37 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
     );
   }
 
+  const orderedLanguages = [...session.packs].sort((a, b) => {
+    const ai = PRIORITY_ORDER.indexOf(a.pack_id);
+    const bi = PRIORITY_ORDER.indexOf(b.pack_id);
+    if (ai !== -1 || bi !== -1) {
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    }
+    return a.title.localeCompare(b.title);
+  });
+
   return (
-    <section aria-labelledby="packs-heading" className="space-y-5">
+    <section aria-labelledby="languages-heading" className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="bhasa-cap">Zero-AI Practice Packs</p>
-          <h1 id="packs-heading" className="mt-1 text-2xl font-semibold tracking-tight">
-            Language Packs
+          <p className="bhasa-cap">Guided Learning Paths</p>
+          <h1 id="languages-heading" className="mt-1 text-2xl font-semibold tracking-tight">
+            Language Roadmaps
           </h1>
+          <p className="mt-1 text-sm" style={{ color: "var(--ink-muted)" }}>
+            Follow step-by-step units from script and core words to stories, shadowing, and Dharma goals.
+          </p>
         </div>
         {session.diagnostics && (
-          <div className="font-mono text-xs" style={{ color: "var(--ink-muted)" }}>
-            {session.diagnostics.due_count} due · {session.diagnostics.known_item_ids.length} stabilized
+          <div
+            className="rounded-lg border px-3 py-1.5 font-mono text-xs"
+            style={{
+              background: "var(--surface-1)",
+              borderColor: "var(--border-subtle)",
+              color: session.diagnostics.due_count > 0 ? "var(--lime)" : "var(--ink-muted)",
+            }}
+          >
+            {session.diagnostics.due_count} due today · {session.diagnostics.known_item_ids.length} stabilized
           </div>
         )}
       </div>
@@ -105,7 +128,7 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
         >
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{session.error || "Could not load packs."}</span>
+            <span>{session.error || "Could not load languages."}</span>
           </div>
           <button type="button" className="bhasa-btn-ghost text-xs" onClick={onRetry}>
             Retry
@@ -113,20 +136,31 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
         </div>
       )}
 
-      {session.packs.length === 0 ? (
+      {orderedLanguages.length === 0 ? (
         <div className="bhasa-card space-y-2 p-6 text-sm" style={{ color: "var(--ink-muted)" }}>
           <p className="font-medium" style={{ color: "var(--ink)" }}>
-            No language packs synced yet
+            No languages loaded on your host yet
           </p>
           <p>
-            Run <code>bhasa packs sync</code> on your host to load the Japanese and Hindi starter packs.
+            Sync your host’s language curricula (<code>bhasa packs sync</code>) to enable the Japanese and
+            Hindi roadmaps.
           </p>
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {session.packs.map((pack) => {
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {orderedLanguages.map((pack) => {
+            const lang = describeLanguage(pack);
             const hints =
               session.diagnostics?.exam_readiness_hint.filter((h) => h.pack_id === pack.pack_id) ?? [];
+            const totalItems =
+              hints.reduce((acc, h) => acc + h.total_items, 0) || Math.max(pack.item_count, 1);
+            const stableItems = hints.reduce((acc, h) => acc + h.stable_items, 0);
+            const overallPct = Math.min(100, Math.round((100 * stableItems) / totalItems));
+            const activeStage = hints.find((h) => !h.ready_for_atma_exam) ?? hints[hints.length - 1] ?? null;
+            const linkedTaskId = session.connection
+              ? readStoredDharmaTaskId(session.connection, pack.pack_id)
+              : undefined;
+
             return (
               <li key={pack.pack_id}>
                 <a
@@ -134,39 +168,87 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
                   className="bhasa-card flex h-full flex-col justify-between gap-4 p-5 no-underline transition-colors hover:border-white/25"
                   style={{ color: "var(--ink)" }}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <BookOpen className="h-4 w-4" style={{ color: "var(--lime)" }} aria-hidden="true" />
-                        <span className="font-mono text-xs uppercase" style={{ color: "var(--lime)" }}>
-                          {pack.locale} · v{pack.version}
-                        </span>
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {lang.nativeName && (
+                            <span
+                              lang={pack.locale}
+                              className="rounded-md px-2 py-0.5 text-sm font-semibold"
+                              style={{
+                                background: "var(--surface-active)",
+                                color: "var(--lime)",
+                              }}
+                            >
+                              {lang.nativeName}
+                            </span>
+                          )}
+                          {linkedTaskId && (
+                            <span
+                              className="inline-flex items-center gap-1 font-mono text-xs"
+                              style={{ color: "var(--lime)" }}
+                            >
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              Dharma linked
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="text-xl font-semibold">{lang.name}</h2>
                       </div>
-                      <h2 className="mt-1.5 text-lg font-semibold">{pack.title}</h2>
+                      <ChevronRight
+                        className="mt-1 h-4 w-4 shrink-0"
+                        style={{ color: "var(--ink-muted)" }}
+                        aria-hidden="true"
+                      />
                     </div>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0"
-                      style={{ color: "var(--ink-muted)" }}
-                      aria-hidden="true"
-                    />
+                    <p className="text-xs leading-relaxed" style={{ color: "var(--ink-muted)" }}>
+                      {lang.tagline}
+                    </p>
                   </div>
 
-                  <div className="space-y-2">
-                    <div
-                      className="flex justify-between font-mono text-xs"
-                      style={{ color: "var(--ink-muted)" }}
-                    >
-                      <span>{pack.item_count} items</span>
-                      <span>{pack.pack_id}</span>
-                    </div>
-                    {hints.slice(0, 2).map((h) => (
-                      <div key={`${h.pack_id}:${h.level}`} className="flex justify-between font-mono text-xs">
-                        <span style={{ color: "var(--ink-muted)" }}>{h.level.toUpperCase()}</span>
-                        <span style={{ color: h.ready_for_atma_exam ? "var(--lime)" : "var(--ink-muted)" }}>
-                          {h.stable_items}/{h.total_items} ({h.readiness_pct}%)
+                  <div className="space-y-2.5">
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between font-mono text-xs">
+                        <span style={{ color: "var(--ink-muted)" }}>
+                          {stableItems} of {pack.item_count} stabilized
+                        </span>
+                        <span style={{ color: overallPct > 0 ? "var(--lime)" : "var(--ink-muted)" }}>
+                          {overallPct}%
                         </span>
                       </div>
-                    ))}
+                      <div
+                        className="h-1.5 w-full overflow-hidden rounded-full"
+                        style={{ background: "var(--surface-2)" }}
+                      >
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${overallPct}%`,
+                            background: "var(--lime)",
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                      <span
+                        className="inline-flex items-center gap-1.5"
+                        style={{ color: "var(--ink-muted)" }}
+                      >
+                        <Compass
+                          className="h-3.5 w-3.5"
+                          style={{ color: "var(--lime)" }}
+                          aria-hidden="true"
+                        />
+                        {activeStage
+                          ? `Current gate · ${formatLevelBadge(activeStage.level)} (${activeStage.readiness_pct}%)`
+                          : `${pack.item_count} roadmap items`}
+                      </span>
+                      <span className="font-medium" style={{ color: "var(--lime)" }}>
+                        Open roadmap →
+                      </span>
+                    </div>
                   </div>
                 </a>
               </li>
@@ -174,6 +256,17 @@ export function PacksScreen({ session, onRetry }: PacksScreenProps) {
           })}
         </ul>
       )}
+
+      <div
+        className="bhasa-card flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs"
+        style={{ color: "var(--ink-muted)" }}
+      >
+        <span>
+          <strong style={{ color: "var(--ink)" }}>Growing language catalog:</strong> Japanese and Hindi lead
+          today’s roadmaps; every new language added to your Omni host renders its own step-by-step roadmap
+          automatically.
+        </span>
+      </div>
     </section>
   );
 }

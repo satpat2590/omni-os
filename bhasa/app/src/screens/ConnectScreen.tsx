@@ -77,7 +77,7 @@ export function ConnectScreen({ session, onConnected, onNavigatePacks }: Connect
             </button>
           ) : (
             <a href={hashForRoute({ name: "packs" })} className="bhasa-btn-primary text-xs">
-              View Packs
+              View Languages
             </a>
           )}
         </div>

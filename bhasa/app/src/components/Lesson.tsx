@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OfflineError } from "../lib/api";
 import {
   type Drill,
@@ -11,7 +12,7 @@ import {
 } from "../lib/lesson";
 import { enqueue } from "../lib/outbox";
 import type { HostConnection } from "../lib/storage";
-import { TaskPicker } from "./StudyContext";
+import { checkInDharmaTask, TaskPicker } from "./StudyContext";
 
 interface Draft {
   cards: Drill[];
@@ -25,16 +26,33 @@ function restore(key: string): Draft | null {
   }
 }
 
+export interface LessonUnitScope {
+  id: string;
+  title: string;
+  itemIds: string[];
+  level?: string;
+}
+
 export function Lesson({
   conn,
   pack,
   onSaved,
   backup,
+  unit,
+  autoStart = false,
+  linkedTaskId,
+  linkedTaskTitle,
+  hideTaskPicker = false,
 }: {
   conn: HostConnection;
   pack: string;
   onSaved: () => void;
   backup?: { scope: string; hash: string };
+  unit?: LessonUnitScope;
+  autoStart?: boolean;
+  linkedTaskId?: number;
+  linkedTaskTitle?: string;
+  hideTaskPicker?: boolean;
 }) {
   const key = JSON.stringify([
     "lesson-v2",
@@ -42,49 +60,62 @@ export function Lesson({
     conn.bridge,
     pack,
     backup?.hash,
+    unit?.id ?? "all",
   ]);
   const [draft, setDraft] = useState(() => restore(key));
-  const [task, setTask] = useState<number>();
+  const [localTask, setLocalTask] = useState<number>();
+  const effectiveTask = linkedTaskId ?? localTask;
   const [receipt, setReceipt] = useState<Receipt>();
+  const [lastSessionId, setLastSessionId] = useState<string>("");
+  const [checkedIn, setCheckedIn] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [empty, setEmpty] = useState(false);
   const [hint, setHint] = useState(false);
   const composing = useRef(false);
+  const autoStartedRef = useRef(false);
   const index = draft?.body.attempts.length ?? 0;
   const card = draft?.cards[index];
   const prompt = card && question(card);
   const input = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     if (card) input.current?.focus();
   }, [card]);
-  if (!conn.permissions.includes("confirm"))
-    return (
-      <p className="bhasa-card p-6">Pair with a connection that can confirm practice to save lessons.</p>
-    );
-  function remember(value: Draft | null, expected = receipt ? null : (draft?.body ?? null)) {
-    const current = restore(key);
-    if (JSON.stringify(current?.body ?? null) !== JSON.stringify(expected)) {
-      setReceipt(undefined);
-      setDraft(current);
-      setError("Lesson changed in another tab. Check the current question before answering.");
-      return false;
-    }
-    setDraft(value);
-    try {
-      if (value) localStorage.setItem(key, JSON.stringify(value));
-      else localStorage.removeItem(key);
-    } catch {
-      setError("Browser storage unavailable. Keep this tab open.");
-    }
-    return true;
-  }
-  async function start() {
+
+  const remember = useCallback(
+    (value: Draft | null, expected = receipt ? null : (draft?.body ?? null)) => {
+      const current = restore(key);
+      if (JSON.stringify(current?.body ?? null) !== JSON.stringify(expected)) {
+        setReceipt(undefined);
+        setDraft(current);
+        setError("Lesson changed in another tab. Check the current question before answering.");
+        return false;
+      }
+      setDraft(value);
+      try {
+        if (value) localStorage.setItem(key, JSON.stringify(value));
+        else localStorage.removeItem(key);
+      } catch {
+        setError("Browser storage unavailable. Keep this tab open.");
+      }
+      return true;
+    },
+    [draft?.body, key, receipt],
+  );
+
+  const start = useCallback(async () => {
     setBusy(true);
     setError("");
     setEmpty(false);
+    setCheckedIn(false);
     try {
-      const cards = await getLesson(conn, pack);
+      const cards = await getLesson(
+        conn,
+        pack,
+        unit ? { itemIds: unit.itemIds, level: unit.level, limit: 8 } : undefined,
+      );
       setReceipt(undefined);
       if (!cards.length) {
         remember(null);
@@ -95,7 +126,7 @@ export function Lesson({
         cards,
         body: {
           session_id: sessionId(),
-          dharma_task_id: task,
+          dharma_task_id: effectiveTask,
           pack_id: pack,
           modality: "practice",
           attempts: [],
@@ -106,14 +137,28 @@ export function Lesson({
     } finally {
       setBusy(false);
     }
-  }
+  }, [conn, effectiveTask, pack, remember, unit]);
+
+  useEffect(() => {
+    if (autoStart && !autoStartedRef.current && !draft && conn.permissions.includes("confirm")) {
+      autoStartedRef.current = true;
+      void start();
+    }
+  }, [autoStart, conn.permissions, draft, start]);
+
+  if (!conn.permissions.includes("confirm"))
+    return (
+      <p className="bhasa-card p-6">Pair with a connection that can confirm practice to save lessons.</p>
+    );
+
   async function save(body: Submission) {
     setBusy(true);
     setError("");
     try {
       const result = await submitLesson(conn, body);
       setReceipt(result);
-      setTask(undefined);
+      setLastSessionId(body.session_id);
+      if (linkedTaskId === undefined) setLocalTask(undefined);
       try {
         if (restore(key)?.body.session_id === body.session_id) localStorage.removeItem(key);
       } catch {
@@ -124,7 +169,7 @@ export function Lesson({
       if (e instanceof OfflineError && backup) {
         try {
           await enqueue(backup.scope, backup.hash, body);
-          setTask(undefined);
+          if (linkedTaskId === undefined) setLocalTask(undefined);
           remember(null, body);
           setError("Lesson saved on device. Reconnect to sync and update your schedule.");
           onSaved();
@@ -136,6 +181,22 @@ export function Lesson({
       setBusy(false);
     }
   }
+
+  async function handleDharmaCheckIn() {
+    if (!effectiveTask || !lastSessionId || !receipt || checkingIn || checkedIn) return;
+    setCheckingIn(true);
+    try {
+      const summary = `${unit ? unit.title : "Bhasa lesson"} (${receipt.correct_count}/${receipt.results.length} correct)`;
+      await checkInDharmaTask(conn, effectiveTask, lastSessionId, summary);
+      setCheckedIn(true);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not log Dharma check-in.");
+    } finally {
+      setCheckingIn(false);
+    }
+  }
+
   function answer(response: string) {
     if (!draft || !card || busy || !response) return;
     const attempt = {
@@ -144,7 +205,11 @@ export function Lesson({
       hint_used: hint,
       form_id: card.drill_preview?.form_id,
     };
-    const body = { ...draft.body, attempts: [...draft.body.attempts, attempt] };
+    const body = {
+      ...draft.body,
+      dharma_task_id: draft.body.dharma_task_id ?? effectiveTask,
+      attempts: [...draft.body.attempts, attempt],
+    };
     if (!remember({ ...draft, body })) return;
     setHint(false);
     if (body.attempts.length === draft.cards.length) void save(body);
@@ -153,11 +218,20 @@ export function Lesson({
     .map((r) => r.due_at)
     .filter((d): d is string => !!d)
     .sort()[0];
+  const headingLabel = unit ? unit.title : "Quick lesson";
+
   return (
     <section className="bhasa-card space-y-4 p-6" aria-label="Practice">
-      <h2 className="bhasa-cap">
-        Practice · {card && draft ? `${index + 1} of ${draft.cards.length} · ${card.reason}` : "Quick lesson"}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="bhasa-cap">
+          Practice · {card && draft ? `${index + 1} of ${draft.cards.length} · ${card.reason}` : headingLabel}
+        </h2>
+        {linkedTaskTitle && (
+          <span className="font-mono text-xs" style={{ color: "var(--lime)" }}>
+            Dharma · {linkedTaskTitle}
+          </span>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
       {receipt && draft ? (
         <div className="space-y-4" role="status">
@@ -173,7 +247,28 @@ export function Lesson({
               </p>
             </div>
           ))}
-          {next && <p>Next review for this lesson · {new Date(next).toLocaleString()}</p>}
+          {next && <p className="text-sm">Next review for this lesson · {new Date(next).toLocaleString()}</p>}
+          {effectiveTask && conn.permissions.includes("check_in") && (
+            <div>
+              {checkedIn ? (
+                <p className="inline-flex items-center gap-1.5 text-sm" style={{ color: "var(--lime)" }}>
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Checked in on Dharma{linkedTaskTitle ? ` (${linkedTaskTitle})` : ""}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className="bhasa-btn-ghost text-xs"
+                  disabled={checkingIn}
+                  onClick={() => void handleDharmaCheckIn()}
+                >
+                  {checkingIn
+                    ? "Logging check-in…"
+                    : `Log check-in on Dharma${linkedTaskTitle ? `: ${linkedTaskTitle}` : ""}`}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       ) : draft && prompt && card ? (
         <form
@@ -233,13 +328,17 @@ export function Lesson({
           {busy ? "Saving…" : "Retry save"}
         </button>
       ) : (
-        <p>
+        <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
           {empty
             ? "No vocabulary or grammar cards are due."
-            : "Up to five words, gap fills or word forms. Check your answers together at the end."}
+            : unit
+              ? `Practice the characters, words, and grammar patterns in ${unit.title}.`
+              : "Up to five due or new words, gap fills, or word forms. Check your answers together at the end."}
         </p>
       )}
-      {(!draft || receipt) && <TaskPicker conn={conn} choose={setTask} />}
+      {(!draft || receipt) && !hideTaskPicker && linkedTaskId === undefined && (
+        <TaskPicker conn={conn} pack={pack} value={localTask} choose={setLocalTask} />
+      )}
       {(!draft || receipt) && (
         <button type="button" disabled={busy} className="bhasa-btn-primary" onClick={() => void start()}>
           {busy ? "Loading…" : receipt ? "Next lesson" : empty ? "Check again" : "Start lesson"}

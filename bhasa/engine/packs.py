@@ -62,6 +62,16 @@ def validate_pack(data: Mapping[str, Any], *, base_dir: Optional[Path] = None) -
     if not _non_empty_str_list(scripts):
         errors.append("scripts must be a non-empty list of strings")
 
+    language = data.get("language")
+    if language is not None:
+        if not isinstance(language, Mapping) or not isinstance(language.get("name"), str) or not language["name"].strip():
+            errors.append("language must be a mapping with a non-empty name")
+        else:
+            for opt_key in ("native_name", "tagline"):
+                if opt_key in language and language[opt_key] is not None:
+                    if not isinstance(language[opt_key], str) or not language[opt_key].strip():
+                        errors.append(f"language.{opt_key} must be a non-empty string when present")
+
     attribution = data.get("attribution")
     if attribution is not None:
         if not isinstance(attribution, Mapping) or not isinstance(attribution.get("license"), str) or not attribution["license"].strip():
@@ -301,6 +311,55 @@ def validate_pack(data: Mapping[str, Any], *, base_dir: Optional[Path] = None) -
                         if iid not in seen_ids:
                             errors.append(f"{lpfx}.item_ids: unknown item_id {iid!r}")
 
+    roadmap = data.get("roadmap")
+    if roadmap is not None:
+        if not isinstance(roadmap, list) or not roadmap:
+            errors.append("roadmap must be a non-empty list of stages when present")
+        else:
+            seen_stages: set[str] = set()
+            seen_units: set[str] = set()
+            for s_idx, stage in enumerate(roadmap):
+                spfx = f"roadmap[{s_idx}]"
+                if not isinstance(stage, Mapping):
+                    errors.append(f"{spfx}: must be a mapping")
+                    continue
+                sid = stage.get("stage_id")
+                if not isinstance(sid, str) or not sid.strip():
+                    errors.append(f"{spfx}.stage_id: must be a non-empty string")
+                elif sid in seen_stages:
+                    errors.append(f"{spfx}.stage_id: duplicate stage_id {sid!r}")
+                else:
+                    seen_stages.add(sid)
+                if not isinstance(stage.get("title"), str) or not stage["title"].strip():
+                    errors.append(f"{spfx}.title: must be a non-empty string")
+                if level_set and stage.get("level") not in level_set:
+                    errors.append(f"{spfx}.level: {stage.get('level')!r} not in pack levels {sorted(level_set)}")
+                units = stage.get("units")
+                if not isinstance(units, list) or not units:
+                    errors.append(f"{spfx}.units: must be a non-empty list")
+                    continue
+                for u_idx, unit in enumerate(units):
+                    upfx = f"{spfx}.units[{u_idx}]"
+                    if not isinstance(unit, Mapping):
+                        errors.append(f"{upfx}: must be a mapping")
+                        continue
+                    uid = unit.get("unit_id")
+                    if not isinstance(uid, str) or not uid.strip():
+                        errors.append(f"{upfx}.unit_id: must be a non-empty string")
+                    elif uid in seen_units:
+                        errors.append(f"{upfx}.unit_id: duplicate unit_id {uid!r}")
+                    else:
+                        seen_units.add(uid)
+                    if not isinstance(unit.get("title"), str) or not unit["title"].strip():
+                        errors.append(f"{upfx}.title: must be a non-empty string")
+                    u_items = unit.get("item_ids")
+                    if not _non_empty_str_list(u_items):
+                        errors.append(f"{upfx}.item_ids: must be a non-empty list of item_ids")
+                    else:
+                        for iid in u_items:
+                            if iid not in seen_ids:
+                                errors.append(f"{upfx}.item_ids: unknown item_id {iid!r}")
+
     return errors
 
 
@@ -338,6 +397,8 @@ def sync_pack_to_db(conn, pack: Mapping[str, Any]) -> Dict[str, Any]:
         "levels": list(pack["levels"]),
         "scripts": list(pack["scripts"]),
         "description": str(pack.get("description", "")),
+        "language": dict(pack.get("language") or {}),
+        "roadmap": list(pack.get("roadmap") or []),
         "attribution": dict(pack.get("attribution") or {}),
         "lessons": list(pack.get("lessons") or []),
         "morphology_rules": dict(pack.get("morphology_rules") or {}),
