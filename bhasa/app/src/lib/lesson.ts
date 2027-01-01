@@ -5,7 +5,18 @@ export interface Drill {
   item_id: string;
   kind: string;
   reason: string;
-  item: { payload: { written?: string; reading?: string; prompt?: string; translation?: string } };
+  item: {
+    payload: {
+      written?: string;
+      reading?: string;
+      prompt?: string;
+      translation?: string;
+      glyph?: string;
+      meaning?: string;
+      accepted?: string[];
+      strokes?: string[];
+    };
+  };
   drill_preview?: { prompt: string; form_id: string };
 }
 export interface Attempt {
@@ -35,17 +46,53 @@ export function question(d?: Drill) {
       return { title: "Fill the gap", text: p.prompt, hint: p.translation };
     case "morphology":
       return { title: "Change the form", text: d.drill_preview?.prompt, hint: p.reading };
+    case "script":
+      if (!p.glyph || !p.accepted?.length) return;
+      return {
+        title: "Give the reading",
+        text: p.glyph,
+        hint: p.strokes?.length ? `${p.strokes.length} strokes` : undefined,
+      };
+    case "radical":
+      if (!p.glyph || !p.accepted?.length) return;
+      return { title: "Name the radical meaning", text: p.glyph, hint: undefined };
   }
 }
 
-export async function getLesson(conn: HostConnection, pack: string) {
+export async function getLesson(
+  conn: HostConnection,
+  pack: string,
+  options?: { itemIds?: string[]; level?: string; limit?: number },
+) {
   // The host ranks all modalities together. Keep due and pinned work ahead of new cards.
+  const levelQuery = options?.level ? `&level=${encodeURIComponent(options.level)}` : "";
   const { queue } = await callAuthed<{ queue: Drill[] }>(
     conn,
     "GET",
-    `/api/bhasa/drill?pack=${encodeURIComponent(pack)}&limit=50&max_new=50`,
+    `/api/bhasa/drill?pack=${encodeURIComponent(pack)}${levelQuery}&limit=50&max_new=50`,
   );
-  return queue.filter((d) => question(d)?.text).slice(0, 5);
+  const allowed = options?.itemIds?.length ? new Set(options.itemIds) : null;
+  const playable = queue.filter((d) => (!allowed || allowed.has(d.item_id)) && Boolean(question(d)?.text));
+  if (playable.length || !allowed) {
+    return playable.slice(0, options?.limit ?? (allowed ? 8 : 5));
+  }
+  // When a learner explicitly opens a roadmap unit whose cards are already scheduled in the future,
+  // still let them practice that unit on demand using the pack's items.
+  const bundle = await callAuthed<{
+    items: { item_id: string; kind: string; payload: Drill["item"]["payload"] }[];
+  }>(conn, "GET", `/api/bhasa/packs/${encodeURIComponent(pack)}`);
+  return bundle.items
+    .filter((i) => allowed.has(i.item_id))
+    .map(
+      (i): Drill => ({
+        item_id: i.item_id,
+        kind: i.kind,
+        reason: "unit review",
+        item: { payload: i.payload },
+      }),
+    )
+    .filter((d) => Boolean(question(d)?.text))
+    .slice(0, options?.limit ?? 8);
 }
 
 export function submitLesson(conn: HostConnection, body: Submission) {
@@ -55,5 +102,5 @@ export function submitLesson(conn: HostConnection, body: Submission) {
 // getRandomValues also works on LAN origins without crypto.randomUUID.
 export function sessionId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return "bhasa:" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `bhasa:${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }

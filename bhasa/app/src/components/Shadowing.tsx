@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { callAuthed } from "../lib/api";
 import { listen } from "../lib/pitch";
 import type { HostConnection } from "../lib/storage";
@@ -16,15 +16,28 @@ interface Clip {
     pitch_contour: number[];
   };
 }
-export function Shadowing({ conn, pack }: { conn: HostConnection; pack: string }) {
-  const [clips, setClips] = useState<Clip[]>([]);
+export function Shadowing({
+  conn,
+  pack,
+  filterItemIds,
+  autoOpen = false,
+}: {
+  conn: HostConnection;
+  pack: string;
+  filterItemIds?: string[];
+  autoOpen?: boolean;
+}) {
+  const [allClips, setAllClips] = useState<Clip[]>([]);
   const [index, setIndex] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const autoOpenedRef = useRef(false);
   const [audio] = useState(() => new Audio());
-  const clip = clips[index];
+  const filterSet = filterItemIds?.length ? new Set(filterItemIds) : null;
+  const clips = filterSet ? allClips.filter((c) => filterSet.has(c.item_id)) : allClips;
+  const clip = clips[index] ?? clips[0];
   useEffect(() => {
     const player = audio;
     return () => {
@@ -33,7 +46,7 @@ export function Shadowing({ conn, pack }: { conn: HostConnection; pack: string }
       player.removeAttribute("src");
     };
   }, [audio]);
-  async function load() {
+  const load = useCallback(async () => {
     setBusy(true);
     try {
       const data = await callAuthed<{ items: Clip[] }>(
@@ -44,14 +57,22 @@ export function Shadowing({ conn, pack }: { conn: HostConnection; pack: string }
       const available = data.items.filter(
         (c) => c.kind === "audio" && c.asset_url && c.payload.pitch_contour?.length,
       );
-      setClips(available);
-      setMessage(available.length ? "" : "No pitch clips in this pack.");
+      setAllClips(available);
+      setIndex(0);
+      setMessage(available.length ? "" : "No pitch clips in this language yet.");
     } catch {
       setMessage("Cannot load audio. Check your host connection.");
     } finally {
       setBusy(false);
     }
-  }
+  }, [conn, pack]);
+
+  useEffect(() => {
+    if (autoOpen && !autoOpenedRef.current && allClips.length === 0) {
+      autoOpenedRef.current = true;
+      void load();
+    }
+  }, [allClips.length, autoOpen, load]);
   useEffect(() => {
     if (!clip) return;
     const controller = new AbortController();

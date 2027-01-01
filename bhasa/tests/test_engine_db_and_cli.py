@@ -87,7 +87,7 @@ def test_pack_upgrade_preserves_item_ids_and_fsrs_schedules(conn):
     ja_v10 = {
         k: v
         for k, v in ja_v11.items()
-        if k not in ("lessons", "content_hash")
+        if k not in ("lessons", "roadmap", "content_hash")
     }
     ja_v10["version"] = "1.0.0"
     ja_v10["items"] = [i for i in ja_v11["items"] if i["item_id"] in {"hira.a", "vocab.mizu", "audio.ohayou"}]
@@ -120,8 +120,11 @@ def test_pack_upgrade_preserves_item_ids_and_fsrs_schedules(conn):
     packs.sync_packs_dir(conn)
 
     with conn.cursor() as cur:
-        cur.execute("select version from bhasa.packs where pack_id = 'ja'")
-        assert cur.fetchone()[0] == "1.1.0"
+        cur.execute("select version, manifest from bhasa.packs where pack_id = 'ja'")
+        ver, manifest = cur.fetchone()
+        assert ver == "1.1.0"
+        assert manifest["language"]["name"] == "Japanese"
+        assert len(manifest["roadmap"]) == 2
         cur.execute(
             "select item_id, stability, reps, due_at from bhasa.fsrs_state where owner_id = 'default' and pack_id = 'ja' order by item_id"
         )

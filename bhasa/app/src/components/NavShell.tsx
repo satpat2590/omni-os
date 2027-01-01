@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Info, Languages, Link2, RefreshCw, WifiOff } from "lucide-react";
+import { ArrowLeft, Compass, Info, Languages, Link2, RefreshCw, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { hashForRoute, type Route } from "../lib/router";
 import type { SessionPhase } from "../lib/session";
@@ -13,8 +13,8 @@ interface NavShellProps {
   children: ReactNode;
 }
 
-const NAV_ITEMS: Array<{ id: Route["name"]; label: string; route: Route; icon: typeof BookOpen }> = [
-  { id: "packs", label: "Packs", route: { name: "packs" }, icon: BookOpen },
+const NAV_ITEMS: Array<{ id: Route["name"]; label: string; route: Route; icon: typeof Compass }> = [
+  { id: "packs", label: "Languages", route: { name: "packs" }, icon: Compass },
   { id: "connect", label: "Host", route: { name: "connect" }, icon: Link2 },
   { id: "about", label: "About", route: { name: "about" }, icon: Info },
 ];

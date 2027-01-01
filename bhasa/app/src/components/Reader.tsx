@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { callAuthed, OfflineError } from "../lib/api";
 import { enqueue, pending } from "../lib/outbox";
 import { bhasaKv, type HostConnection } from "../lib/storage";
@@ -46,22 +46,29 @@ export function Reader({
   pack,
   backup,
   onQueued,
+  filterItemIds,
+  autoOpen = false,
 }: {
   conn: HostConnection;
   pack: string;
   backup?: { scope: string; hash: string };
   onQueued?: () => void;
+  filterItemIds?: string[];
+  autoOpen?: boolean;
 }) {
   const cacheKey = JSON.stringify(["reader", backup?.scope, pack, backup?.hash]);
-  const [passages, setPassages] = useState<Passage[]>([]);
+  const [allPassages, setAllPassages] = useState<Passage[]>([]);
   const [selected, setSelected] = useState(0);
   const [saved, setSaved] = useState<Saved[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [show, setShow] = useState(true);
   const [word, setWord] = useState<Token>();
-  const current = passages[selected];
-  async function open() {
+  const autoOpenedRef = useRef(false);
+  const filterSet = filterItemIds?.length ? new Set(filterItemIds) : null;
+  const passages = filterSet ? allPassages.filter((p) => filterSet.has(p.item_id)) : allPassages;
+  const current = passages[selected] ?? passages[0];
+  const open = useCallback(async () => {
     setBusy(true);
     setMessage("");
     try {
@@ -71,10 +78,10 @@ export function Reader({
         `/api/bhasa/packs/${encodeURIComponent(pack)}?include_annotated=true`,
       );
       const found = data.items.filter((p) => p.kind === "passage" && p.annotated?.tokens.length);
-      setPassages(found);
+      setAllPassages(found);
       setSelected(0);
       setWord(undefined);
-      if (!found.length) setMessage("No passages in this pack.");
+      if (!found.length) setMessage("No stories in this language yet.");
       const list = await callAuthed<{ items: Saved[] }>(
         conn,
         "GET",
@@ -99,7 +106,7 @@ export function Reader({
                 notes.push({ ...note, id: row.id, reading: note.reading ?? "" });
               }
             }
-            setPassages(cache.passages);
+            setAllPassages(cache.passages);
             setSaved(notes);
             setMessage("Offline · saved copy");
             return;
@@ -113,7 +120,14 @@ export function Reader({
     } finally {
       setBusy(false);
     }
-  }
+  }, [backup, cacheKey, conn, pack]);
+
+  useEffect(() => {
+    if (autoOpen && !autoOpenedRef.current && allPassages.length === 0) {
+      autoOpenedRef.current = true;
+      void open();
+    }
+  }, [allPassages.length, autoOpen, open]);
   async function mine(body: Sentence) {
     setBusy(true);
     setMessage("");
@@ -121,7 +135,7 @@ export function Reader({
       const row = await callAuthed<Saved>(conn, "POST", "/api/bhasa/mined-sentences", body);
       const next = [row, ...saved.filter((r) => r.sentence !== row.sentence)];
       setSaved(next);
-      if (backup) await bhasaKv.set(cacheKey, { passages, saved: next });
+      if (backup) await bhasaKv.set(cacheKey, { passages: allPassages, saved: next });
       setMessage("Saved for review.");
     } catch (e) {
       if (backup && e instanceof OfflineError) {

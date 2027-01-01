@@ -1,33 +1,138 @@
-import { useEffect, useState } from "react";
+import { CheckCircle2, ExternalLink, Link2, Plus } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { type BhasaErrorProfile, callAuthed } from "../lib/api";
+import { describeLanguage } from "../lib/roadmap";
 import type { HostConnection } from "../lib/storage";
 
-interface Task {
+export interface DharmaTask {
   id: number;
   title: string;
+  description?: string | null;
   is_active: boolean;
+  kind?: string;
+  category?: string | null;
+  progress?: { done?: number; target?: number } | null;
+  classification?: {
+    node_id?: string | null;
+    path?: string[] | null;
+  } | null;
   soul_tree_paths?: { path: string[] }[];
 }
+
 interface Exam {
   id: string;
   language: string;
   levels: { id: string; latest?: { passed: boolean } | null }[];
 }
-export function TaskPicker({ conn, choose }: { conn: HostConnection; choose: (id?: number) => void }) {
-  const [tasks, setTasks] = useState<Task[]>();
+
+export function partitionDharmaTasks(
+  list: DharmaTask[],
+  packId: string,
+): { languageTasks: DharmaTask[]; otherTasks: DharmaTask[] } {
+  const lang = describeLanguage({ pack_id: packId });
+  const specificTerms = new Set(lang.keywords.map((k) => k.toLowerCase()));
+  const genericTerms = ["language", "languages", "bhasa", "vocab", "grammar"];
+
+  const active = list.filter((t) => t.is_active && t.kind !== "errand");
+  const specific: DharmaTask[] = [];
+  const generalLang: DharmaTask[] = [];
+  const other: DharmaTask[] = [];
+
+  for (const task of active) {
+    const nodeId = (task.classification?.node_id ?? "").toLowerCase();
+    const classPath = (task.classification?.path ?? []).map((p) => p.toLowerCase());
+    const legacyPaths = (task.soul_tree_paths ?? []).flatMap((p) => p.path.map((seg) => seg.toLowerCase()));
+    const allSegments = [...classPath, ...legacyPaths];
+    const haystack =
+      `${task.title} ${task.description ?? ""} ${nodeId} ${allSegments.join(" ")}`.toLowerCase();
+
+    const matchesSpecific =
+      Array.from(specificTerms).some((term) => term.length > 1 && haystack.includes(term)) ||
+      nodeId.includes(`languages/${lang.name.toLowerCase()}`);
+    const matchesAnyLanguage =
+      nodeId.startsWith("mental/languages") ||
+      allSegments.includes("languages") ||
+      genericTerms.some((term) => haystack.includes(term));
+
+    if (matchesSpecific) {
+      specific.push(task);
+    } else if (matchesAnyLanguage) {
+      generalLang.push(task);
+    } else {
+      other.push(task);
+    }
+  }
+
+  return {
+    languageTasks: [...specific, ...generalLang],
+    otherTasks: other,
+  };
+}
+
+function dharmaStorageKey(conn: HostConnection, packId: string): string {
+  return `bhasa:dharma-link:${conn.bridge}:${conn.connectionId}:${packId}`;
+}
+
+export function readStoredDharmaTaskId(conn: HostConnection, packId: string): number | undefined {
+  try {
+    const raw = localStorage.getItem(dharmaStorageKey(conn, packId));
+    const parsed = raw ? Number(raw) : Number.NaN;
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeStoredDharmaTaskId(
+  conn: HostConnection,
+  packId: string,
+  taskId: number | undefined,
+): void {
+  try {
+    const key = dharmaStorageKey(conn, packId);
+    if (taskId) localStorage.setItem(key, String(taskId));
+    else localStorage.removeItem(key);
+  } catch {
+    // ignore unavailable storage
+  }
+}
+
+export async function checkInDharmaTask(
+  conn: HostConnection,
+  taskId: number,
+  sessionId: string,
+  summary: string,
+): Promise<void> {
+  await callAuthed(conn, "POST", `/api/tasks/${taskId}/complete`, {
+    request_id: `bhasa-checkin:${sessionId}:${taskId}`,
+    notes: summary,
+    evidence: {
+      source: "bhasa",
+      external_id: sessionId,
+      summary,
+    },
+  });
+}
+
+export function TaskPicker({
+  conn,
+  pack = "ja",
+  value,
+  choose,
+}: {
+  conn: HostConnection;
+  pack?: string;
+  value?: number;
+  choose: (id?: number) => void;
+}) {
+  const [tasks, setTasks] = useState<DharmaTask[]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function load() {
     setBusy(true);
     try {
-      const list = await callAuthed<Task[]>(conn, "GET", "/api/tasks");
-      setTasks(
-        list.filter(
-          (t) =>
-            t.is_active &&
-            t.soul_tree_paths?.some((p) => p.path.some((k) => k.toLowerCase() === "languages")),
-        ),
-      );
+      const list = await callAuthed<DharmaTask[]>(conn, "GET", "/api/tasks");
+      setTasks(list);
       setError(false);
     } catch {
       setError(true);
@@ -35,29 +140,248 @@ export function TaskPicker({ conn, choose }: { conn: HostConnection; choose: (id
       setBusy(false);
     }
   }
-  return tasks ? (
-    tasks.length ? (
-      <label className="block text-sm">
-        Dharma task
-        <select className="bhasa-input mt-1" onChange={(e) => choose(Number(e.target.value) || undefined)}>
-          <option value="">Practice without a task</option>
-          {tasks.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title}
-            </option>
-          ))}
-        </select>
-      </label>
-    ) : (
-      <p>No active language tasks. You can practice independently.</p>
-    )
-  ) : (
-    <div>
-      {error && <p role="status">Dharma unavailable. You can still practice.</p>}
-      <button type="button" className="bhasa-btn-ghost" disabled={busy} onClick={() => void load()}>
-        {busy ? "Checking…" : "Link a Dharma task"}
-      </button>
-    </div>
+  if (!tasks) {
+    return (
+      <div>
+        {error && <p role="status">Dharma unavailable. You can still practice.</p>}
+        <button type="button" className="bhasa-btn-ghost text-xs" disabled={busy} onClick={() => void load()}>
+          {busy ? "Checking…" : "Link a Dharma task"}
+        </button>
+      </div>
+    );
+  }
+  const { languageTasks, otherTasks } = partitionDharmaTasks(tasks, pack);
+  if (!languageTasks.length && !otherTasks.length) {
+    return <p className="text-sm">No active Dharma tasks yet. You can practice independently.</p>;
+  }
+  return (
+    <label className="block text-sm">
+      Dharma task
+      <select
+        className="bhasa-input mt-1"
+        value={value ?? ""}
+        onChange={(e) => choose(Number(e.target.value) || undefined)}
+      >
+        <option value="">Practice without a task</option>
+        {languageTasks.length > 0 && (
+          <optgroup label="Language goals">
+            {languageTasks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {otherTasks.length > 0 && (
+          <optgroup label={languageTasks.length > 0 ? "Other active Dharma tasks" : "Active Dharma tasks"}>
+            {otherTasks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </select>
+    </label>
+  );
+}
+
+export function DharmaGoalBar({
+  conn,
+  pack,
+  selectedTaskId,
+  onSelectTask,
+}: {
+  conn: HostConnection;
+  pack: string;
+  selectedTaskId: number | undefined;
+  onSelectTask: (id: number | undefined, title?: string) => void;
+}) {
+  const lang = describeLanguage({ pack_id: pack });
+  const [tasks, setTasks] = useState<DharmaTask[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [newTitle, setNewTitle] = useState(`Practice ${lang.name} 3x a week`);
+  const [savingTask, setSavingTask] = useState(false);
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await callAuthed<DharmaTask[]>(conn, "GET", "/api/tasks");
+      setTasks(list);
+      setError("");
+    } catch {
+      setError("Could not reach Dharma tasks right now. Practice still saves normally.");
+    } finally {
+      setLoading(false);
+    }
+  }, [conn]);
+
+  useEffect(() => {
+    void loadTasks();
+  }, [loadTasks]);
+
+  const { languageTasks, otherTasks } = partitionDharmaTasks(tasks ?? [], pack);
+  const allSelectable = [...languageTasks, ...otherTasks];
+  const currentTask = allSelectable.find((t) => t.id === selectedTaskId);
+
+  useEffect(() => {
+    if (currentTask) {
+      onSelectTask(currentTask.id, currentTask.title);
+    }
+  }, [currentTask, onSelectTask]);
+
+  async function handleCreateTask() {
+    if (!newTitle.trim() || savingTask) return;
+    setSavingTask(true);
+    setError("");
+    try {
+      const created = await callAuthed<DharmaTask>(conn, "POST", "/api/tasks", {
+        request_id: `bhasa-goal:${pack}:${Date.now()}`,
+        title: newTitle.trim(),
+      });
+      const nextList = [created, ...(tasks ?? [])];
+      setTasks(nextList);
+      setCreating(false);
+      onSelectTask(created.id, created.title);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create Dharma goal.");
+    } finally {
+      setSavingTask(false);
+    }
+  }
+
+  const canManage = conn.permissions.includes("manage");
+
+  return (
+    <section className="bhasa-card space-y-3 p-5" aria-label="Dharma goal link">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Link2 className="h-4 w-4" style={{ color: "var(--lime)" }} aria-hidden="true" />
+          <h2 className="bhasa-cap">Dharma Goal Link</h2>
+          {currentTask && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-xs"
+              style={{
+                background: "var(--surface-active)",
+                color: "var(--lime)",
+              }}
+            >
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              Linked
+              {currentTask.progress?.target
+                ? ` · ${currentTask.progress.done ?? 0}/${currentTask.progress.target}`
+                : ""}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && !creating && (
+            <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setCreating(true)}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              New {lang.name} goal
+            </button>
+          )}
+          <a
+            href={`${conn.bridge}/app/`}
+            target="_blank"
+            rel="noreferrer"
+            className="bhasa-btn-ghost text-xs"
+          >
+            Open Dharma
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+
+      {error && (
+        <p role="status" className="text-xs" style={{ color: "var(--accent-amber)" }}>
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+          Loading your active Dharma goals…
+        </p>
+      ) : allSelectable.length > 0 ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <select
+            aria-label="Linked Dharma task"
+            className="bhasa-input text-sm"
+            value={selectedTaskId ?? ""}
+            onChange={(e) => {
+              const id = Number(e.target.value) || undefined;
+              const picked = allSelectable.find((t) => t.id === id);
+              onSelectTask(id, picked?.title);
+            }}
+          >
+            <option value="">Practice without linking a Dharma task</option>
+            {languageTasks.length > 0 && (
+              <optgroup label={`${lang.name} & language goals`}>
+                {languageTasks.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                    {t.progress?.target ? ` (${t.progress.done ?? 0}/${t.progress.target})` : ""}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {otherTasks.length > 0 && (
+              <optgroup
+                label={languageTasks.length > 0 ? "Other active Dharma tasks" : "Active Dharma tasks"}
+              >
+                {otherTasks.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </div>
+      ) : (
+        <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+          No active Dharma tasks found yet.{" "}
+          {canManage
+            ? `Create a ${lang.name} routine here to link your Bhasa practice directly to your Soul Tree.`
+            : "Create a language task in Omni Dharma to link your practice."}
+        </p>
+      )}
+
+      {creating && (
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+          <input
+            type="text"
+            aria-label="New Dharma goal title"
+            className="bhasa-input text-sm"
+            value={newTitle}
+            maxLength={180}
+            onChange={(e) => setNewTitle(e.target.value)}
+            placeholder={`Practice ${lang.name} 3x a week`}
+          />
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              className="bhasa-btn-primary text-xs"
+              disabled={savingTask || !newTitle.trim()}
+              onClick={() => void handleCreateTask()}
+            >
+              {savingTask ? "Creating…" : "Create & Link"}
+            </button>
+            <button
+              type="button"
+              className="bhasa-btn-ghost text-xs"
+              disabled={savingTask}
+              onClick={() => setCreating(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -106,24 +430,28 @@ export function StudyContext({
   const errors = profile?.top_error_tags?.filter((p) => p.pack_id === pack) ?? [];
   if (!eligible && !pins.length && !errors.length) return null;
   return (
-    <section className="bhasa-card space-y-3 p-6">
-      <h2 className="bhasa-cap">Study focus</h2>
+    <section className="bhasa-card space-y-3 p-5">
+      <h2 className="bhasa-cap">Focus & Weak Spots</h2>
       {pins.map((p) => (
-        <p key={p.pin_id}>
+        <p key={p.pin_id} className="text-sm">
           Pinned · {p.target_id} {p.reason && `— ${p.reason}`}
         </p>
       ))}
       {errors.map((e) => (
-        <p key={e.tag}>
+        <p key={e.tag} className="text-sm">
           Review · {e.tag.replaceAll("_", " ")} ({e.count})
         </p>
       ))}
-      {eligible && <p>Only Atma exams verify progression. Practice records participation.</p>}
+      {eligible && (
+        <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+          Only Atma exams verify progression. Practice records participation.
+        </p>
+      )}
       {eligible &&
         (failed ? (
-          <p>Atma exams unavailable. Reconnect and refresh to try again.</p>
+          <p className="text-sm">Atma exams unavailable. Reconnect and refresh to try again.</p>
         ) : !exams ? (
-          <p>Checking exams…</p>
+          <p className="text-sm">Checking exams…</p>
         ) : (
           ready.map((h) => {
             const exam = exams.find((e) => e.language === pack && e.levels.some((l) => l.id === h.level));
@@ -131,10 +459,12 @@ export function StudyContext({
             const params = new URLSearchParams({ exam: exam.id, level: h.level });
             const latest = exam.levels.find((l) => l.id === h.level)?.latest;
             return (
-              <div key={h.level}>
-                {latest && <p>Latest exam · {latest.passed ? "Passed" : "Not passed yet"}</p>}
+              <div key={h.level} className="space-y-2">
+                {latest && (
+                  <p className="text-sm">Latest exam · {latest.passed ? "Passed" : "Not passed yet"}</p>
+                )}
                 <a
-                  className="bhasa-btn-primary"
+                  className="bhasa-btn-primary text-sm"
                   target="_blank"
                   rel="noreferrer"
                   href={`${conn.bridge}/app/#/exams?${params}`}

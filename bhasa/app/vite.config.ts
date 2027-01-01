@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
@@ -16,7 +16,19 @@ function releaseVersion(): string {
   }
 }
 
-// Match bhasa.engine.packs.compute_content_hash for the bundled starter packs.
+function discoverStarterIds(): string[] {
+  const packsDir = new URL("../packs", import.meta.url);
+  const found = readdirSync(packsDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(new URL(`../packs/${d.name}/pack.yaml`, import.meta.url)))
+    .map((d) => d.name);
+  const priority = ["ja", "hi"];
+  return [
+    ...priority.filter((id) => found.includes(id)),
+    ...found.filter((id) => !priority.includes(id)).sort(),
+  ];
+}
+
+// Match bhasa.engine.packs.compute_content_hash for all bundled language roadmaps.
 function starter(id: string) {
   const pack = parse(readFileSync(new URL(`../packs/${id}/pack.yaml`, import.meta.url), "utf8"));
   const canonical = JSON.stringify(pack, (_, v) =>
@@ -28,9 +40,11 @@ function starter(id: string) {
         )
       : v,
   );
+  const native = pack.language?.native_name ? ` · ${pack.language.native_name}` : "";
+  const baseName = pack.language?.name || pack.title;
   return {
     id,
-    title: pack.title,
+    title: `${baseName}${native}`,
     hash: `sha256:${createHash("sha256").update(canonical).digest("hex")}`,
     items: pack.items.filter((item: { kind: string }) => ["vocab", "cloze", "passage"].includes(item.kind)),
   };
@@ -40,7 +54,7 @@ function starter(id: string) {
 export default defineConfig({
   base: "./",
   define: {
-    __STARTERS__: JSON.stringify(["ja", "hi"].map(starter)),
+    __STARTERS__: JSON.stringify(discoverStarterIds().map(starter)),
     __BHASA_VERSION__: JSON.stringify(releaseVersion() || "0.0.0"),
   },
   plugins: [tailwindcss(), react()],

@@ -1,17 +1,89 @@
 pack_id: hi
 locale: hi
 version: "1.1.0"
-title: Hindi Starter Pack
+title: Hindi
+language:
+  name: Hindi
+  native_name: हिन्दी
+  tagline: "Devanagari script · Everyday conversation, postpositions & graded stories"
 description: >-
-  Original proof-of-engine Hindi pack covering Devanagari script with
-  shirorekha stroke vectors, core vocabulary, verb/noun morphology rules,
-  postposition contrast clozes, graded A1 passages, and pitch-contour audio.
+  Structured Hindi learning roadmap from Devanagari vowels, consonants, and
+  shirorekha stroke order through habitual verbs, polite requests, oblique
+  noun agreement, graded stories, and spoken shadowing.
 levels: [a1, a2]
 scripts: [devanagari]
 attribution:
   license: CC0-1.0
   author: Omni OS Bhasa contributors
   attribution_file: ../ATTRIBUTION.md
+roadmap:
+  - stage_id: foundations_a1
+    level: a1
+    title: "Stage 1 · Foundations"
+    summary: "Read and trace core Devanagari characters, form habitual sentences and polite requests, and read everyday stories."
+    units:
+      - unit_id: hi_u1_devanagari
+        title: "Unit 1 · Devanagari Vowels, Consonants & Shirorekha"
+        summary: "Write and recognize core Devanagari letters (अ, आ, इ, क, न, म) finishing each character with its shirorekha top bar."
+        item_ids:
+          - deva.a
+          - deva.aa
+          - deva.i
+          - deva.ka
+          - deva.na
+          - deva.ma
+      - unit_id: hi_u2_morning_tea
+        title: "Unit 2 · Morning Tea & Habitual Actions"
+        summary: "Combine everyday home words with habitual -ता/-ती है verb forms, में/की postpositions, and spoken greetings."
+        item_ids:
+          - vocab.subah
+          - vocab.chai
+          - vocab.ghar
+          - vocab.paani
+          - morph.karna
+          - morph.khaana
+          - cloze.postposition_mein
+          - cloze.possessive_kii
+          - audio.namaste
+          - audio.chai_garam_hai
+      - unit_id: hi_u3_polite_speech
+        title: "Unit 3 · Core Consonants & Polite Speech"
+        summary: "Add ग, स, प, त letters, contrast में (in) vs. पर (on), and form polite -इए/-िए requests."
+        item_ids:
+          - deva.ga
+          - deva.sa
+          - deva.pa
+          - deva.ta
+          - vocab.kitaab
+          - vocab.mez
+          - vocab.naam
+          - morph.padhna
+          - morph.ladka
+          - cloze.postposition_par
+          - audio.dhanyavaad
+      - unit_id: hi_u4_first_stories
+        title: "Unit 4 · First Graded Stories"
+        summary: "Read two beginner Hindi passages with auto-hiding word glosses and save sentences for review."
+        item_ids:
+          - passage.subah_ki_chai
+          - passage.ghar_par_padhai
+  - stage_id: everyday_a2
+    level: a2
+    title: "Stage 2 · Everyday Conversation & Plans"
+    summary: "Inflect marked masculine nouns before postpositions (कमरा → कमरे में), talk about plans in the future tense, and read market stories."
+    units:
+      - unit_id: hi_u5_oblique_future
+        title: "Unit 5 · Oblique Postpositions & Future Plans"
+        summary: "Use oblique noun forms before में/पर, conjugate future -एगा verbs, and read a short market passage."
+        item_ids:
+          - morph.kamra
+          - vocab.kaam
+          - vocab.bazaar
+          - vocab.dost
+          - morph.bolna
+          - cloze.oblique_kamre_mein
+          - cloze.future_bazaar
+          - passage.bazaar_jaana
 lessons:
   - lesson_id: lesson_1
     title: "Lesson 1: Devanagari Foundations & Morning Tea"
@@ -503,3 +575,84 @@ items:
       license: "CC0-1.0"
       attribution: "Omni OS Bhasa contributors (CC0-1.0)"
       pitch_contour: [0.4, 0.5, 0.7, 0.6, 0.5, 0.7, 0.4]
+
+  # --- Stage 2 (A2) Everyday Conversation & Plans ---
+  - item_id: vocab.kaam
+    kind: vocab
+    level: a2
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "काम"
+      reading: "kaam"
+      meaning: "work"
+      accepted: ["work", "task"]
+
+  - item_id: vocab.bazaar
+    kind: vocab
+    level: a2
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "बाज़ार"
+      reading: "bazaar"
+      meaning: "market"
+      accepted: ["market", "bazaar"]
+
+  - item_id: vocab.dost
+    kind: vocab
+    level: a2
+    soul_tree_node: mental/languages/hindi/vocabulary
+    payload:
+      written: "दोस्त"
+      reading: "dost"
+      meaning: "friend"
+      accepted: ["friend"]
+
+  - item_id: morph.bolna
+    kind: morphology
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      lemma: "बोलना"
+      reading: "bolna"
+      meaning: "to speak"
+      paradigm: hi.verb.regular
+      forms: [habitual_masc_sg, habitual_fem_sg, imperative_polite, future_masc_sg]
+
+  - item_id: cloze.oblique_kamre_mein
+    kind: cloze
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "___ में मेज़ है। (कमरा before में)"
+      accepted: ["कमरे", "kamre"]
+      translation: "There is a table in the room."
+
+  - item_id: cloze.future_bazaar
+    kind: cloze
+    level: a2
+    soul_tree_node: mental/languages/hindi/grammar
+    payload:
+      prompt: "कल दोस्त हिन्दी ___। (बोलना, future masc. sg.)"
+      accepted: ["बोलेगा", "bolega"]
+      translation: "Tomorrow my friend will speak Hindi."
+
+  - item_id: passage.bazaar_jaana
+    kind: passage
+    level: a2
+    soul_tree_node: mental/languages/hindi/reading
+    payload:
+      title: "Plans with a Friend"
+      translation: "There is work in the room. Tomorrow my friend goes to the market."
+      tokens:
+        - {surface: "कमरे", reading: "kamre", gloss: "room (oblique)", item_id: morph.kamra}
+        - {surface: "में", reading: "mein", gloss: "in", item_id: cloze.postposition_mein}
+        - {surface: "काम", reading: "kaam", gloss: "work", item_id: vocab.kaam}
+        - {surface: "है", reading: "hai", gloss: "is"}
+        - {surface: "।", reading: "।", gloss: ""}
+        - {surface: "कल", reading: "kal", gloss: "tomorrow"}
+        - {surface: "दोस्त", reading: "dost", gloss: "friend", item_id: vocab.dost}
+        - {surface: "बाज़ार", reading: "bazaar", gloss: "market", item_id: vocab.bazaar}
+        - {surface: "जाता है", reading: "jaata hai", gloss: "goes"}
+        - {surface: "।", reading: "।", gloss: ""}
+      questions:
+        - {prompt: "Where does the friend go tomorrow?", accepted: ["market", "bazaar", "बाज़ार"]}
