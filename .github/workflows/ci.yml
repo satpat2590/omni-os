@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Called by omni-desktop.yml on a v* tag as the release gate.
+  workflow_call:
   workflow_dispatch:
   schedule:
     # Nightly: every engine of the web end-to-end suite, and the Raga desktop checks.
@@ -15,7 +17,11 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request replaces that pull request's in-flight run. Pushes to main and
+  # tag calls do not cancel: the run in flight finishes (a verdict always lands) and the newest
+  # pending run replaces older pending ones, so a burst of merges is tested as one batch on the
+  # latest main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Where the jobs run. The long jobs take their runner from a repository variable, so a machine
 # can point them at its own runners without editing this file; leaving the variables unset keeps
@@ -41,12 +47,54 @@ concurrency:
 # directory raced uv's own cache writes (run 53119682911).
 
 jobs:
+  # Which suites a change needs. The light gates (hygiene, traceability, review-tier) always
+  # run. A pull request runs only the suites its diff can affect; pushes to main, the nightly
+  # run and the release call run everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      api: ${{ steps.diff.outputs.api }}
+      web: ${{ steps.diff.outputs.web }}
+      raga: ${{ steps.diff.outputs.raga }}
+      bhasa: ${{ steps.diff.outputs.bhasa }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - name: Which suites does this change need?
+        id: diff
+        run: |
+          suites="code api web raga bhasa"
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            for k in $suites; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          files="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")"
+          echo "$files"
+          # A workflow change runs every suite: it can change what the other jobs do.
+          if echo "$files" | grep -q '^\.github/workflows/'; then
+            for k in $suites; do echo "$k=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          # code: anything that is not docs runs the tests job.
+          if echo "$files" | grep -Evq '^(docs/|CHANGELOG\.md$|[A-Za-z0-9_.-]+\.md$)'; then code=true; else code=false; fi
+          # api: anything outside web/, bhasa/, raga/ and docs can move the Atma API suite.
+          if echo "$files" | grep -Evq '^(web/|bhasa/|raga/|docs/|CHANGELOG\.md$|[A-Za-z0-9_.-]+\.md$)'; then api=true; else api=false; fi
+          if echo "$files" | grep -Eq '^(web/|VERSION$)'; then web=true; else web=false; fi
+          if echo "$files" | grep -Eq '^raga/'; then raga=true; else raga=false; fi
+          if echo "$files" | grep -Eq '^(bhasa/app/|bhasa/packs/|atma/mcp/bhasa_routes\.py$|atma/mcp/host_routes\.py$|web/openapi/atma\.json$)'; then bhasa=true; else bhasa=false; fi
+          for k in $suites; do echo "$k=${!k}" >> "$GITHUB_OUTPUT"; done
+
   # The Atma API suite is the long pole of the gate, so it runs as four shards dealt over the
   # test files; `loadfile` keeps one file on one worker. `tests` needs this job, so the required
   # `tests` check still covers every shard. It uses no service container, so a macOS runner can
   # take a shard beside the Linux ones: a step starts Postgres itself (docker on Linux, Homebrew
   # postgresql@16 on macOS) on a port that is free on that machine.
   atma-api:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.api == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -124,7 +172,10 @@ jobs:
           fi
 
   tests:
-    needs: atma-api
+    needs: [changes, atma-api]
+    # !cancelled() lets this run when the shards were skipped (a pull request outside the API
+    # paths); !failure() still holds it back when they ran and failed.
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.code == 'true' }}
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
     timeout-minutes: 20
     services:
@@ -203,6 +254,8 @@ jobs:
     # The Atma app (web/): lint, unit tests, build, and end to end against a throwaway bridge and
     # database on the job's own Postgres. Pull requests run Chromium; pushes to main and the nightly
     # run add Firefox and WebKit.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.web == 'true' }}
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON(vars.OMNI_CI_RUNNER_LINUX || '["ubuntu-latest"]') }}
     timeout-minutes: 25
     services:
@@ -287,32 +340,13 @@ jobs:
             npm run e2e
           fi
 
-  # A pull request runs raga-desktop only when it touches raga/. The decision is
-  # made on Ubuntu so a skipped job never waits for a macOS runner.
-  raga-changes:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      raga: ${{ steps.diff.outputs.raga }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-      - name: Does this pull request touch Raga?
-        id: diff
-        run: |
-          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -Eq '^raga/'; then
-            echo "raga=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "raga=false" >> "$GITHUB_OUTPUT"
-          fi
-
+  # A pull request runs raga-desktop only when it touches raga/; the `changes` job decides that
+  # on Ubuntu so a skipped job never waits for a macOS runner.
   raga-desktop:
-    needs: raga-changes
+    needs: changes
     if: >-
       always() && !cancelled() &&
-      (github.event_name != 'pull_request' || needs.raga-changes.outputs.raga == 'true')
+      (github.event_name != 'pull_request' || needs.changes.outputs.raga == 'true')
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-latest' || fromJSON(vars.OMNI_CI_RUNNER_MACOS || '["macos-latest"]') }}
     timeout-minutes: 30
     steps:
@@ -354,30 +388,11 @@ jobs:
           cargo +stable test --locked
 
   # A pull request runs bhasa-app only when it touches Bhasa app, packs, or shared bridge contracts.
-  bhasa-changes:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      bhasa: ${{ steps.diff.outputs.bhasa }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-      - name: Does this pull request touch Bhasa app or shared contracts?
-        id: diff
-        run: |
-          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -Eq '^(bhasa/app/|bhasa/packs/|atma/mcp/bhasa_routes\.py$|atma/mcp/host_routes\.py$|web/openapi/atma\.json$|\.github/workflows/ci\.yml$)'; then
-            echo "bhasa=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "bhasa=false" >> "$GITHUB_OUTPUT"
-          fi
-
   bhasa-app:
-    needs: bhasa-changes
+    needs: changes
     if: >-
       always() && !cancelled() &&
-      (github.event_name != 'pull_request' || needs.bhasa-changes.outputs.bhasa == 'true')
+      (github.event_name != 'pull_request' || needs.changes.outputs.bhasa == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
