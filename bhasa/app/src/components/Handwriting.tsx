@@ -3,6 +3,7 @@ import { callAuthed } from "../lib/api";
 import { sessionId } from "../lib/lesson";
 import type { HostConnection } from "../lib/storage";
 import { parseSvgStroke, validateGuidedStroke } from "../lib/strokes";
+import { DharmaSyncPanel, type DharmaTask } from "./StudyContext";
 
 type Point = [number, number];
 interface Character {
@@ -26,6 +27,12 @@ export function Handwriting({
   unitTitle,
   autoOpen = false,
   dharmaTaskId,
+  dharmaTaskTitle,
+  soulTreeNode,
+  alreadyCheckedIn = false,
+  onDharmaCheckedIn,
+  onTaskLinked,
+  onSessionSaved,
 }: {
   conn: HostConnection;
   pack: string;
@@ -34,7 +41,14 @@ export function Handwriting({
   unitTitle?: string;
   autoOpen?: boolean;
   dharmaTaskId?: number;
+  dharmaTaskTitle?: string;
+  soulTreeNode?: string | null;
+  alreadyCheckedIn?: boolean;
+  onDharmaCheckedIn?: (taskId: number) => void;
+  onTaskLinked?: (task: DharmaTask) => void;
+  onSessionSaved?: (sessionId: string) => void;
 }) {
+  const [createdTask, setCreatedTask] = useState<DharmaTask | null>(null);
   const [allItems, setAllItems] = useState<Character[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -119,7 +133,18 @@ export function Handwriting({
             busy={busy}
             setBusy={setBusy}
             onSaved={onSaved}
-            dharmaTaskId={dharmaTaskId}
+            unitTitle={unitTitle}
+            dharmaTaskId={dharmaTaskId ?? createdTask?.id}
+            dharmaTaskTitle={dharmaTaskTitle ?? createdTask?.title}
+            soulTreeNode={soulTreeNode}
+            alreadyCheckedIn={alreadyCheckedIn}
+            onDharmaCheckedIn={onDharmaCheckedIn}
+            onTaskLinked={(task) => {
+              setCreatedTask(task);
+              onTaskLinked?.(task);
+              onSaved();
+            }}
+            onSessionSaved={onSessionSaved}
             hasNext={selected + 1 < items.length}
             onNext={() => setSelected((i) => (i + 1) % items.length)}
           />
@@ -135,7 +160,14 @@ function Pad({
   busy,
   setBusy,
   onSaved,
+  unitTitle,
   dharmaTaskId,
+  dharmaTaskTitle,
+  soulTreeNode,
+  alreadyCheckedIn,
+  onDharmaCheckedIn,
+  onTaskLinked,
+  onSessionSaved,
   hasNext,
   onNext,
 }: {
@@ -145,7 +177,14 @@ function Pad({
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onSaved: () => void;
+  unitTitle?: string;
   dharmaTaskId?: number;
+  dharmaTaskTitle?: string;
+  soulTreeNode?: string | null;
+  alreadyCheckedIn?: boolean;
+  onDharmaCheckedIn?: (taskId: number) => void;
+  onTaskLinked?: (task: DharmaTask) => void;
+  onSessionSaved?: (sessionId: string) => void;
   hasNext: boolean;
   onNext: () => void;
 }) {
@@ -202,6 +241,7 @@ function Pad({
       );
       setPassed(Boolean(evaluation.correct));
       setFailed(false);
+      onSessionSaved?.(id.current);
       onSaved();
     } catch {
       setFailed(true);
@@ -355,6 +395,24 @@ function Pad({
           </button>
         )}
       </div>
+      {result && !failed && (
+        <DharmaSyncPanel
+          conn={conn}
+          pack={pack}
+          sessionId={id.current}
+          summary={`Handwriting · ${item.payload.glyph}${unitTitle ? ` (${unitTitle})` : ""}`}
+          linkedTaskId={dharmaTaskId}
+          linkedTaskTitle={dharmaTaskTitle}
+          soulTreeNode={soulTreeNode}
+          defaultTaskTitle={unitTitle ? `Practice ${unitTitle}` : undefined}
+          alreadyCheckedIn={alreadyCheckedIn}
+          onCheckedIn={(taskId) => {
+            onDharmaCheckedIn?.(taskId);
+            onSaved();
+          }}
+          onTaskLinked={onTaskLinked}
+        />
+      )}
     </>
   );
 }

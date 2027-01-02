@@ -8,7 +8,13 @@ import {
   recordLocalCheckpointResult,
 } from "../lib/localEngine";
 import type { HostConnection } from "../lib/storage";
-import { answerExamQuestion, type ExamSession, startExamSession, treeMetaForPack } from "../lib/tree";
+import {
+  answerExamQuestion,
+  type ExamSession,
+  examOutcome,
+  startExamSession,
+  treeMetaForPack,
+} from "../lib/tree";
 
 interface SkillTestProps {
   conn: HostConnection;
@@ -19,6 +25,8 @@ interface SkillTestProps {
   skill?: string;
   unitId?: string;
   soulTreeNode?: string | null;
+  /** The exam's pass mark, for a skill check. Unknown means no pass is claimed. */
+  passOverall?: number;
   onCompleted: () => void;
   onClose: () => void;
 }
@@ -32,6 +40,7 @@ export function SkillTest({
   skill,
   unitId,
   soulTreeNode,
+  passOverall,
   onCompleted,
   onClose,
 }: SkillTestProps) {
@@ -113,7 +122,9 @@ export function SkillTest({
   }
 
   const activeServerQ = examSession?.questions.find((q) => !q.answered);
-  const lastAnsweredServerQ = examSession?.questions.filter((q) => q.answered).slice(-1)[0];
+  // A stage exam marks nothing until it ends, so there may be no answered question to report on.
+  const lastMarkedServerQ = examSession?.questions.filter((q) => q.correct !== undefined).slice(-1)[0];
+  const outcome = examSession ? examOutcome(examSession, passOverall) : null;
   const localCurrent = localQuestions[localIdx];
   const localDone = localQuestions.length > 0 && Object.keys(localAnswers).length === localQuestions.length;
   const localCorrectCount = Object.values(localAnswers).filter((a) => a.correct).length;
@@ -165,28 +176,28 @@ export function SkillTest({
               style={{ color: "var(--ink-muted)" }}
             >
               <span>
-                Question {activeServerQ.position + 1} of {examSession.questions.length}
+                Question {activeServerQ.position} of {examSession.questions.length}
               </span>
               <span>{examSession.questions.filter((q) => q.answered).length} answered</span>
             </div>
 
-            {lastAnsweredServerQ && (
+            {lastMarkedServerQ && (
               <div
                 role="status"
                 className="rounded-lg border px-3 py-2 text-xs"
                 style={{
                   background: "var(--surface-2)",
-                  borderColor: lastAnsweredServerQ.correct ? "var(--lime)" : "var(--accent-amber)",
+                  borderColor: lastMarkedServerQ.correct ? "var(--lime)" : "var(--accent-amber)",
                 }}
               >
-                <span style={{ color: lastAnsweredServerQ.correct ? "var(--lime)" : "var(--accent-amber)" }}>
-                  {lastAnsweredServerQ.correct
+                <span style={{ color: lastMarkedServerQ.correct ? "var(--lime)" : "var(--accent-amber)" }}>
+                  {lastMarkedServerQ.correct
                     ? "✓ Previous answer correct"
-                    : `Previous expected: ${lastAnsweredServerQ.answer ?? "see review"}`}
+                    : `Previous expected: ${lastMarkedServerQ.answer ?? "see review"}`}
                 </span>
-                {lastAnsweredServerQ.why && (
+                {lastMarkedServerQ.why && (
                   <span className="ml-2" style={{ color: "var(--ink-muted)" }}>
-                    · {lastAnsweredServerQ.why}
+                    · {lastMarkedServerQ.why}
                   </span>
                 )}
               </div>
@@ -246,19 +257,15 @@ export function SkillTest({
             <div className="flex items-center gap-2">
               <CheckCircle2
                 className="h-5 w-5"
-                style={{ color: examSession.result?.passed ? "var(--lime)" : "var(--accent-amber)" }}
+                style={{ color: outcome?.passed ? "var(--lime)" : "var(--accent-amber)" }}
                 aria-hidden="true"
               />
               <h3 className="text-lg font-semibold">
-                {examSession.result?.passed
-                  ? "Skill Test Passed · Soul Tree Updated"
-                  : "Skill Test Completed"}
+                {outcome?.passed ? "Skill Test Passed · Soul Tree Updated" : "Skill Test Completed"}
               </h3>
             </div>
-            {typeof (examSession.result?.score ?? examSession.result?.overall) === "number" && (
-              <p className="font-mono text-sm">
-                Score: {Math.round(Number(examSession.result?.score ?? examSession.result?.overall))}%
-              </p>
+            {outcome && outcome.percent !== null && (
+              <p className="font-mono text-sm">Score: {outcome.percent}%</p>
             )}
             <div className="flex flex-wrap gap-2">
               <button type="button" className="bhasa-btn-primary text-xs" onClick={onClose}>

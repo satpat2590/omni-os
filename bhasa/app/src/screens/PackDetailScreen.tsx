@@ -38,6 +38,7 @@ import { hashForRoute } from "../lib/router";
 import type { SessionState } from "../lib/session";
 import {
   type ExamSummary,
+  examPercent,
   fetchExams,
   fetchSoulTreeMastery,
   formatRankLabel,
@@ -215,6 +216,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
           skill={activeSkillTest.skill}
           unitId={activeSkillTest.unitId}
           soulTreeNode={activeSkillTest.soulTreeNode}
+          passOverall={matchingExam?.pass_overall}
           onCompleted={handlePracticeSaved}
           onClose={() => setActiveSkillTest(null)}
         />
@@ -298,6 +300,11 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             autoStart
             linkedTaskId={dharmaTaskId}
             linkedTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
             hideTaskPicker
             onBackToRoadmap={() => setStudioPanel(null)}
           />
@@ -307,6 +314,12 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             conn={conn}
             pack={packId}
             dharmaTaskId={dharmaTaskId}
+            dharmaTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
             onSaved={handlePracticeSaved}
             autoOpen
           />
@@ -317,6 +330,13 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             pack={packId}
             backup={backup}
             dharmaTaskId={dharmaTaskId}
+            dharmaTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
+            onSaved={handlePracticeSaved}
             onQueued={handlePracticeSaved}
             autoOpen
           />
@@ -326,6 +346,12 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             conn={conn}
             pack={packId}
             dharmaTaskId={dharmaTaskId}
+            dharmaTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
             onSaved={handlePracticeSaved}
             autoOpen
           />
@@ -411,7 +437,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
                 {mastery.nodes.map((node) => {
                   const shortName = node.node_id.split("/").pop() ?? node.node_id;
                   const rank = formatRankLabel(node.projection?.rank);
-                  const score = Math.round((node.projection?.demonstrated_score ?? 0) * 100);
+                  const score = Math.round(node.projection?.demonstrated_score ?? 0);
                   return (
                     <div
                       key={node.node_id}
@@ -448,6 +474,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             );
             const stageCheckpointKey = `${packId}:${stage.stageId}`;
             const localStageResult = localCheckpoints[stageCheckpointKey];
+            const latestPercent = examLevel?.latest ? examPercent(examLevel.latest) : null;
             const firstStageUnit = stage.units[0];
             const stageTarget = firstStageUnit
               ? mapUnitToSkillTarget(packId, firstStageUnit)
@@ -498,7 +525,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
                           style={{ color: "var(--lime)" }}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Passed ({Math.round(examLevel.latest.score)}%)
+                          Passed{latestPercent !== null && ` (${latestPercent}%)`}
                         </span>
                       )}
                       {local && localStageResult?.passed && (
