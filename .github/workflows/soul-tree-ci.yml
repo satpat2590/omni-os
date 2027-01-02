@@ -7,13 +7,17 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Called by omni-desktop.yml on a v* tag as part of the release gate.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: soul-tree-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Pull request pushes replace their own in-flight run; pushes to main queue instead (the newest
+  # pending run replaces older pending ones), as in ci.yml.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Where the jobs run. Each job takes its runner from a repository variable, so a machine can
 # point CI at its own runners without editing this file, and leaving the variables unset keeps

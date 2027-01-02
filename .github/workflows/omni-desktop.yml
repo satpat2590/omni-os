@@ -272,10 +272,20 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/bhasa-desktop.yml
 
+  # The release gate: the full CI suite and the Soul Tree gate on the tagged commit, beside the
+  # package builds. Nothing is published unless both pass.
+  verify:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
+  soul-tree:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/soul-tree-ci.yml
+
   release:
     # A failed Bhasa build leaves its installers off the release; it never holds back Omni's.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.package.result == 'success' }}
-    needs: [package, bhasa]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.package.result == 'success' && needs.verify.result == 'success' && needs.soul-tree.result == 'success' }}
+    needs: [package, bhasa, verify, soul-tree]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

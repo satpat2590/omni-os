@@ -136,16 +136,28 @@ Every event records the agent's declared `OMNI_AGENT` and the database role that
 server sets the role, so two agents sharing one account are told apart by `OMNI_AGENT`, and two
 accounts by their roles.
 CI is `.github/workflows/ci.yml` (tests, web, path-gated `raga-desktop`, hygiene, traceability, review-tier) and
-`.github/workflows/soul-tree-ci.yml` (Soul Tree validate, audit, drift, expand-check). Both run
-on every pull request and every push to `main`.
+`.github/workflows/soul-tree-ci.yml` (Soul Tree validate, audit, drift, expand-check). They run in
+three tiers:
+
+- **Pull request.** The light gates (`hygiene`, `traceability`, `review-tier`) always run. A
+  `changes` job diffs the pull request against its base and starts only the suites the diff can
+  affect: a docs-only change runs no suite; a `web/` change runs `web` and `tests` but not the
+  Atma API shards; `atma/`, `lib/`, `core/`, `scripts/` or `tests/` runs the shards; `raga-desktop`
+  only when `raga/` changed; `bhasa-app` only when Bhasa or the shared bridge contracts changed.
+  A change to `.github/workflows/` runs everything.
+- **Push to `main`.** The full suite on every merge. Pushes to `main` do not cancel each other:
+  the run in flight finishes and the newest pending run replaces older pending ones, so a burst
+  of merges is tested as one batch on the latest `main`.
+- **Tag `v*`.** `omni-desktop.yml` calls `ci.yml` and `soul-tree-ci.yml` on the tagged commit
+  (`verify`, `soul-tree`); `release` needs both to succeed before it publishes the installers.
 
 ### Where CI runs
 
 The long jobs (`atma-api` shards, `tests`, `web`) take their runner from a repository variable,
 so a machine can point them at its own runners without editing a workflow; leaving the variables
 unset keeps everything on GitHub. The quick gate jobs (`hygiene`, `traceability`, `review-tier`,
-`raga-changes`, `bhasa-changes`, `bhasa-app`) always stay hosted: they take seconds there and
-would only queue behind the long jobs on a small self-hosted pool.
+`changes`, `bhasa-app`) always stay hosted: they take seconds there and would only queue behind
+the long jobs on a small self-hosted pool.
 
 | variable | value | unset means |
 |---|---|---|
@@ -174,8 +186,9 @@ The macOS runner installs the same way with the `osx-arm64` package and `macOS,A
 in place of `linux,x64,omni-ci`.
 
 `ci.yml` also splits the Atma API suite over four shards (`atma-api` matrix); `tests` needs it,
-so the required `tests` check still covers every shard. Run a branch by hand with
-`gh workflow run ci.yml --ref <branch>`.
+so the required `tests` check still covers every shard when the shards run. On a pull request
+the `changes` job may skip them (`tests` still runs when `code` is true); a push to `main`, the
+nightly run and a tag call run them. Run a branch by hand with `gh workflow run ci.yml --ref <branch>`.
 
 A headless Pi or OpenCode job on an instance is a registry entry with a spend cap. Instance jobs are not board clients. `monthly_usd` caps that Core job only. External agents and the Atma host gateway keep their own budgets.
 
@@ -200,7 +213,9 @@ Every Atma UAT rebuild is a release:
    lockfile), so the desktop installers carry it too. CI fails a pull request whose packages
    disagree with `VERSION`.
 2. Add a `## vX.Y.Z — YYYY-MM-DD` section to `CHANGELOG.md`, grouped by feature, one line per PR.
-3. Merge, deploy that merge commit to UAT, then tag it: `git tag -a vX.Y.Z` and a GitHub release with the changelog section.
+3. Merge, deploy that merge commit to UAT, then tag it: `git tag -a vX.Y.Z` and a GitHub release
+   with the changelog section. The tag push runs the full CI suite (`verify`) and the Soul Tree
+   gate (`soul-tree`) beside the package builds; `release` waits for both.
 
 `/.well-known/atma` reports the deployed `release` and `commit`.
 
