@@ -558,7 +558,33 @@ nodes:
       - Work through a chapter of a Hindi textbook
       - Take an online Hindi course for beginners
       - Plan how to learn Hindi this year
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - reading_comprehension
+        - listening_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: milestone
+        supports_micro_goal_session: false
+      prerequisites:
+        - node: mental/languages/hindi/devanagari-script
+          kind: required_for_milestone
+        - node: mental/languages/hindi/vocabulary
+          kind: required_for_milestone
+        - node: mental/languages/hindi/grammar
+          kind: required_for_milestone
+        - node: mental/languages/hindi/listening
+          kind: required_for_milestone
+        - node: mental/languages/hindi/reading
+          kind: required_for_milestone
   - id: mental/languages/hindi/devanagari-script
     name: Devanagari Script
     category: mental
@@ -579,7 +605,25 @@ nodes:
       - Match Gujarati letters to their Hindi equivalents
       - Practice Hindi conjunct letters like क्ष and त्र
       - Learn the Hindi alphabet
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - visual_reading
+        - handwriting
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      curriculum_refs:
+        - hi.devanagari.vowels
+        - hi.devanagari.basic
   - id: mental/languages/hindi/grammar
     name: Grammar
     category: mental
@@ -598,7 +642,27 @@ nodes:
       - Drill ka, ke and ki agreement
       - Conjugate hona in the present tense
       - Learn tu, tum and aap verb forms
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - recognition
+        - usage
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/hindi/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - hi.grammar.basic-1
   - id: mental/languages/hindi/listening
     name: Listening
     category: mental
@@ -617,7 +681,24 @@ nodes:
       - Follow a Hindi news bulletin without subtitles
       - Work out the lyrics of a Hindi song
       - Do a Hindi dictation exercise
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - listening_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - audio_immersion
+          - self_report
+        participation_signals:
+          - study_session
+          - listening_event
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      curriculum_refs:
+        - hi.listening.beginner-1
   - id: mental/languages/hindi/reading
     name: Reading
     category: mental
@@ -636,7 +717,28 @@ nodes:
       - Read a short article on BBC Hindi
       - Read a Premchand story in Hindi
       - Read a page of a Hindi comic with a dictionary
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - reading_comprehension
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/hindi/grammar
+          kind: recommended
+        - node: mental/languages/hindi/vocabulary
+          kind: recommended
+      curriculum_refs:
+        - hi.reading.beginner-1
   - id: mental/languages/hindi/speaking
     name: Speaking
     category: mental
@@ -655,7 +757,22 @@ nodes:
       - Practice saying ta and Ta out loud in Hindi
       - Call a relative and speak only Hindi
       - Order food in Hindi
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - spoken_production
+        - pronunciation
+      dokim:
+        evidence_modes:
+          - rubric_review
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+        production_rubric_required: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: false
   - id: mental/languages/hindi/vocabulary
     name: Vocabulary
     category: mental
@@ -674,7 +791,27 @@ nodes:
       - Review my Hindi flashcards
       - Memorize fifty common Hindi verbs
       - Learn which Hindi words look like Gujarati but mean something else
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - recognition
+        - recall
+      dokim:
+        evidence_modes:
+          - quiz_session
+          - study_app
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: true
+      prerequisites:
+        - node: mental/languages/hindi/devanagari-script
+          kind: recommended
+      curriculum_refs:
+        - hi.vocabulary.beginner-1
   - id: mental/languages/hindi/writing
     name: Writing
     category: mental
@@ -693,7 +830,24 @@ nodes:
       - Text my cousin in Hindi
       - Write a birthday card in Hindi
       - Describe a photo in three written Hindi sentences
-    governance: null
+    governance:
+      progress_mode: dual
+      modalities:
+        - written_composition
+      dokim:
+        evidence_modes:
+          - rubric_review
+          - self_report
+        participation_signals:
+          - study_session
+        mastery_requires_assessment: true
+        production_rubric_required: true
+      dharma:
+        recommended_kind: routine
+        supports_micro_goal_session: false
+      prerequisites:
+        - node: mental/languages/hindi/grammar
+          kind: recommended
   - id: mental/languages/hungarian
     name: Hungarian
     category: mental
@@ -926,6 +1080,7 @@ nodes:
         - node: mental/languages/japanese/vocabulary
           kind: recommended
       curriculum_refs:
+        - ja.kanji.tier-1
         - ja.kanji.first-100
   - id: mental/languages/japanese/katakana
     name: Katakana
@@ -966,6 +1121,7 @@ nodes:
           kind: recommended
       curriculum_refs:
         - ja.katakana.basic
+        - ja.katakana.combinations
   - id: mental/languages/japanese/listening
     name: Listening
     category: mental
