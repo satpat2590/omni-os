@@ -300,6 +300,11 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             autoStart
             linkedTaskId={dharmaTaskId}
             linkedTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
             hideTaskPicker
             onBackToRoadmap={() => setStudioPanel(null)}
           />
@@ -309,6 +314,12 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             conn={conn}
             pack={packId}
             dharmaTaskId={dharmaTaskId}
+            dharmaTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
             onSaved={handlePracticeSaved}
             autoOpen
           />
@@ -319,6 +330,13 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             pack={packId}
             backup={backup}
             dharmaTaskId={dharmaTaskId}
+            dharmaTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
+            onSaved={handlePracticeSaved}
             onQueued={handlePracticeSaved}
             autoOpen
           />
@@ -328,6 +346,12 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
             conn={conn}
             pack={packId}
             dharmaTaskId={dharmaTaskId}
+            dharmaTaskTitle={dharmaTaskTitle}
+            soulTreeNode={activeUnitNodes?.[0] ?? treeMeta?.subtree}
+            onTaskLinked={(task) => {
+              handleSelectDharmaTask(task.id, task.title, true);
+              handlePracticeSaved();
+            }}
             onSaved={handlePracticeSaved}
             autoOpen
           />

@@ -11,7 +11,7 @@ import { Lesson } from "./Lesson";
 import { Reader } from "./Reader";
 import { Shadowing } from "./Shadowing";
 import { SkillTest } from "./SkillTest";
-import { resolveDharmaTaskForPack } from "./StudyContext";
+import { DharmaSyncPanel, type DharmaTask, localDateKey, resolveDharmaTaskForPack } from "./StudyContext";
 
 type PhaseId = "lesson" | "handwriting" | "shadowing" | "reader" | "complete";
 
@@ -51,6 +51,9 @@ export function UnitSession({
   const [loading, setLoading] = useState(true);
   const [activePhase, setActivePhase] = useState<PhaseId | null>(null);
   const [showSkillTest, setShowSkillTest] = useState(false);
+  const [lastSessionId, setLastSessionId] = useState<string>("");
+  const [checkedInTaskIds, setCheckedInTaskIds] = useState<Record<number, boolean>>({});
+  const [createdTask, setCreatedTask] = useState<DharmaTask | null>(null);
 
   const loadBundle = useCallback(async () => {
     if (!conn) return;
@@ -72,6 +75,8 @@ export function UnitSession({
   useEffect(() => {
     setActivePhase(null);
     setShowSkillTest(false);
+    setLastSessionId("");
+    setCheckedInTaskIds({});
     void loadBundle();
   }, [loadBundle]);
 
@@ -112,14 +117,35 @@ export function UnitSession({
 
   const linkedTask = useMemo(() => {
     if (!conn || !unit) return undefined;
+    if (createdTask) return createdTask;
     const unitNodes = unit.items.map((i) => i.item.soul_tree_node).filter((n): n is string => Boolean(n));
     return resolveDharmaTaskForPack(conn, packId, session.dharmaTasks, unitNodes);
-  }, [conn, packId, session.dharmaTasks, unit]);
+  }, [conn, createdTask, packId, session.dharmaTasks, unit]);
 
   const handleSaved = useCallback(() => {
     onSaved();
     void loadBundle();
   }, [loadBundle, onSaved]);
+
+  const handleSessionSaved = useCallback((sid: string) => {
+    setLastSessionId(sid);
+  }, []);
+
+  const handleDharmaCheckedIn = useCallback(
+    (taskId: number) => {
+      setCheckedInTaskIds((prev) => ({ ...prev, [taskId]: true }));
+      onSaved();
+    },
+    [onSaved],
+  );
+
+  const handleTaskLinked = useCallback(
+    (task: DharmaTask) => {
+      setCreatedTask(task);
+      onSaved();
+    },
+    [onSaved],
+  );
 
   if (!conn) {
     return (
@@ -234,6 +260,11 @@ export function UnitSession({
               autoStart
               linkedTaskId={linkedTask?.id}
               linkedTaskTitle={linkedTask?.title}
+              soulTreeNode={skillTarget.soulTreeNode}
+              alreadyCheckedIn={Boolean(linkedTask && checkedInTaskIds[linkedTask.id])}
+              onDharmaCheckedIn={handleDharmaCheckedIn}
+              onTaskLinked={handleTaskLinked}
+              onSessionSaved={handleSessionSaved}
               hideTaskPicker
               nextStep={
                 nextPhase
@@ -255,6 +286,12 @@ export function UnitSession({
                 filterItemIds={unit.handwritingItemIds}
                 unitTitle={unit.title}
                 dharmaTaskId={linkedTask?.id}
+                dharmaTaskTitle={linkedTask?.title}
+                soulTreeNode={skillTarget.soulTreeNode}
+                alreadyCheckedIn={Boolean(linkedTask && checkedInTaskIds[linkedTask.id])}
+                onDharmaCheckedIn={handleDharmaCheckedIn}
+                onTaskLinked={handleTaskLinked}
+                onSessionSaved={handleSessionSaved}
                 onSaved={handleSaved}
                 autoOpen
               />
@@ -280,6 +317,12 @@ export function UnitSession({
                 filterItemIds={unit.audioItemIds}
                 unitTitle={unit.title}
                 dharmaTaskId={linkedTask?.id}
+                dharmaTaskTitle={linkedTask?.title}
+                soulTreeNode={skillTarget.soulTreeNode}
+                alreadyCheckedIn={Boolean(linkedTask && checkedInTaskIds[linkedTask.id])}
+                onDharmaCheckedIn={handleDharmaCheckedIn}
+                onTaskLinked={handleTaskLinked}
+                onSessionSaved={handleSessionSaved}
                 onSaved={handleSaved}
                 autoOpen
               />
@@ -305,6 +348,13 @@ export function UnitSession({
                 backup={backup}
                 filterItemIds={unit.passageItemIds}
                 dharmaTaskId={linkedTask?.id}
+                dharmaTaskTitle={linkedTask?.title}
+                soulTreeNode={skillTarget.soulTreeNode}
+                alreadyCheckedIn={Boolean(linkedTask && checkedInTaskIds[linkedTask.id])}
+                onDharmaCheckedIn={handleDharmaCheckedIn}
+                onTaskLinked={handleTaskLinked}
+                onSessionSaved={handleSessionSaved}
+                onSaved={handleSaved}
                 onQueued={handleSaved}
                 autoOpen
               />
@@ -334,6 +384,20 @@ export function UnitSession({
               <p className="text-sm" style={{ color: "var(--ink-muted)" }}>
                 {unit.learnedCount} of {unit.totalCount} items learned ({unit.pct}%).
               </p>
+              <DharmaSyncPanel
+                conn={conn}
+                pack={packId}
+                sessionId={lastSessionId || `bhasa-unit:${packId}:${unit.unitId}:${localDateKey()}`}
+                summary={`${unit.title} (${unit.learnedCount}/${unit.totalCount} items learned)`}
+                linkedTaskId={linkedTask?.id}
+                linkedTaskTitle={linkedTask?.title}
+                soulTreeNode={skillTarget.soulTreeNode}
+                defaultTaskTitle={`Practice ${roadmap?.language.name ?? packId} · ${unit.title}`}
+                alreadyCheckedIn={Boolean(linkedTask && checkedInTaskIds[linkedTask.id])}
+                onCheckedIn={handleDharmaCheckedIn}
+                onTaskLinked={handleTaskLinked}
+                onTakeSkillTest={() => setShowSkillTest(true)}
+              />
               <div className="flex flex-wrap gap-2.5">
                 {nextUnit && (
                   <button

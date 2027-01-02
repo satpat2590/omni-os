@@ -1,8 +1,9 @@
 import { CheckCircle2, ExternalLink, Link2, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { type BhasaErrorProfile, callAuthed } from "../lib/api";
+import { type BhasaErrorProfile, callAuthed, isLocalConnection } from "../lib/api";
 import { describeLanguage, LANGUAGE_CATALOG } from "../lib/roadmap";
 import type { HostConnection } from "../lib/storage";
+import { treeMetaForPack } from "../lib/tree";
 
 export interface DharmaTask {
   id: number;
@@ -169,6 +170,76 @@ export function writeStoredDharmaTaskId(
   writeStoredDharmaPreference(conn, packId, taskId ? { mode: "task", taskId } : { mode: "auto" });
 }
 
+export interface TagRecord {
+  id: number;
+  category: string;
+  path: string[];
+}
+
+export function slugifyTagSegment(segment: string): string {
+  return segment
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export async function resolveTagIdForSoulTreeNode(
+  conn: HostConnection,
+  soulTreeNode?: string | null,
+): Promise<number | undefined> {
+  const target = soulTreeNode?.trim().toLowerCase();
+  if (!target || isLocalConnection(conn)) return undefined;
+  try {
+    const tags = await callAuthed<TagRecord[]>(conn, "GET", "/api/tags");
+    if (!Array.isArray(tags) || !tags.length) return undefined;
+    const bySlug = new Map<string, number>();
+    for (const tag of tags) {
+      if (!tag || typeof tag.id !== "number" || !tag.category || !Array.isArray(tag.path)) continue;
+      const slugPath = [tag.category, ...tag.path].map(slugifyTagSegment).filter(Boolean).join("/");
+      if (slugPath && !bySlug.has(slugPath)) {
+        bySlug.set(slugPath, tag.id);
+      }
+    }
+    const parts = target.split("/").filter(Boolean);
+    for (let depth = parts.length; depth >= 1; depth--) {
+      const candidate = parts.slice(0, depth).join("/");
+      const found = bySlug.get(candidate);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function localDateKey(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function dharmaCheckInDayKey(conn: HostConnection, taskId: number): string {
+  return `bhasa:dharma-checkin-day:${conn.bridge}:${conn.connectionId}:${taskId}`;
+}
+
+export function wasDharmaTaskCheckedInToday(conn: HostConnection, taskId: number, now = new Date()): boolean {
+  try {
+    return localStorage.getItem(dharmaCheckInDayKey(conn, taskId)) === localDateKey(now);
+  } catch {
+    return false;
+  }
+}
+
+export function markDharmaTaskCheckedInToday(conn: HostConnection, taskId: number, now = new Date()): void {
+  try {
+    localStorage.setItem(dharmaCheckInDayKey(conn, taskId), localDateKey(now));
+  } catch {
+    // ignore unavailable storage
+  }
+}
+
 export async function checkInDharmaTask(
   conn: HostConnection,
   taskId: number,
@@ -184,6 +255,219 @@ export async function checkInDharmaTask(
       summary,
     },
   });
+  markDharmaTaskCheckedInToday(conn, taskId);
+}
+
+export function DharmaSyncPanel({
+  conn,
+  pack,
+  sessionId,
+  summary,
+  linkedTaskId,
+  linkedTaskTitle,
+  soulTreeNode,
+  defaultTaskTitle,
+  alreadyCheckedIn = false,
+  onCheckedIn,
+  onTaskLinked,
+  onTakeSkillTest,
+}: {
+  conn: HostConnection;
+  pack: string;
+  sessionId?: string;
+  summary: string;
+  linkedTaskId?: number;
+  linkedTaskTitle?: string;
+  soulTreeNode?: string | null;
+  defaultTaskTitle?: string;
+  alreadyCheckedIn?: boolean;
+  onCheckedIn?: (taskId: number) => void;
+  onTaskLinked?: (task: DharmaTask) => void;
+  onTakeSkillTest?: () => void;
+}) {
+  const lang = describeLanguage({ pack_id: pack });
+  const initialTitle = defaultTaskTitle?.trim() || `Practice ${lang.name}`;
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [checkedInNow, setCheckedInNow] = useState(false);
+  const [forceExtra, setForceExtra] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [savingTask, setSavingTask] = useState(false);
+  const [newTitle, setNewTitle] = useState(initialTitle);
+  const [error, setError] = useState("");
+  const [extraSeq, setExtraSeq] = useState(0);
+
+  useEffect(() => {
+    setNewTitle(initialTitle);
+  }, [initialTitle]);
+
+  if (isLocalConnection(conn)) return null;
+
+  const canCheckIn = conn.permissions.includes("check_in");
+  const canManage = conn.permissions.includes("manage");
+  if (!linkedTaskId && !canManage && !onTakeSkillTest) return null;
+  if (linkedTaskId && !canCheckIn && !onTakeSkillTest) return null;
+
+  const syncedToday = Boolean(
+    linkedTaskId && (alreadyCheckedIn || checkedInNow || wasDharmaTaskCheckedInToday(conn, linkedTaskId)),
+  );
+
+  async function handleCheckIn() {
+    if (!linkedTaskId || !canCheckIn || checkingIn) return;
+    setCheckingIn(true);
+    setError("");
+    try {
+      const baseId = sessionId?.trim() || `bhasa-sync:${pack}:${localDateKey()}`;
+      const requestSessionId = forceExtra ? `${baseId}:extra-${extraSeq + 1}` : baseId;
+      await checkInDharmaTask(conn, linkedTaskId, requestSessionId, summary);
+      setCheckedInNow(true);
+      setForceExtra(false);
+      setExtraSeq((n) => n + 1);
+      onCheckedIn?.(linkedTaskId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sync check-in to Dharma.");
+    } finally {
+      setCheckingIn(false);
+    }
+  }
+
+  async function handleCreateAndLink() {
+    if (!newTitle.trim() || savingTask) return;
+    setSavingTask(true);
+    setError("");
+    try {
+      const targetNode = soulTreeNode ?? treeMetaForPack(pack)?.subtree ?? null;
+      const tagId = await resolveTagIdForSoulTreeNode(conn, targetNode);
+      const created = await callAuthed<DharmaTask>(conn, "POST", "/api/tasks", {
+        request_id: `bhasa-goal:${pack}:${Date.now()}`,
+        title: newTitle.trim(),
+        ...(tagId !== undefined ? { tag_id: tagId } : {}),
+      });
+      writeStoredDharmaPreference(conn, pack, { mode: "task", taskId: created.id });
+      setCreating(false);
+      onTaskLinked?.(created);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create Dharma task.");
+    } finally {
+      setSavingTask(false);
+    }
+  }
+
+  return (
+    <div
+      className="space-y-2.5 rounded-xl border p-3.5"
+      style={{ background: "var(--surface-2)", borderColor: "var(--border-subtle)" }}
+    >
+      {error && (
+        <p role="alert" className="text-xs" style={{ color: "var(--accent-rose)" }}>
+          {error}
+        </p>
+      )}
+
+      {linkedTaskId && canCheckIn ? (
+        syncedToday && !forceExtra ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p
+              className="inline-flex items-center gap-1.5 text-xs font-medium"
+              style={{ color: "var(--lime)" }}
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              Synced to Dharma today{linkedTaskTitle ? ` (${linkedTaskTitle})` : ""}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setForceExtra(true)}>
+                Log another check-in
+              </button>
+              {onTakeSkillTest && (
+                <button type="button" className="bhasa-btn-ghost text-xs" onClick={onTakeSkillTest}>
+                  Take Atma Skill Test
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="bhasa-btn-ghost text-xs"
+                disabled={checkingIn}
+                onClick={() => void handleCheckIn()}
+              >
+                {checkingIn
+                  ? "Syncing to Dharma…"
+                  : `Sync to Dharma${linkedTaskTitle ? `: ${linkedTaskTitle}` : ""}`}
+              </button>
+              {onTakeSkillTest && (
+                <button type="button" className="bhasa-btn-ghost text-xs" onClick={onTakeSkillTest}>
+                  Take Atma Skill Test
+                </button>
+              )}
+            </div>
+            <p className="text-xs" style={{ color: "var(--ink-muted)" }}>
+              Logs an unverified attendance check-in. Pass an Atma Skill Test to earn Dokim verification.
+            </p>
+          </div>
+        )
+      ) : !linkedTaskId && canManage ? (
+        creating ? (
+          <div className="space-y-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                aria-label="New Dharma task title"
+                className="bhasa-input text-xs"
+                value={newTitle}
+                maxLength={180}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder={initialTitle}
+              />
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  className="bhasa-btn-primary text-xs"
+                  disabled={savingTask || !newTitle.trim()}
+                  onClick={() => void handleCreateAndLink()}
+                >
+                  {savingTask ? "Creating…" : "Create & Link"}
+                </button>
+                <button
+                  type="button"
+                  className="bhasa-btn-ghost text-xs"
+                  disabled={savingTask}
+                  onClick={() => setCreating(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+            {soulTreeNode && (
+              <p className="font-mono text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                Target node · {soulTreeNode}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="bhasa-btn-ghost text-xs" onClick={() => setCreating(true)}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Create & link Dharma task
+            </button>
+            {onTakeSkillTest && (
+              <button type="button" className="bhasa-btn-ghost text-xs" onClick={onTakeSkillTest}>
+                Take Atma Skill Test
+              </button>
+            )}
+          </div>
+        )
+      ) : (
+        onTakeSkillTest && (
+          <button type="button" className="bhasa-btn-ghost text-xs" onClick={onTakeSkillTest}>
+            Take Atma Skill Test
+          </button>
+        )
+      )}
+    </div>
+  );
 }
 
 export function TaskPicker({
@@ -321,9 +605,12 @@ export function DharmaGoalBar({
     setSavingTask(true);
     setError("");
     try {
+      const targetNode = unitNodes?.[0] ?? treeMetaForPack(pack)?.subtree ?? null;
+      const tagId = await resolveTagIdForSoulTreeNode(conn, targetNode);
       const created = await callAuthed<DharmaTask>(conn, "POST", "/api/tasks", {
         request_id: `bhasa-goal:${pack}:${Date.now()}`,
         title: newTitle.trim(),
+        ...(tagId !== undefined ? { tag_id: tagId } : {}),
       });
       const nextList = [created, ...(tasks ?? [])];
       setTasks(nextList);
