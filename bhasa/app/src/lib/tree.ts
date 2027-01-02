@@ -276,11 +276,6 @@ export function mapUnitToSkillTarget(
   }
 
   // Japanese default mapping
-  const isKana =
-    firstNode?.includes("hiragana") ||
-    firstNode?.includes("katakana") ||
-    unit.items.every((i) => i.item.kind === "script");
-  const examLevel = isKana ? "kana" : unit.level === "n4" ? "n4" : "n5";
   const examSkill = firstNode?.includes("katakana")
     ? "katakana"
     : firstNode?.includes("hiragana")
@@ -294,6 +289,9 @@ export function mapUnitToSkillTarget(
             : firstNode?.includes("grammar")
               ? "grammar"
               : "vocabulary";
+  // The kana level asks only hiragana and katakana, so follow the skill: kanji are "script" items too.
+  const isKana = examSkill === "hiragana" || examSkill === "katakana";
+  const examLevel = isKana ? "kana" : unit.level === "n4" ? "n4" : "n5";
 
   return {
     soulTreeNode: firstNode,
