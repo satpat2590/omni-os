@@ -27,13 +27,30 @@ export interface SoulTreeMastery {
   milestone?: string;
 }
 
+/** Marked answers, as Atma reports them. There is no percentage: work it out from these. */
+export interface ExamScore {
+  correct: number;
+  total: number;
+  skills: Record<string, { correct: number; total: number }>;
+}
+
+export interface ExamLevelResult extends ExamScore {
+  level: string;
+  passed: boolean;
+  not_tested: string[];
+  at?: string;
+}
+
+/** A level or placement exam reports `levels`; a skill check reports a bare score. */
+export type ExamResult = Partial<ExamScore> & { levels?: ExamLevelResult[] };
+
 export interface ExamLevelInfo {
   id: string;
   name: string;
   description?: string;
   questions?: number;
   skills?: string[];
-  latest?: { passed: boolean; score: number } | null;
+  latest?: ExamLevelResult | null;
 }
 
 export interface ExamSkillInfo {
@@ -49,6 +66,8 @@ export interface ExamSummary {
   name: string;
   language: string;
   level?: string;
+  /** The percentage a pass needs. */
+  pass_overall: number;
   levels: ExamLevelInfo[];
   skills: ExamSkillInfo[];
 }
@@ -71,7 +90,7 @@ export interface ExamSession {
   level: string;
   skill?: string | null;
   status: "open" | "finished" | "stopped";
-  result?: { passed?: boolean; score?: number; overall?: number } | null;
+  result?: ExamResult | null;
   questions: ExamQuestion[];
 }
 
@@ -90,6 +109,39 @@ export interface MasteryQuizSession {
   node_id: string;
   status: string;
   questions: MasteryQuizQuestion[];
+}
+
+export function examPercent({ correct, total }: { correct: number; total: number }): number | null {
+  return total > 0 ? Math.round((100 * correct) / total) : null;
+}
+
+/** Fewer questions than this on a skill is luck: Atma's `PROOF_QUESTIONS` in `utils/exams.py`. */
+const PROOF_QUESTIONS = 5;
+
+/**
+ * Whether a finished session was passed, and its score. A stage exam carries the server's verdict. A
+ * skill check carries none, so Atma's rule for one is applied to the exam's own pass mark.
+ */
+export function examOutcome(
+  session: Pick<ExamSession, "status" | "result">,
+  passOverall?: number,
+): { passed: boolean; percent: number | null } {
+  const { levels, correct = 0, total = 0 } = session.result ?? {};
+  if (levels) {
+    const sum = (key: "correct" | "total") => levels.reduce((n, level) => n + level[key], 0);
+    return {
+      passed: levels.some((level) => level.passed),
+      percent: examPercent({ correct: sum("correct"), total: sum("total") }),
+    };
+  }
+  return {
+    passed:
+      session.status === "finished" &&
+      passOverall !== undefined &&
+      total >= PROOF_QUESTIONS &&
+      100 * correct >= passOverall * total,
+    percent: examPercent({ correct, total }),
+  };
 }
 
 export function treeMetaForPack(packId: string): { subtree: string; examId: string } | null {

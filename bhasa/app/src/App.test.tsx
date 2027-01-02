@@ -205,7 +205,23 @@ describe("Bhasa App", () => {
           });
         }
         if (url.endsWith("/api/exams")) {
-          return Response.json([]);
+          // Real /api/exams shape: a level's latest result counts answers, it has no score field.
+          return Response.json([
+            {
+              id: "japanese",
+              name: "Japanese",
+              language: "ja",
+              pass_overall: 80,
+              skills: [],
+              levels: [
+                {
+                  id: "n5",
+                  name: "N5",
+                  latest: { level: "n5", correct: 27, total: 30, skills: {}, passed: true, not_tested: [] },
+                },
+              ],
+            },
+          ]);
         }
         return Response.json({
           owner_id: "1",
@@ -242,6 +258,7 @@ describe("Bhasa App", () => {
     expect(screen.getByText(/Atma Soul Tree Skills/i)).toBeInTheDocument();
     // demonstrated_score arrives as 0..100 and is shown as it is.
     expect(screen.getByText(/Developing \(50%\)/)).toBeInTheDocument();
+    expect(screen.getByText("Passed (90%)")).toBeInTheDocument();
 
     // Navigate back to All languages — no "Language Packs" jargon.
     await user.click(screen.getByRole("link", { name: /all languages/i }));
