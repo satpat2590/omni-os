@@ -1,7 +1,7 @@
 {
   "name": "bhasa-app",
   "private": true,
-  "version": "0.0.25",
+  "version": "0.0.26",
   "type": "module",
   "engines": {
     "node": ">=22"
