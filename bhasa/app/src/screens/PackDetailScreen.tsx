@@ -411,7 +411,7 @@ export function PackDetailScreen({ packId, session, onSaved }: PackDetailScreenP
                 {mastery.nodes.map((node) => {
                   const shortName = node.node_id.split("/").pop() ?? node.node_id;
                   const rank = formatRankLabel(node.projection?.rank);
-                  const score = Math.round((node.projection?.demonstrated_score ?? 0) * 100);
+                  const score = Math.round(node.projection?.demonstrated_score ?? 0);
                   return (
                     <div
                       key={node.node_id}

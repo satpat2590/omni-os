@@ -89,14 +89,14 @@ describe("Bhasa App", () => {
           if (url.includes("/api/mastery")) {
             return Response.json({
               subtree: "mental/languages/japanese",
-              rollup: { rank: "developing", demonstrated_score: 0.4 },
+              rollup: { rank: "developing", demonstrated_score: 40 },
               nodes: [
                 {
                   node_id: "mental/languages/japanese/hiragana",
                   projection: {
                     rank: "developing",
-                    demonstrated_score: 0.5,
-                    current_score: 0.5,
+                    demonstrated_score: 50,
+                    current_score: 50,
                     coverage: 0.5,
                     freshness: 1,
                   },
@@ -189,14 +189,14 @@ describe("Bhasa App", () => {
         if (url.includes("/api/mastery")) {
           return Response.json({
             subtree: "mental/languages/japanese",
-            rollup: { rank: "developing", demonstrated_score: 0.4 },
+            rollup: { rank: "developing", demonstrated_score: 40 },
             nodes: [
               {
                 node_id: "mental/languages/japanese/hiragana",
                 projection: {
                   rank: "developing",
-                  demonstrated_score: 0.5,
-                  current_score: 0.5,
+                  demonstrated_score: 50,
+                  current_score: 50,
                   coverage: 0.5,
                   freshness: 1,
                 },
@@ -240,6 +240,8 @@ describe("Bhasa App", () => {
     await user.selectOptions(picker, "77");
     expect(await screen.findByText(/Linked · 1\/3/)).toBeInTheDocument();
     expect(screen.getByText(/Atma Soul Tree Skills/i)).toBeInTheDocument();
+    // demonstrated_score arrives as 0..100 and is shown as it is.
+    expect(screen.getByText(/Developing \(50%\)/)).toBeInTheDocument();
 
     // Navigate back to All languages — no "Language Packs" jargon.
     await user.click(screen.getByRole("link", { name: /all languages/i }));
