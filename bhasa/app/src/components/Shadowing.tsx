@@ -5,6 +5,7 @@ import { sessionId } from "../lib/lesson";
 import { loadPackAudio } from "../lib/packAudio";
 import { listenDetailed, type PitchComparison, playPitchMelody } from "../lib/pitch";
 import type { HostConnection } from "../lib/storage";
+import { DharmaSyncPanel, type DharmaTask } from "./StudyContext";
 
 interface Clip {
   item_id: string;
@@ -42,6 +43,12 @@ export function Shadowing({
   filterItemIds,
   unitTitle,
   dharmaTaskId,
+  dharmaTaskTitle,
+  soulTreeNode,
+  alreadyCheckedIn = false,
+  onDharmaCheckedIn,
+  onTaskLinked,
+  onSessionSaved,
   onSaved,
   autoOpen = false,
 }: {
@@ -50,6 +57,12 @@ export function Shadowing({
   filterItemIds?: string[];
   unitTitle?: string;
   dharmaTaskId?: number;
+  dharmaTaskTitle?: string;
+  soulTreeNode?: string | null;
+  alreadyCheckedIn?: boolean;
+  onDharmaCheckedIn?: (taskId: number) => void;
+  onTaskLinked?: (task: DharmaTask) => void;
+  onSessionSaved?: (sessionId: string) => void;
   onSaved?: () => void;
   autoOpen?: boolean;
 }) {
@@ -62,6 +75,8 @@ export function Shadowing({
   const [progress, setProgress] = useState(0);
   const [comparison, setComparison] = useState<PitchComparison | null>(null);
   const [savedClipIds, setSavedClipIds] = useState<Record<string, boolean>>({});
+  const [lastSessionId, setLastSessionId] = useState<string>("");
+  const [createdTask, setCreatedTask] = useState<DharmaTask | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [meaningAnswer, setMeaningAnswer] = useState("");
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -156,14 +171,17 @@ export function Shadowing({
   async function recordListeningSession(targetClip: Clip, responseText: string) {
     if (!conn.permissions.includes("confirm")) return;
     try {
+      const sid = sessionId();
       await callAuthed(conn, "POST", "/api/bhasa/sessions", {
-        session_id: sessionId(),
+        session_id: sid,
         pack_id: pack,
-        dharma_task_id: dharmaTaskId,
+        dharma_task_id: dharmaTaskId ?? createdTask?.id,
         modality: "listening",
         attempts: [{ item_id: targetClip.item_id, response: responseText }],
       });
       setSavedClipIds((prev) => ({ ...prev, [targetClip.item_id]: true }));
+      setLastSessionId(sid);
+      onSessionSaved?.(sid);
       onSaved?.();
     } catch {
       // Non-fatal: feedback is still shown if offline or unconfirmed.
@@ -226,13 +244,14 @@ export function Shadowing({
     if (!clip || !meaningAnswer.trim()) return;
     setBusy(true);
     try {
+      const sid = sessionId();
       const res = await callAuthed<{
         correct_count: number;
         results: { correct: boolean; expected: string }[];
       }>(conn, "POST", "/api/bhasa/sessions", {
-        session_id: sessionId(),
+        session_id: sid,
         pack_id: pack,
-        dharma_task_id: dharmaTaskId,
+        dharma_task_id: dharmaTaskId ?? createdTask?.id,
         modality: "listening",
         attempts: [{ item_id: clip.item_id, response: meaningAnswer.trim() }],
       });
@@ -244,6 +263,8 @@ export function Shadowing({
       );
       if (ok) {
         setSavedClipIds((prev) => ({ ...prev, [clip.item_id]: true }));
+        setLastSessionId(sid);
+        onSessionSaved?.(sid);
         setRevealed(true);
         setMeaningAnswer("");
         onSaved?.();
@@ -517,6 +538,28 @@ export function Shadowing({
         <p role="status" className="text-sm">
           {message}
         </p>
+      )}
+      {clip && savedClipIds[clip.item_id] && (
+        <DharmaSyncPanel
+          conn={conn}
+          pack={pack}
+          sessionId={lastSessionId}
+          summary={`Listening · ${clip.payload.text}${unitTitle ? ` (${unitTitle})` : ""}`}
+          linkedTaskId={dharmaTaskId ?? createdTask?.id}
+          linkedTaskTitle={dharmaTaskTitle ?? createdTask?.title}
+          soulTreeNode={soulTreeNode}
+          defaultTaskTitle={unitTitle ? `Practice ${unitTitle}` : undefined}
+          alreadyCheckedIn={alreadyCheckedIn}
+          onCheckedIn={(taskId) => {
+            onDharmaCheckedIn?.(taskId);
+            onSaved?.();
+          }}
+          onTaskLinked={(task) => {
+            setCreatedTask(task);
+            onTaskLinked?.(task);
+            onSaved?.();
+          }}
+        />
       )}
     </section>
   );

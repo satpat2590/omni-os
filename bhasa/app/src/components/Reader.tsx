@@ -5,6 +5,7 @@ import { callAuthed, OfflineError } from "../lib/api";
 import { sessionId } from "../lib/lesson";
 import { enqueue, pending } from "../lib/outbox";
 import { bhasaKv, type HostConnection } from "../lib/storage";
+import { DharmaSyncPanel, type DharmaTask } from "./StudyContext";
 import { useNarration } from "./useNarration";
 
 interface Token {
@@ -89,6 +90,12 @@ export function Reader({
   onQueued,
   onSaved,
   dharmaTaskId,
+  dharmaTaskTitle,
+  soulTreeNode,
+  alreadyCheckedIn = false,
+  onDharmaCheckedIn,
+  onTaskLinked,
+  onSessionSaved,
   filterItemIds,
   autoOpen = false,
 }: {
@@ -98,6 +105,12 @@ export function Reader({
   onQueued?: () => void;
   onSaved?: () => void;
   dharmaTaskId?: number;
+  dharmaTaskTitle?: string;
+  soulTreeNode?: string | null;
+  alreadyCheckedIn?: boolean;
+  onDharmaCheckedIn?: (taskId: number) => void;
+  onTaskLinked?: (task: DharmaTask) => void;
+  onSessionSaved?: (sessionId: string) => void;
   filterItemIds?: string[];
   autoOpen?: boolean;
 }) {
@@ -124,6 +137,8 @@ export function Reader({
   const [word, setWord] = useState<Token>();
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [comprehension, setComprehension] = useState<ComprehensionReceipt | null>(null);
+  const [lastSessionId, setLastSessionId] = useState<string>("");
+  const [createdTask, setCreatedTask] = useState<DharmaTask | null>(null);
   const autoOpenedRef = useRef(false);
   const filterSet = filterItemIds?.length ? new Set(filterItemIds) : null;
   const passages = filterSet ? allPassages.filter((p) => filterSet.has(p.item_id)) : allPassages;
@@ -220,10 +235,11 @@ export function Reader({
     setBusy(true);
     setMessage("");
     try {
+      const sid = sessionId();
       const receipt = await callAuthed<ComprehensionReceipt>(conn, "POST", "/api/bhasa/sessions", {
-        session_id: sessionId(),
+        session_id: sid,
         pack_id: pack,
-        dharma_task_id: dharmaTaskId,
+        dharma_task_id: dharmaTaskId ?? createdTask?.id,
         modality: "reading",
         attempts: questions.map((_, qi) => ({
           item_id: current.item_id,
@@ -255,6 +271,8 @@ export function Reader({
           : `Reading check saved · ${correctCount} of ${normalizedResults.length} correct.`,
       );
       if (correctCount === questions.length) setCompleted((ids) => [...ids, current.item_id]);
+      setLastSessionId(sid);
+      onSessionSaved?.(sid);
       onSaved?.();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not save reading check.");
@@ -591,6 +609,28 @@ export function Reader({
               {busy ? "Checking…" : "Check understanding"}
             </button>
           </form>
+          {comprehension && (
+            <DharmaSyncPanel
+              conn={conn}
+              pack={pack}
+              sessionId={lastSessionId}
+              summary={`Reading · ${passage?.title ?? current.item_id} (${comprehension.correct_count}/${comprehension.results.length} correct)`}
+              linkedTaskId={dharmaTaskId ?? createdTask?.id}
+              linkedTaskTitle={dharmaTaskTitle ?? createdTask?.title}
+              soulTreeNode={soulTreeNode}
+              defaultTaskTitle={`Practice ${passage?.title ?? current.item_id}`}
+              alreadyCheckedIn={alreadyCheckedIn}
+              onCheckedIn={(taskId) => {
+                onDharmaCheckedIn?.(taskId);
+                onSaved?.();
+              }}
+              onTaskLinked={(task) => {
+                setCreatedTask(task);
+                onTaskLinked?.(task);
+                onSaved?.();
+              }}
+            />
+          )}
         </>
       )}
     </section>

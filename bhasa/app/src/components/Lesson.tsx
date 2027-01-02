@@ -1,4 +1,4 @@
-import { CheckCircle2, Volume2 } from "lucide-react";
+import { Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OfflineError } from "../lib/api";
 import {
@@ -14,7 +14,7 @@ import {
 import { enqueue } from "../lib/outbox";
 import { hasLocalVoiceForLocale, speakLocalText } from "../lib/pitch";
 import type { HostConnection } from "../lib/storage";
-import { checkInDharmaTask, TaskPicker } from "./StudyContext";
+import { DharmaSyncPanel, type DharmaTask, TaskPicker } from "./StudyContext";
 
 interface Draft {
   cards: Drill[];
@@ -53,6 +53,11 @@ export function Lesson({
   linkedTaskId,
   linkedTaskTitle,
   hideTaskPicker = false,
+  soulTreeNode,
+  alreadyCheckedIn = false,
+  onDharmaCheckedIn,
+  onTaskLinked,
+  onSessionSaved,
 }: {
   conn: HostConnection;
   pack: string;
@@ -66,6 +71,11 @@ export function Lesson({
   linkedTaskId?: number;
   linkedTaskTitle?: string;
   hideTaskPicker?: boolean;
+  soulTreeNode?: string | null;
+  alreadyCheckedIn?: boolean;
+  onDharmaCheckedIn?: (taskId: number) => void;
+  onTaskLinked?: (task: DharmaTask) => void;
+  onSessionSaved?: (sessionId: string) => void;
 }) {
   const key = JSON.stringify([
     "lesson-v2",
@@ -77,11 +87,11 @@ export function Lesson({
   ]);
   const [draft, setDraft] = useState(() => restore(key));
   const [localTask, setLocalTask] = useState<number>();
-  const effectiveTask = linkedTaskId ?? localTask;
+  const [createdTask, setCreatedTask] = useState<DharmaTask | null>(null);
+  const effectiveTask = linkedTaskId ?? createdTask?.id ?? localTask;
+  const effectiveTaskTitle = linkedTaskTitle ?? createdTask?.title;
   const [receipt, setReceipt] = useState<Receipt>();
   const [lastSessionId, setLastSessionId] = useState<string>("");
-  const [checkedIn, setCheckedIn] = useState(false);
-  const [checkingIn, setCheckingIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [empty, setEmpty] = useState(false);
@@ -141,7 +151,6 @@ export function Lesson({
       setBusy(true);
       setError("");
       setEmpty(false);
-      setCheckedIn(false);
       try {
         const cards = await getLesson(
           conn,
@@ -210,6 +219,7 @@ export function Lesson({
       const result = await submitLesson(conn, body);
       setReceipt(result);
       setLastSessionId(body.session_id);
+      onSessionSaved?.(body.session_id);
       if (linkedTaskId === undefined) setLocalTask(undefined);
       try {
         if (restore(key)?.body.session_id === body.session_id) localStorage.removeItem(key);
@@ -231,21 +241,6 @@ export function Lesson({
       } else setError(String(e));
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function handleDharmaCheckIn() {
-    if (!effectiveTask || !lastSessionId || !receipt || checkingIn || checkedIn) return;
-    setCheckingIn(true);
-    try {
-      const summary = `${unit ? unit.title : "Bhasa lesson"} (${receipt.correct_count}/${receipt.results.length} correct)`;
-      await checkInDharmaTask(conn, effectiveTask, lastSessionId, summary);
-      setCheckedIn(true);
-      onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not log Dharma check-in.");
-    } finally {
-      setCheckingIn(false);
     }
   }
 
@@ -447,27 +442,26 @@ export function Lesson({
             </div>
           ))}
           {next && <p className="text-sm">Next review for this lesson · {new Date(next).toLocaleString()}</p>}
-          {effectiveTask && conn.permissions.includes("check_in") && (
-            <div>
-              {checkedIn ? (
-                <p className="inline-flex items-center gap-1.5 text-sm" style={{ color: "var(--lime)" }}>
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  Checked in on Dharma{linkedTaskTitle ? ` (${linkedTaskTitle})` : ""}
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  className="bhasa-btn-ghost text-xs"
-                  disabled={checkingIn}
-                  onClick={() => void handleDharmaCheckIn()}
-                >
-                  {checkingIn
-                    ? "Logging check-in…"
-                    : `Log check-in on Dharma${linkedTaskTitle ? `: ${linkedTaskTitle}` : ""}`}
-                </button>
-              )}
-            </div>
-          )}
+          <DharmaSyncPanel
+            conn={conn}
+            pack={pack}
+            sessionId={lastSessionId}
+            summary={`${unit ? unit.title : "Bhasa lesson"} (${receipt.correct_count}/${receipt.results.length} correct)`}
+            linkedTaskId={effectiveTask}
+            linkedTaskTitle={effectiveTaskTitle}
+            soulTreeNode={soulTreeNode}
+            defaultTaskTitle={unit ? `Practice ${unit.title}` : undefined}
+            alreadyCheckedIn={alreadyCheckedIn}
+            onCheckedIn={(taskId) => {
+              onDharmaCheckedIn?.(taskId);
+              onSaved();
+            }}
+            onTaskLinked={(task) => {
+              setCreatedTask(task);
+              onTaskLinked?.(task);
+              onSaved();
+            }}
+          />
         </div>
       ) : draft && prompt && card ? (
         feedback ? (
