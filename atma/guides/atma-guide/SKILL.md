@@ -45,7 +45,12 @@ credentials in chat, read credential files yourself or write directly to a datab
    subtree and respect an opt-out. Skip unavailable tools or unsupported subjects.
 4. For tested subjects use `atma_list_exams` for levels and skill scores. Check
    `atma_list_exam_offers` before assessment or work review. Never help answer an open exam.
-5. Follow [the curriculum workflow](references/CURRICULUM.md) to plan, teach, review a submission
+5. For language study on an MCP host with Bhasa configured, read `bhasa_error_profile` (optional
+   `pack` such as `ja` or `hi` and optional `limit`) to see weak items, top error tags, confused
+   pairs, modality accuracy, active pins and exam readiness hints. Tutor those specific gaps in
+   chat, then offer an Atma exam when the learner is ready. Skip if the tool is unavailable
+   (Bhasa tools are MCP-only and not bundled in `scripts/atma.py`).
+6. Follow [the curriculum workflow](references/CURRICULUM.md) to plan, teach, review a submission
    or summarize progress. Give the learner a chance to try before explaining the solution.
 
 ## Save only what the learner agrees to
@@ -60,6 +65,10 @@ uncertain. After a rejection, correct the cause before issuing a new request.
   `changes` containing only `description`. Mention that editing text may reclassify the task.
 - To correct filing, confirm the old and new path and the effect on historical points.
   Use `atma_reclassify_task` with `task_id`, `action` set to `set` and the chosen `tag_id`.
+- With `manage` on an MCP host with Bhasa configured, use `bhasa_pin_focus` with `pack_id`,
+  `target_kind` (`item`, `error_tag`, `grammar`, `level` or `modality`), `target_id`, optional
+  `reason` and a fresh `request_id` to prioritize a weak spot in the learner's upcoming Bhasa
+  drill queue. Bhasa practice records participation only; Atma exams remain the verification gate.
 - With `check_in`, use `atma_complete_task` with `task_id` and optional `notes` only when the
   learner explicitly reports doing the activity and asks to log it. Report the returned status.
   Never count an agent's work as theirs or change a verification rule. Dokim decides credit.

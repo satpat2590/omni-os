@@ -48,8 +48,8 @@ alone cannot restrict a host that has broader access.
 
 | Grant | What the guide can do |
 |---|---|
-| `read` (start here) | Read tasks, notes, tags, progress and exam results. Teach and draft a plan in chat. |
-| Add `manage` | Save an agreed plan, edit a lesson link or filing, write and offer exams. This grants broader task management too. |
+| `read` (start here) | Read tasks, notes, tags, progress, exam results and (over MCP) Bhasa error diagnostics. Teach and draft a plan in chat. |
+| Add `manage` | Save an agreed plan, edit a lesson link or filing, pin Bhasa focus drills (over MCP), write and offer exams. This grants broader task management too. |
 | Add `check_in` independently | Log an activity you explicitly report and ask to record. |
 
 Only use a host and model you trust with the information they receive. Grant each
@@ -112,10 +112,10 @@ exam. Declining suppresses offers in that subject for twelve hours. You can alwa
 A shipped exam can verify a check-in
 through Dokim. An unreviewed guide exam can only self-verify the eligible mental study
 task on its offer, including a retake within a day of acceptance. A routine's check-in
-must be on the same day as the exam. Conversation, submitted work and agent output
-never grant points by themselves. A guide cannot replace a shipped exam or use a quiz
-to prove speaking, physical practice or work already covered by a Dokim rule. To share
-a personal pack, submit it for review as a [shipped exam](../exams/README.md).
+must be on the same day as the exam. Conversation, submitted work, Bhasa practice sessions
+and agent output never grant verified credit by themselves. A guide cannot replace a shipped
+exam or use a quiz to prove speaking, physical practice or work already covered by a Dokim
+rule. To share a personal pack, submit it for review as a [shipped exam](../exams/README.md).
 
 ## Where to change it
 
@@ -124,5 +124,6 @@ a personal pack, submit it for review as a [shipped exam](../exams/README.md).
 | Teaching, planning and reviewing work | [Skill](atma-guide/SKILL.md) and [curriculum](atma-guide/references/CURRICULUM.md) |
 | Authoring a pack | [Exam format](atma-guide/references/WRITING-EXAMS.md) and [shipped exams](../exams/README.md) |
 | Calling Atma without MCP | [Portable client](atma-guide/scripts/atma.py) and [bridge contract tests](../api/tests/test_guide_skill.py) |
+| Bhasa diagnostics and focus pins | [Bhasa routes](../mcp/bhasa_routes.py) and [Bhasa guide](../../docs/BHASA.md) |
 | Offering an exam and determining eligibility | [Bridge routes](../mcp/exam_routes.py) and [guide rules](../api/utils/guide_exams.py) |
 | Asking and grading questions | [Exam engine](../api/utils/exams.py) |
