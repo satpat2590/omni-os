@@ -4,6 +4,25 @@ Omni OS releases. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 **Rule:** every Atma UAT rebuild ships a release: bump `VERSION` (then `python3 scripts/version_sync.py --write`), add a section here, tag the deployed commit `vX.Y.Z`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#releases).
 
+## v0.0.26 — 2027-01-02
+
+### Bhasa Journey, Curriculum & Dharma Sync
+
+- **Illustrated roadmap & UI polish:** Turned the Bhasa roadmap into an illustrated journey with aligned unit/checkpoint markers, top-bar language switching and practice access, and offline stories with narration and guided reading (`#352`, `#353`, `#354`, `#358`).
+- **Curriculum & offline grammar forms:** Rebuilt Japanese and Hindi progression so nothing is read before it is taught, and added offline grammar-form quizzing and grading (`#360`, `#361`).
+- **Mastery, exam & Dharma sync:** Fixed Soul Tree mastery 0..100 display, Atma exam result parsing, and kana exam level filtering (`#366`); added explicit Sync to Dharma and node-targeted task creation on Bhasa leg completion (`#368`).
+- **Docs:** Documented Bhasa MCP tools in the Atma guide skill and README (`#365`).
+
+### Soul Tree, Atma & Gardener
+
+- **Autonomous Gardener & two-home nodes:** Allowed the Gardener to grow the Soul Tree on its own (`#348`), linked and displayed two-home Soul Tree nodes across REST, CLI, and UI (`#357`, `#359`), and shared category points when a task belongs to two categories (`#351`).
+- **Proficiency bands:** Added coarse proficiency-band granularity for Atma language subtrees and Dokim groups (`#367`).
+
+### CI & Release Automation
+
+- **Three-tier CI gate:** Introduced path-targeted PR suites, batched main runs, and tag release verification (`#364`).
+- **Runner & test hardening:** Bootstrapped rustup for `raga-desktop` on self-hosted macOS runners (`#344`), isolated e2e bridge ports (`#345`), updated the Hindi Firefox exam e2e (`#355`), stabilized Soul Tree search timing (`#356`), and hardened browser fixture checks and uv cache handling (`#362`, `#363`).
+
 ## v0.0.25 — 2027-01-01
 
 ### Bhasa Roadmap UX, Standalone Mode & Soul Tree Skill Tests
